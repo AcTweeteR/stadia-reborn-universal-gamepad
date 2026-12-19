@@ -23,6 +23,7 @@ typedef struct {
     uint8_t battery_pct;      /* 0..100 */
     bool charging;
     bool bt_connected;
+    uint8_t inline_buttons; /* play, volume up, volume down */
     uint8_t mac[6];
     uint8_t counter;          /* Rotating packet timer / sequence counter. */
     uint8_t input_mode;       /* Switch Pro 0x30/0x3F/etc. */

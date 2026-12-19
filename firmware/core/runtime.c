@@ -138,6 +138,7 @@ void suf_runtime_sync_vendor(suf_runtime_t *rt) {
     rt->vendor.bt_state = (uint8_t)rt->bt_rt.state;
     rt->vendor.bt_mode = (uint8_t)rt->bt_rt.mode;
     rt->vendor.bt_connected = (rt->bt_rt.state == SUF_BT_STATE_CONNECTED);
+    rt->profile_rt.bt_connected = rt->vendor.bt_connected;
     rt->vendor.bt_fault_count = clamp_u8(rt->bt_rt.fault_count);
     rt->vendor.bt_active_slot = rt->bt_rt.active_slot;
 #else
@@ -463,6 +464,9 @@ void suf_runtime_tick(suf_runtime_t *rt) {
         if (rt->audio_rt.rt_state == SUF_AUDIO_STATE_FAULT) {
             rt->fault_mask |= SUF_FAULT_AUDIO;
         }
+        rt->profile_rt.inline_buttons =
+            board->audio_hw_verified && rt->audio_rt.rt_state != SUF_AUDIO_STATE_FAULT
+            ? rt->audio_rt.mgr.state.inline_buttons : 0u;
         if (jack_changed && board->audio_hw_verified &&
             rt->settings.usb_audio_enable != 0u && board->usb_reenum != NULL) {
             rt->audio_rt.jack_changed_pending = false;

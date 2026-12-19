@@ -62,6 +62,7 @@ TRACKED_MODULES: tuple[str, ...] = (
     "audio_runtime",
     "sai_edma",
     "rt_audio_dma",
+    "rt_clock", "rt_pwm", "rt_sai_clock",
     "bt_protocol",
     "hci_h4",
     "hci_boot",
@@ -86,13 +87,14 @@ TRACKED_MODULES: tuple[str, ...] = (
     "hal_rt1061",
 )
 
-_BASE = ("Reset_Handler", "main", "suf_runtime_tick", "suf_usb_send_input")
+_BASE = ("suf_rt_clock_decode", "Reset_Handler", "main", "suf_runtime_tick", "suf_usb_send_input")
 _FULL = _BASE + (
     "suf_bt_runtime_tick", "suf_audio_runtime_init", "suf_hci_dispatch_event",
     "suf_acl_tx_pump", "suf_sdp_classic_handle", "suf_hid_classic_send_input",
     "suf_ble_hogp_on_connect",
 )
 _INTEGRATION = _FULL + (
+    "suf_pwm_apply", "suf_pwm_watchdog", "suf_sai_clock_prepare", "suf_sai_clock_valid",
     "suf_usb_audio_sof_cb", "audiod_open", "suf_rt_lane_submit", "suf_rt_lane_poll",
     "suf_rt_lane_start", "suf_rt_lane_stop", "suf_audio_runtime_transport_error",
 )

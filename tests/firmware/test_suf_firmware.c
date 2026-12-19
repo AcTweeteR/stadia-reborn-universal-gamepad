@@ -362,7 +362,12 @@ static void test_profiles(void) {
     CHECK(hap.left_heavy == 0x1234u && hap.right_light == 0x5678u, "UHID rumble values");
 
     /* 3. Stadia HID */
-    CHECK_EQ_U(suf_profile_encode_input(SUF_PROFILE_STADIA, &st, &rt, buf, sizeof(buf)), 10u, "Stadia len");
+    CHECK_EQ_U(suf_profile_encode_input(SUF_PROFILE_STADIA, &st, &rt, buf, sizeof(buf)), 11u, "Stadia len");
+    CHECK(buf[4]==255 && buf[5]==1 && buf[6]==128 && buf[7]==128 && !buf[10], "Stadia axes and released keys");
+    CHECK_EQ_U(suf_profile_encode_input(SUF_PROFILE_STADIA,&st,&rt,buf,10),0u,"Stadia rejects short buffer");
+    rt.inline_buttons = SUF_INLINE_BTN_VOL_DOWN | SUF_INLINE_BTN_PLAY;
+    CHECK(suf_profile_encode_input(SUF_PROFILE_STADIA,&st,&rt,buf,11)==11 && buf[10]==6,"Stadia media keys");
+    rt.inline_buttons = 0;
     CHECK(buf[0] == 0x03u && buf[1] == 0u, "Stadia ID 0x03 + hat N");
     CHECK((buf[2] & 0x1Du) == 0x1Du, "Stadia Capture+L2dig+R2dig+Stadia");
     CHECK((buf[3] & 0x40u) == 0x40u, "Stadia A bit");

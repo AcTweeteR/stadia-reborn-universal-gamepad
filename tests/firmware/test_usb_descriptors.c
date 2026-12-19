@@ -5,8 +5,11 @@
 
 /* Independent short-item parser. Index by main item type and report ID. */
 static unsigned bits[12][256];
+static unsigned buttons[32], media[8], nbuttons, nmedia;
 static void parse(const uint8_t *p, size_t n) {
     unsigned size=0, count=0, id=0, depth=0;
+    unsigned page=0;
+    nbuttons=nmedia=0;
     memset(bits, 0, sizeof(bits));
     while (n) {
         unsigned key=*p++, len=key&3;
@@ -17,6 +20,11 @@ static void parse(const uint8_t *p, size_t n) {
         p+=len;
         n-=len;
         switch (key&0xfc) {
+        case 0x04: page=value; break;
+        case 0x08:
+            if (id==3 && page==9) { assert(nbuttons<32); buttons[nbuttons++]=value; }
+            if (id==3 && page==12) { assert(nmedia<8); media[nmedia++]=value; }
+            break;
         case 0xa0: ++depth; break;
         case 0xc0: assert(depth); --depth; break;
         case 0x74: size=value; break;
@@ -60,7 +68,10 @@ static void check(unsigned profile, unsigned hz, unsigned jack) {
                 for (int id=240; id<=247; ++id) assert(bits[8][id]==504 && bits[9][id]==504);
                 assert(bits[11][240]==504);
             } else if (profile==SUF_PROFILE_STADIA) {
-                assert(bits[8][3]==72 && bits[8][4]==8 && bits[9][5]==32);
+                const unsigned order[]={18,17,20,19,13,12,11,15,14,8,7,5,4,2,1};
+                assert(nbuttons==15 && !memcmp(buttons,order,sizeof(order)));
+                assert(nmedia==3 && media[0]==233 && media[1]==234 && media[2]==205);
+                assert(bits[8][3]==80 && bits[8][4]==8 && bits[9][5]==32);
             } else if (profile==SUF_PROFILE_DS4) {
                 assert(bits[8][1]==504 && bits[9][5]==248 && bits[11][2]==0 && bits[11][0x12]==0 && bits[11][0xf2]==0 && bits[11][0xa3]==384);
             } else if (profile==SUF_PROFILE_SWITCH_PRO) {

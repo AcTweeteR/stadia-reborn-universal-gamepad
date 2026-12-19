@@ -9,7 +9,7 @@
 /* Simulated I2C peripherals: WM8904 (0x1A) + TS3A227E (0x3B). */
 typedef struct {
     uint16_t wm_regs[256];
-    uint8_t ts_reg_0b;
+    uint8_t ts_reg_0b, ts_mode, ts_events;
     uint32_t read_calls;
     uint32_t write_calls;
     bool fail_wm_probe;
@@ -38,6 +38,11 @@ static int sim_i2c_read(void *ctx, uint8_t addr, uint8_t reg, uint8_t *data, siz
             return -1;
         }
         suf_write_be16(data, (s->busy && reg==0x70) ? 1u : s->wm_regs[reg]);
+        return 0;
+    }
+    if (addr == 0x3b && len == 1 && (reg == 5 || reg == 2)) {
+        data[0] = reg == 5 ? s->ts_mode : s->ts_events;
+        if (reg == 2) s->ts_events = 0;
         return 0;
     }
     if (addr == SUF_TS3A227E_I2C_ADDR && reg == SUF_TS3A227E_REG_ACCESSORY && len == 1u) {
@@ -822,7 +827,37 @@ static void test_16_sequencer_and_capture_faults(void) {
     assert(h.i2c_state.wm_regs[0x6f]==0x200 && h.i2c_state.read_calls < 8200);
 }
 
+static void test_passive_keys(void) {
+    harness_t h;
+    uint32_t t = 0;
+    harness_setup(&h, true);
+    plug_jack(&h, 0x0c, &t);
+    unsigned writes = h.i2c_state.write_calls;
+    h.i2c_state.ts_events = 0x11;
+    suf_audio_runtime_poll(&h.rt, ++t);
+    assert(!h.rt.mgr.state.inline_buttons && h.i2c_state.ts_events);
+    h.i2c_state.ts_mode = 4;
+    suf_audio_runtime_poll(&h.rt, ++t);
+    assert(h.rt.mgr.state.inline_buttons == 3 && !h.i2c_state.ts_events);
+    h.i2c_state.ts_events = 0x22;
+    suf_audio_runtime_poll(&h.rt, ++t);
+    assert(!h.rt.mgr.state.inline_buttons);
+    h.i2c_state.ts_events = 0x40;
+    suf_audio_runtime_poll(&h.rt, ++t);
+    assert(h.rt.mgr.state.inline_buttons == 4);
+    t += 3001;
+    suf_audio_runtime_poll(&h.rt, t);
+    assert(!h.rt.mgr.state.inline_buttons);
+    h.i2c_state.ts_events = 1;
+    suf_audio_runtime_poll(&h.rt, ++t);
+    h.i2c_state.fail_ts = true;
+    suf_audio_runtime_poll(&h.rt, ++t);
+    assert(!h.rt.mgr.state.inline_buttons && !h.rt.mgr.state.mic_active);
+    assert(writes == h.i2c_state.write_calls);
+}
+
 int main(void) {
+    test_passive_keys();
     test_01_unverified_safety_gate();
     test_02_deterministic_pattern_roundtrip();
     test_03_sine_1khz();
@@ -840,7 +875,7 @@ int main(void) {
     test_15_external_dma_buffers_attach();
     test_16_sequencer_and_capture_faults();
 
-    printf("PASS: 16/16 audio integration tests | sizeof(suf_sai_edma_t)=%zu | sizeof(suf_sai_dma_buffers_t)=%zu | sizeof(suf_audio_runtime_t)=%zu\n",
+    printf("PASS: 17/17 audio integration tests | sizeof(suf_sai_edma_t)=%zu | sizeof(suf_sai_dma_buffers_t)=%zu | sizeof(suf_audio_runtime_t)=%zu\n",
            sizeof(suf_sai_edma_t), sizeof(suf_sai_dma_buffers_t), sizeof(suf_audio_runtime_t));
     return 0;
 }

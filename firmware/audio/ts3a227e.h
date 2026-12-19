@@ -33,6 +33,7 @@ typedef struct {
     suf_jack_state_t stable_jack;
     suf_jack_state_t pending_jack;
     uint32_t pending_since_ms;
+    uint32_t pressed_ms;
     bool pending_active;
     bool read_error;
     uint8_t inline_buttons;

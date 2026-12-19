@@ -6,8 +6,7 @@ static size_t stadia_encode_input(
     suf_profile_runtime_t *rt,
     uint8_t *buf,
     size_t max_len) {
-    (void)rt;
-    if (max_len < 10u) {
+    if (max_len < 11u) {
         return 0u;
     }
     buf[0] = 0x03u; /* Google Stadia Input Report ID */
@@ -40,7 +39,11 @@ static size_t stadia_encode_input(
     buf[7] = suf_axis_to_u8(s->ry, true);
     buf[8] = (uint8_t)(s->lt >> 8);
     buf[9] = (uint8_t)(s->rt >> 8);
-    return 10u;
+    /* The USB axes range from 1 through 255. Zero is valid for triggers. */
+    for (unsigned i = 4; i <= 7; ++i) if (!buf[i]) buf[i] = 1u;
+    uint8_t keys = rt ? rt->inline_buttons : 0u;
+    buf[10] = (uint8_t)(((keys >> 1) & 3u) | ((keys & 1u) << 2));
+    return 11u;
 }
 
 size_t suf_stadia_encode_battery(uint8_t pct, bool charging, uint8_t *buf, size_t max_len) {
