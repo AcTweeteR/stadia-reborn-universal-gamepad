@@ -14,7 +14,7 @@ typedef struct {
     uint32_t started;
     uint16_t peer, mtu;
     uint8_t pending, request_id;
-    bool local_ok, peer_ok, closing;
+    bool local_ok, peer_ok, closing, outgoing;
 } suf_classic_channel_t;
 
 typedef struct {
@@ -31,5 +31,6 @@ void suf_classic_link_init(suf_classic_link_t *, suf_classic_tx_fn, void *);
 void suf_classic_set_hid_authorized(suf_classic_link_t *, bool);
 bool suf_classic_signal(suf_classic_link_t *, const uint8_t *, size_t, uint32_t);
 bool suf_classic_tick(suf_classic_link_t *, uint32_t);
+bool suf_classic_connect(suf_classic_link_t *, uint16_t psm, uint32_t now);
 bool suf_classic_disconnect(suf_classic_link_t *, uint16_t, uint32_t);
 bool suf_classic_channel(const suf_classic_link_t *, uint16_t, uint16_t *, uint16_t *, uint16_t *);

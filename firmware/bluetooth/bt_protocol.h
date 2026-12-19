@@ -14,12 +14,36 @@ extern "C" {
 #define SUF_HCI_OP_WRITE_RAM           0xFC4Cu
 #define SUF_HCI_OP_LAUNCH_RAM          0xFC4Eu
 
-/* Standard HCI opcodes used by Switch 2 / Universal HID. */
+/* Standard Bluetooth SIG HCI opcodes (Vol 4 Part E). */
+#define SUF_HCI_OP_CREATE_CONN         0x0405u
+#define SUF_HCI_OP_DISCONNECT          0x0406u
+#define SUF_HCI_OP_ACCEPT_CONN_REQ     0x0409u
+#define SUF_HCI_OP_LINK_KEY_RPLY       0x040Bu
+#define SUF_HCI_OP_LINK_KEY_NEG_RPLY   0x040Cu
+#define SUF_HCI_OP_AUTH_REQUESTED      0x0411u
+#define SUF_HCI_OP_SET_CONN_ENCRYPT    0x0413u
+#define SUF_HCI_OP_IO_CAP_RPLY         0x042Bu
+#define SUF_HCI_OP_USER_CONFIRM_RPLY   0x042Cu
 #define SUF_HCI_OP_WRITE_DEF_LINK_POL  0x080Fu
+#define SUF_HCI_OP_SET_EVENT_MASK      0x0C01u
+#define SUF_HCI_OP_RESET               0x0C03u
+#define SUF_HCI_OP_WRITE_LOCAL_NAME    0x0C13u
 #define SUF_HCI_OP_WRITE_SCAN_ENABLE   0x0C1Au
-#define SUF_HCI_OP_WRITE_AUTH_ENABLE   0x0C24u
+#define SUF_HCI_OP_WRITE_AUTH_ENABLE   0x0C20u
+#define SUF_HCI_OP_WRITE_CLASS_OF_DEV  0x0C24u
+#define SUF_HCI_OP_WRITE_SSP_MODE      0x0C56u
+#define SUF_HCI_OP_WRITE_LE_HOST_SUPP  0x0C6Du
+#define SUF_HCI_OP_READ_LOCAL_FEATURES 0x1003u
+#define SUF_HCI_OP_READ_BUFFER_SIZE    0x1005u
+#define SUF_HCI_OP_READ_BD_ADDR        0x1009u
+#define SUF_HCI_OP_LE_SET_EVENT_MASK   0x2001u
+#define SUF_HCI_OP_LE_READ_BUFFER_SIZE 0x2002u
+#define SUF_HCI_OP_LE_SET_ADV_PARAMS   0x2006u
 #define SUF_HCI_OP_LE_SET_ADV_DATA     0x2008u
 #define SUF_HCI_OP_LE_SET_SCAN_RSP     0x2009u
+#define SUF_HCI_OP_LE_SET_ADV_ENABLE   0x200Au
+#define SUF_HCI_OP_LE_LTK_RPLY         0x201Au
+#define SUF_HCI_OP_LE_LTK_NEG_RPLY     0x201Bu
 
 /* Switch 2 Classic BT parameters. */
 #define SUF_SWITCH2_LINK_POLICY        0x0005u /* Role Switch + Sniff */
@@ -102,6 +126,11 @@ bool suf_bt_slot_switch(
     uint8_t target_slot,
     suf_bt_host_slot_t *out);
 void suf_bt_slot_clear(suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT], uint8_t slot_idx);
+int suf_bt_slot_find_by_addr(
+    const suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT],
+    uint8_t addr_type,
+    const uint8_t bd_addr[6]);
+void suf_bt_slot_clear_all(suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT]);
 
 #ifdef __cplusplus
 }

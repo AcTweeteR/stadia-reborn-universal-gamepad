@@ -57,7 +57,8 @@ void suf_classic_link_init(suf_classic_link_t *link, suf_classic_tx_fn tx, void 
 
 void suf_classic_set_hid_authorized(suf_classic_link_t *link, bool allowed) {
     if (!link) return;
-    if (!allowed && (link->channels[1].peer || link->channels[2].peer))
+    if (!allowed && (link->channels[1].peer || link->channels[1].outgoing ||
+                     link->channels[2].peer || link->channels[2].outgoing))
         link->fault = true;
     link->authorized = allowed;
 }
@@ -95,6 +96,7 @@ static bool connect(suf_classic_link_t *link, uint8_t id, const uint8_t *p, uint
     if (!ch) result = 2;  /* Unsupported PSM. */
     else if (index && !link->authorized) result = 3;
     else if (peer < BASE_CID) result = 6;
+    else if (ch->outgoing) result = 4;
     else if (ch->peer && (ch->peer != peer || ch->request_id != id || ch->closing))
         result = ch->peer == peer ? 7 : 4;
     for (size_t i = 0; result == 0 && i < CHANNEL_COUNT; ++i)
@@ -221,7 +223,43 @@ static bool signal_one(suf_classic_link_t *link, uint8_t code, uint8_t id,
         rsp[2] = 1;
         return send(link, INFO_RSP, id, rsp, 4);
     }
-    case REJECT: case CONNECT_RSP: case ECHO_RSP: case INFO_RSP:
+    case CONNECT_RSP: {
+        if (len != 8u) return false;
+        uint16_t dcid = suf_read_le16(p);
+        uint16_t scid = suf_read_le16(p + 2);
+        uint16_t result = suf_read_le16(p + 4);
+        if (scid < BASE_CID || scid >= BASE_CID + CHANNEL_COUNT) return true;
+        ch = &link->channels[scid - BASE_CID];
+        if (!ch->outgoing || ch->pending != id) return true;
+        if (result == 1u) {
+            ch->started = now;
+            return true;
+        }
+        if (result != 0u) {
+            suf_memset(ch, 0, sizeof(*ch));
+            return true;
+        }
+        if (dcid < BASE_CID) {
+            suf_memset(ch, 0, sizeof(*ch));
+            return false;
+        }
+        for (size_t i = 0; i < CHANNEL_COUNT; ++i) {
+            if (&link->channels[i] != ch && link->channels[i].peer == dcid) {
+                suf_memset(ch, 0, sizeof(*ch));
+                return false;
+            }
+        }
+        ch->peer = dcid;
+        ch->mtu = DEFAULT_MTU;
+        ch->outgoing = false;
+        ch->started = now;
+        ch->pending = alloc_id(link);
+        uint8_t cfg[8] = {0, 0, 0, 0, 1, 2, 0, 0};
+        suf_write_le16(cfg, dcid);
+        suf_write_le16(cfg + 6, DEFAULT_MTU);
+        return send(link, CONFIG, ch->pending, cfg, sizeof(cfg));
+    }
+    case REJECT: case ECHO_RSP: case INFO_RSP:
         return true;
     default: {
         const uint8_t unknown[2] = {0};
@@ -234,7 +272,7 @@ bool suf_classic_tick(suf_classic_link_t *link, uint32_t now) {
     if (!link || link->fault) return false;
     for (size_t i = 0; i < CHANNEL_COUNT; ++i) {
         const suf_classic_channel_t *ch = &link->channels[i];
-        if (ch->peer && (!ch->local_ok || !ch->peer_ok || ch->closing) &&
+        if ((ch->outgoing || (ch->peer && (!ch->local_ok || !ch->peer_ok || ch->closing))) &&
             now - ch->started >= TIMEOUT_MS) {
             link->fault = true;
             return false;
@@ -262,6 +300,22 @@ bool suf_classic_signal(suf_classic_link_t *link, const uint8_t *pdu, size_t len
             return false;
         off += 4u + body;
     }
+    return true;
+}
+
+bool suf_classic_connect(suf_classic_link_t *link, uint16_t psm, uint32_t now) {
+    int index = psm_index(psm);
+    if (index <= 0 || !suf_classic_tick(link, now) || !link->authorized) return false;
+    suf_classic_channel_t *ch = &link->channels[index];
+    if (ch->peer || ch->outgoing || ch->closing) return false;
+    uint8_t req[4];
+    suf_write_le16(req, psm);
+    suf_write_le16(req + 2, (uint16_t)(BASE_CID + index));
+    uint8_t id = alloc_id(link);
+    if (!send(link, CONNECT, id, req, sizeof(req))) return false;
+    ch->outgoing = true;
+    ch->pending = id;
+    ch->started = now;
     return true;
 }
 

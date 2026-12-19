@@ -226,3 +226,25 @@ void suf_bt_slot_clear(suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT], uint8_t slot
         suf_memset(&slots[slot_idx], 0u, sizeof(slots[slot_idx]));
     }
 }
+
+int suf_bt_slot_find_by_addr(
+    const suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT],
+    uint8_t addr_type,
+    const uint8_t bd_addr[6]) {
+    if (slots == NULL || bd_addr == NULL || addr_type > 1u) {
+        return -1;
+    }
+    for (uint8_t i = 0u; i < SUF_BT_SLOT_COUNT; i++) {
+        if (slots[i].valid && slots[i].addr_type == addr_type &&
+            suf_memcmp(slots[i].bd_addr, bd_addr, 6u) == 0) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+void suf_bt_slot_clear_all(suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT]) {
+    if (slots != NULL) {
+        suf_memset(slots, 0u, SUF_BT_SLOT_COUNT * sizeof(slots[0]));
+    }
+}
