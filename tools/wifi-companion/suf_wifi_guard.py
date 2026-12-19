@@ -99,7 +99,9 @@ def validate_config(cfg: WifiCompanionConfig) -> list[str]:
             "Microphone must remain muted by default until explicitly enabled by user."
         )
 
-    if len(cfg.session_token) < 24:
+    if cfg.allow_cleartext_captures:
+        raise SecurityPolicyError("Unencrypted capture disabled.")
+    if not cfg.session_token.isascii() or len(cfg.session_token) < 24:
         raise SecurityPolicyError("Session control token must be at least 24 characters.")
 
     for dom in cfg.dns_redirects:
@@ -153,7 +155,7 @@ class WifiSecurityGuard:
             return False
         if path not in PROTECTED_CONTROL_PATHS:
             return False
-        if not bearer_token:
+        if not isinstance(bearer_token, str) or not bearer_token or not bearer_token.isascii():
             return False
         return hmac.compare_digest(bearer_token, self.config.session_token)
 
@@ -163,7 +165,7 @@ class WifiSecurityGuard:
         """Fail-closed DTLS certificate fingerprint verification."""
         a = expected_sha256.strip().lower()
         b = observed_sha256.strip().lower()
-        if len(a) < 32 or len(b) < 32:
+        if len(a) != 64 or len(b) != 64 or any(c not in "0123456789abcdef" for c in a + b):
             return False
         return hmac.compare_digest(a, b)
 

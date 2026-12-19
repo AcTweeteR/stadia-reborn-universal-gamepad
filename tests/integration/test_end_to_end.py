@@ -130,3 +130,24 @@ def test_wifi_companion_hardening_defaults():
     assert guard.is_client_allowed("8.8.8.8") is False
     assert guard.verify_dtls_fingerprint("a" * 64, "b" * 64) is False
     assert guard.verify_dtls_fingerprint("a" * 64, "a" * 64) is True
+
+
+def test_policy_rejects_noncanonical_digest_and_plaintext():
+    guard = wifi_guard.WifiSecurityGuard(wifi_guard.WifiCompanionConfig())
+    for bad in ["a"*32, "z"*64, "é"*64, "0"*65]:
+        assert not guard.verify_dtls_fingerprint(bad, bad)
+    with pytest.raises(wifi_guard.SecurityPolicyError):
+        wifi_guard.validate_config(wifi_guard.WifiCompanionConfig(allow_cleartext_captures=True))
+
+
+def test_campaign_read_only():
+    from tools.diagnostics.campaign import collect
+    from tools.flasher.transport import MockTransport
+    class Inventory:
+        def enumerate(self, *, query_oem):
+            assert not query_oem
+            return [MockTransport(profile="oem").detected_device()]
+    report = collect(Inventory())
+    assert not report["installation_allowed"] and not report["identity_verified"]
+    assert report["interfaces"][0]["vid_pid"] == "18D1:9400"
+    assert "990101234567" not in json.dumps(report)
