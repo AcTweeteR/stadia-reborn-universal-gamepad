@@ -11,6 +11,8 @@ TUSB_DIR := ../third_party/tinyusb/src
 
 CORE_SRCS := \
 	settings/settings.c \
+	settings/journal.c \
+	settings/nor_store.c \
 	input/input_pipeline.c \
 	haptics/haptics.c \
 	profiles/profile_xinput.c \
@@ -23,13 +25,19 @@ CORE_SRCS := \
 	audio/wm8904.c \
 	audio/ts3a227e.c \
 	audio/audio_manager.c \
+	audio/uac_bridge.c \
+	audio/pcm_stream.c \
 	bluetooth/bt_protocol.c \
+	bluetooth/hci_h4.c \
+	bluetooth/hci_acl.c \
+	bluetooth/hci_boot.c \
 	power/power.c \
 	recovery/recovery.c \
 	wifi/wifi_manager.c
 
 MCU_SRCS := \
 	$(CORE_SRCS) \
+	hardware/uart_h4_io.c \
 	hardware/hal_rt1061.c \
 	usb/tud_xinput.c \
 	usb/usb_descriptors.c \
@@ -122,7 +130,16 @@ verify-layout: all
 .PHONY: audit-test
 audit-test:
 	@mkdir -p $(BUILD)
-	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) settings/journal.c ../tests/firmware/test_journal.c -o $(BUILD)/test_journal
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_journal.c -o $(BUILD)/test_journal
 	$(BUILD)/test_journal
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -Iusb -isystem $(TUSB_DIR) ../tests/firmware/test_usb_descriptors.c usb/usb_descriptors.c -o $(BUILD)/test_usb
 	$(BUILD)/test_usb
+
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_nor_store.c -o $(BUILD)/test_nor_store
+	$(BUILD)/test_nor_store
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_hci.c -o $(BUILD)/test_hci
+	$(BUILD)/test_hci
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_pcm_stream.c -o $(BUILD)/test_pcm_stream
+	$(BUILD)/test_pcm_stream
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all hardware/uart_h4_io.c ../tests/firmware/test_uart_h4_io.c -o $(BUILD)/test_uart_h4_io
+	$(BUILD)/test_uart_h4_io
