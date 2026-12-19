@@ -1,3 +1,5 @@
+> **0.4.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_040.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
+
 # Informe de Enlazado y Alcanzabilidad ARM Cortex-M7 (`v0.3.0-alpha`)
 
 > **Fuente verificada:** Salida directa de [`tools/diagnostics/arm_linkage_audit.py`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/tools/diagnostics/arm_linkage_audit.py) capturada en `/tmp/arm_linkage_v030.md` y `/tmp/arm_linkage_v030.json`, junto con [`releases/v0.3.0-alpha/manifest.json`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/releases/v0.3.0-alpha/manifest.json) y [`releases/v0.3.0-alpha/SHA256SUMS.txt`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/releases/v0.3.0-alpha/SHA256SUMS.txt).  

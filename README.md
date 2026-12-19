@@ -1,8 +1,12 @@
-Versión 0.2.0-alpha. Consulta [notas de versión](RELEASE_NOTES.md) y [resultado de software](SOFTWARE_COMPLETION_REPORT.md).
+# Stadia Universal Firmware · 0.4.0-alpha
 
-# Stadia Universal Firmware · 0.2.0-alpha
+**Solo simulación y análisis. Instalación bloqueada.** [Resultado actual y limitaciones](VALIDACION_040.md) · [Informe ARM](releases/v0.4.0-alpha/ARM_LINKAGE.md) · [Manifiesto](releases/v0.4.0-alpha/manifest.json)
 
-**Experimental. No instalar en el mando.** La revisión independiente retiró rutas que mostraban éxito sin demostrar el efecto físico. Solo está habilitado el diagnóstico de hardware. El paquete contiene imágenes de análisis.
+En el Mac, abre `dist/SUF-0.4.0-alpha/SUF-Studio/SUF-Studio.app` y elige **Simular sin mando**. En **Entradas**, pulsa **Iniciar monitor**. Sal de la aplicación para cambiar de modo. El modo de diagnóstico permite consultas. Ninguna imagen está autorizada para instalación.
+
+## Documentación por área
+
+Los documentos históricos reflejan la revisión que indica su título. Prevalecen las pruebas y pendientes de [0.4.0-alpha](VALIDACION_040.md).
 
 - [Primera conexión y diagnóstico](HARDWARE_VALIDATION_ES.md)
 - [Dictamen](PRE_HARDWARE_CERTIFICATION.md) y [auditoría](INDEPENDENT_AUDIT.md)

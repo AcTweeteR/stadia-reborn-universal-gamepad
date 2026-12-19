@@ -1,3 +1,5 @@
+> **0.4.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_040.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
+
 # Matriz de funcionalidades (`v0.3.0-alpha`)
 
 Estado verificable de `v0.3.0-alpha` (`installation_allowed=false`, `hardware_certified=false`). Ninguna funcionalidad cuenta con `PASS_HARDWARE` debido al bloqueo físico [`B-001`](BLOQUEOS.md). Ver [informe de software](SOFTWARE_COMPLETION_REPORT.md) y [informe de pruebas](TEST_REPORT.md).

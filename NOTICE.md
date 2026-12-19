@@ -1,3 +1,9 @@
+## Componentes incorporados en 0.4.0-alpha
+
+Los archivos cast_wire.py y cast_gamepad.py de tools/wifi-companion reproducen respectivamente src/stadiacast/rtc/wire.py y src/stadiacast/gamepad.py de [jkfran/stadiacast](https://github.com/jkfran/stadiacast/tree/8bca563f90cd72161b38940e329474ed4eceba7c). Copyright (c) 2026 Francisco Jimenez Cabrera and the Stadiacast contributors. Se incluye la [licencia MIT](tools/wifi-companion/STADIACAST-LICENSE.txt). Se excluyeron los esquemas de Google identificados por su NOTICE.
+
+El modelo TRNG se contrastó con la configuración del SDK MCUXpresso de NXP, revisión 8a289764d763ad06e0c3a05c885644ed98b970af. Los archivos del SDK usados para la comparación permanecen fuera del paquete.
+
 Se incorporó código MIT de Luis Gomez Arraga, stadia-controller-re 94a19710032d820ab80d636a974c0f32e98e25d9. Véase [integración](UPSTREAM_INTEGRATION_REPORT.md).
 
 > **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.

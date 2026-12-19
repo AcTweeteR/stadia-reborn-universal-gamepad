@@ -9,7 +9,7 @@ tools/.venv/bin/python -m tools.diagnostics.campaign
 
 Conecta el mando en modo normal y repite la segunda línea. Cada ejecución guarda una instantánea JSON privada en backups/inventory. El código 1 indica ausencia de interfaces candidatas y el 2 un error de inventario. Compara los dos archivos. Una interfaz adicional permite investigar la unidad. Varias interfaces pueden pertenecer a un solo dispositivo. Un VID/PID por sí solo no confirma la revisión.
 
-Abre el diagnóstico local con el siguiente comando.
+En la aplicación 0.4.0-alpha selecciona **Diagnóstico USB**. El puerto se asigna automáticamente y la ventana controla el servicio. Si prefieres usar la versión de Terminal, sigue los pasos siguientes.
 
 ```sh
 tools/.venv/bin/python tools/suf-studio/app.py

@@ -1,3 +1,5 @@
+> **0.4.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_040.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
+
 ## Actualización posterior a b4bc084 — no instalar
 
 El estado de v0.3.0-alpha que sigue es histórico. Véase [validación local](VALIDACION_LOCAL.md).

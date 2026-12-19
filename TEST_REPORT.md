@@ -1,3 +1,5 @@
+> **0.4.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_040.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
+
 # Informe de verificación `v0.3.0-alpha`
 
 Todas las pruebas de `v0.3.0-alpha` se ejecutaron en el host local (`macOS arm64`, `Apple clang 21.0.0`, `arm-none-eabi-gcc 16.2.0`) con **`installation_allowed: false`** y **`hardware_certified: false`**. No se ejecutaron binarios en un mando Google Stadia físico (`B-001`).

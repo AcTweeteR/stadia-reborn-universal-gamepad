@@ -1,3 +1,10 @@
+# 0.4.0-alpha
+
+- SUF Studio para Apple Silicon con ventana Swift y WebKit, modo de simulación y diagnóstico de lectura.
+- Integración de colas SAI1/eDMA, parada ante fallos y modelo de inicialización TRNG. Periféricos sin habilitar en placa.
+- Lectura local de dos tipos de eventos de Stadiacast, validación de WireHeader2 y revisión de identidad NOR por página.
+- Verificación de los seis pares BIN/ELF, comparación local de respaldos y pruebas negativas. [Evidencia](VALIDACION_040.md).
+
 # 0.2.0-alpha
 
 Inversión de ejes, migración de ajustes, adaptador NOR, transporte HCI/ACL, ruta PCM y monitor de Studio.

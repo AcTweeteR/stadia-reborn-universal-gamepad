@@ -1,3 +1,5 @@
+> **0.4.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_040.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
+
 # Validación de SUF Studio
 
 El monitor de entradas consulta la API Gamepad cuando el usuario pulsa **Iniciar monitor** en la pestaña **Entradas**. Los botones, gatillos y ejes estándar se muestran numéricamente y sobre un esquema del mando. Si el navegador no ofrece un mapa estándar, el monitor presenta los índices. En caso de varios mandos se puede seleccionar el origen. Las muestras quedan en memoria en el navegador. El monitor no usa endpoints, mide latencia USB ni envía comandos de salida.
