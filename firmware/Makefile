@@ -29,6 +29,7 @@ CORE_SRCS := \
 	audio/pcm_stream.c \
 	bluetooth/bt_protocol.c \
 	bluetooth/hci_h4.c \
+	bluetooth/hci_acl_tx.c \
 	bluetooth/hci_acl.c \
 	bluetooth/l2cap_classic.c \
 	bluetooth/hci_boot.c \
@@ -146,3 +147,5 @@ audit-test:
 	$(BUILD)/test_uart_h4_io
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all bluetooth/l2cap_classic.c ../tests/firmware/test_l2cap_classic.c -o $(BUILD)/test_l2cap_classic
 	$(BUILD)/test_l2cap_classic
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all bluetooth/hci_acl_tx.c bluetooth/l2cap_classic.c ../tests/firmware/test_hci_acl_tx.c -o $(BUILD)/test_hci_acl_tx
+	$(BUILD)/test_hci_acl_tx
