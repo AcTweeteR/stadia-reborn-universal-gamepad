@@ -108,8 +108,9 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             (() => {
                 const b = document.getElementById('usb-test')
                 if (!b || b.disabled) return false
-                if (!b.dataset.tested) { b.dataset.tested='1'; b.click(); return false }
-                return document.getElementById('usb-status').textContent.includes('[SIM]') &&
+                if (!b.dataset.tested) { b.dataset.tested='1'; b.click(); document.getElementById('mac-test').click(); return false }
+                return document.getElementById('mac-result').textContent.includes('48000 Hz') &&
+                  document.getElementById('usb-status').textContent.includes('[SIM]') &&
                   document.querySelectorAll('#usb-summary li').length === 8 &&
                   document.getElementById('usb-summary').textContent.includes('0 – 255')
             })()
@@ -117,7 +118,7 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate {
         web.evaluateJavaScript(probe) { result, _ in
             if result as? Bool == true {
                 self.checkOK = true
-                print("WKWebView simulation, loopback, direct HID fixture and firmware telemetry OK")
+                print("WKWebView simulation, loopback, audio and direct HID fixtures and firmware telemetry OK")
                 NSApp.terminate(nil)
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now()+0.2) { self.checkPage() }

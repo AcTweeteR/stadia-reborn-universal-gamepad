@@ -491,3 +491,10 @@ td.mono { font-family: var(--mono); font-size: 11px; word-break: break-word; }
   font-size: .92rem;
 }
 #panel-flasher article[hidden] { display: none; }
+
+#panel-inputs .card + .card { margin-top: 1rem; }
+#mac-audio-card[hidden] { display: none; }
+#mac-result { white-space: pre-line; }
+#usb-summary li { display: grid; align-content: start; gap: .3rem; overflow-wrap: anywhere; }
+#usb-summary li:first-child { grid-column: span 2; }
+#usb-summary strong { font-weight: 600; }

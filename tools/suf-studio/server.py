@@ -28,6 +28,7 @@ STATE_DIR = Path.home() / "Library" / "Application Support" / "SUF Studio" if FR
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+from diagnostics.mac_audio import audio_inventory  # noqa: E402
 from diagnostics.stadia_input import InputError, sample_usb  # noqa: E402
 from configurator.protocol import (  # noqa: E402
     AUDIO_RT_STATE_NAMES,
@@ -366,6 +367,7 @@ def create_app(
         if not mock and request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/devices", "/api/history", "/api/wifi-guard/audit",
             "/api/wifi-guard/validate-frame", "/api/inspect", "/api/test/selfcheck", "/api/test/stadia-input",
+            "/api/test/mac-audio",
         }:
             return JSONResponse({"detail": "Solo diagnóstico / Diagnostics only. Restart with --mock for simulation."}, 403)
         response = await call_next(request)
@@ -673,6 +675,13 @@ def create_app(
                     tx.close()
         oplog.record("config_import", "ok", applied=applied, saved=req.save)
         return {"config": cfg.to_dict(), "applied": applied, "saved": req.save}
+
+    @app.post("/api/test/mac-audio")
+    def mac_audio(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:
+        try:
+            return audio_inventory(mock=use_mock(mock_q))
+        except RuntimeError:
+            raise HTTPException(status_code=503, detail="unavailable") from None
 
     @app.post("/api/test/stadia-input")
     def stadia_input(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:

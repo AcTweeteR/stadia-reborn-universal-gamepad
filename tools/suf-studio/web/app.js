@@ -3,6 +3,11 @@
 const I18N = {
   es: {
     tabInputs: "Entradas",
+    macTitle: "Audio del mando en macOS", macRun: "Consultar audio", macSim: "Simular audio",
+    macNote: "Busca entradas y salidas con nombre Stadia o SUF. Solo consulta los canales. No graba, reproduce ni cambia el dispositivo de sonido.",
+    macEmpty: "macOS no muestra audio identificado como Stadia o SUF. Prueba con los auriculares conectados.",
+    macOther: "Otros dispositivos de audio USB", macIn: "Entradas", macOut: "Salidas",
+    macError: "No se pudo consultar el audio de macOS.", macWait: "Consultando…",
     usbTitle: "Stadia por USB",
     usbNote: "Conecta un único mando por USB de datos en modo normal. Durante la prueba, mueve los sticks y pulsa los botones y gatillos. Solo lectura.",
     usbMockNote: "Muestra cuatro informes de ejemplo. No se consulta el USB del Mac.",
@@ -180,6 +185,11 @@ const I18N = {
   },
   en: {
     tabInputs: "Inputs",
+    macTitle: "Controller audio on macOS", macRun: "Check audio", macSim: "Simulate audio",
+    macNote: "Look for inputs and outputs named Stadia or SUF. This does not record, play or change the audio device.",
+    macEmpty: "No audio endpoint named Stadia or SUF was found. Try connecting your headset.",
+    macOther: "Other USB audio devices", macIn: "Inputs", macOut: "Outputs",
+    macError: "Could not read the macOS audio inventory.", macWait: "Checking…",
     usbTitle: "Stadia over USB",
     usbNote: "Connect one controller in normal mode using a USB data cable. Move the sticks and press buttons and triggers during the test. Read only.",
     usbMockNote: "Four example reports. The computer's USB devices are not accessed.",
@@ -420,6 +430,7 @@ function setLang(lang) {
   updateMicBadge();
   updateStatusPill();
   inputMonitor?.translate();
+  renderMacAudio();
   renderUSB();
   if (state.config) populateConfigUI(state.config);
   if (state.btStatus) renderBtStatus(state.btStatus);
@@ -569,6 +580,41 @@ function collectConfigUI() {
   };
 }
 
+let macResult = null, macBusy = false;
+function renderMacAudio() {
+  const button = $("mac-test"), result = $("mac-result");
+  button.disabled = !inputMonitor || macBusy;
+  button.textContent = t(state.mock ? "macSim" : "macRun");
+  if (macBusy || !macResult) {
+    result.textContent = macBusy ? t("macWait") : "";
+    return;
+  }
+  if (macResult.error) { result.textContent = t("macError"); return; }
+  const lines = macResult.endpoints.map(e => [
+    e.usb ? "USB" : "?", t("macIn") + " " + (e.inputs ?? "—"),
+    t("macOut") + " " + (e.outputs ?? "—"), e.hz ? e.hz + " Hz" : "—"
+  ].join(" · "));
+  if (!lines.length) lines.push(t("macEmpty"));
+  if (macResult.other_usb) lines.push(t("macOther") + " " + macResult.other_usb);
+  result.textContent = (macResult.mock ? "[SIM] " : "") + lines.join("\n");
+}
+
+async function testMacAudio() {
+  if (macBusy || !inputMonitor) return;
+  macBusy = true;
+  renderMacAudio();
+  try {
+    const data = await api(`/api/test/mac-audio?mock=${state.mock}`, {method: "POST", body: "{}"});
+    if (data.mock !== state.mock || data.installation_allowed !== false) throw new Error();
+    macResult = data;
+  } catch {
+    macResult = {error: true};
+  } finally {
+    macBusy = false;
+    renderMacAudio();
+  }
+}
+
 let usbBusy = false, usbResult = null, usbError = null;
 function renderUSB() {
   const button = $("usb-test");
@@ -616,6 +662,8 @@ async function loadHealth() {
     const h = await api("/api/health");
     inputMonitor = createInputMonitor(t, Boolean(h.mock_mode));
     state.mock = Boolean(h.mock_mode);
+    $("mac-audio-card").hidden = !state.mock && h.platform !== "Darwin";
+    renderMacAudio();
     renderUSB();
     $("mock-toggle").checked = state.mock;
     $("mock-toggle").disabled = true;
@@ -1121,6 +1169,7 @@ function wireEvents() {
     });
   });
 
+  $("mac-test").addEventListener("click", testMacAudio);
   $("usb-test").addEventListener("click", testUSB);
   $("btn-detect").addEventListener("click", scanDevices);
   $("btn-backup-dry").addEventListener("click", () => runBackup(true));

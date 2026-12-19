@@ -67,6 +67,16 @@
         <p id="usb-status" role="status" aria-live="polite"></p>
         <ul id="usb-summary" class="input-readings" hidden></ul>
       </article>
+      <article class="card input-monitor" id="mac-audio-card" hidden>
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="macTitle">Audio del mando en macOS</h2>
+            <p class="muted" data-i18n="macNote">Comprueba los canales que macOS reconoce. No graba ni cambia el dispositivo de sonido.</p>
+          </div>
+          <button type="button" class="btn" id="mac-test" disabled>Consultar audio</button>
+        </div>
+        <p id="mac-result" role="status" aria-live="polite"></p>
+      </article>
       <article class="card input-monitor">
         <div class="card-head">
           <div>

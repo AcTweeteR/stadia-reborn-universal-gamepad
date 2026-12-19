@@ -504,3 +504,48 @@ def test_stadia_input_reports():
         summarize([b""], mock=True)
     with pytest.raises(InputError, match="layout"):
         summarize([b"\x03"], mock=True)
+
+
+def test_mac_audio_sanitizes_results_and_omits_unknown_device_names():
+    from diagnostics.mac_audio import summarize_audio
+    data = {"SPAudioDataType": [{"_items": [
+        {"_name": "Stadia headset PRIVADO", "coreaudio_device_transport": "coreaudio_device_type_usb",
+         "coreaudio_device_input": 1, "coreaudio_device_output": "2", "coreaudio_device_srate": "48000 Hz"},
+        {"_name": "PRIVADO", "coreaudio_device_transport": "USB", "coreaudio_device_input": 2},
+        {"_name": "SUF USB", "coreaudio_device_srate": "unknown"},
+        {"_name": "Headset PRIVADO", "coreaudio_device_transport": "coreaudio_device_type_builtin"}
+    ]}]}
+    result = summarize_audio(data)
+    assert result["endpoints"] == [
+        dict(usb=True, inputs=1, outputs=2, hz=48000),
+        dict(usb=False, inputs=None, outputs=None, hz=None)]
+    assert result["other_usb"] == 1 and "PRIVADO" not in str(result)
+    with pytest.raises(ValueError):
+        summarize_audio({})
+
+
+def test_mac_audio_session_pinning_and_no_recording(tmp_path, monkeypatch):
+    from diagnostics import mac_audio
+    import types
+    calls = []
+
+    def profiler(cmd, **kwargs):
+        calls.append(cmd)
+        assert kwargs["timeout"] == 6 and "shell" not in kwargs
+        return types.SimpleNamespace(stdout=b'{"SPAudioDataType": []}')
+
+    monkeypatch.setattr(mac_audio, "sys", types.SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr(mac_audio.subprocess, "run", profiler)
+    route = "/api/test/mac-audio"
+    for simulation in (True, False):
+        client = TestClient(create_app(mock=simulation, log_path=tmp_path/"audiolog"),
+                            base_url="http://127.0.0.1")
+        assert client.post(route, json={}).status_code == 403
+        client.headers["X-SUF-Studio"] = "1"
+        assert client.post(route+f"?mock={not simulation}", json={}).status_code == 409
+        result = client.post(route, json={}).json()
+        assert result["mock"] == simulation and not result["installation_allowed"]
+        assert bool(result["endpoints"]) == simulation
+        if simulation:
+            assert not calls
+    assert calls == [["/usr/sbin/system_profiler", "SPAudioDataType", "-json"]]
