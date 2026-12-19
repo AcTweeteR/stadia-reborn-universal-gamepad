@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Static ARM Cortex-M7 ELF linkage and call-graph reachability auditor (MIT).
 
-Inspects compiled ELFs in firmware/build/ using arm-none-eabi-{nm,readelf,objdump,size}
+Inspects compiled ELFs in firmware/build/ using arm-none-eabi-{objcopy,readelf,objdump,size}
 and compares binary sizes/SHA-256 digests against releases/v0.2.0-alpha/.
 """
 
@@ -14,6 +14,7 @@ import json
 import re
 import struct
 import subprocess
+import tempfile
 import sys
 from collections import deque
 from pathlib import Path
@@ -60,6 +61,7 @@ TRACKED_MODULES: tuple[str, ...] = (
     "pcm_stream",
     "audio_runtime",
     "sai_edma",
+    "rt_audio_dma",
     "bt_protocol",
     "hci_h4",
     "hci_boot",
@@ -84,17 +86,19 @@ TRACKED_MODULES: tuple[str, ...] = (
     "hal_rt1061",
 )
 
-REQUIRED_SYMBOLS: dict[str, tuple[str, ...]] = {
-    "suf-xip": (
-        "suf_runtime_tick",
-        "suf_bt_runtime_tick",
-        "suf_audio_runtime_init",
-        "suf_hci_dispatch_event",
-    ),
-    "suf-xip-integ": (
-        "suf_usb_audio_sof_cb",
-        "audiod_open",
-    ),
+_BASE = ("Reset_Handler", "main", "suf_runtime_tick", "suf_usb_send_input")
+_FULL = _BASE + (
+    "suf_bt_runtime_tick", "suf_audio_runtime_init", "suf_hci_dispatch_event",
+    "suf_acl_tx_pump", "suf_sdp_classic_handle", "suf_hid_classic_send_input",
+    "suf_ble_hogp_on_connect",
+)
+_INTEGRATION = _FULL + (
+    "suf_usb_audio_sof_cb", "audiod_open", "suf_rt_lane_submit", "suf_rt_lane_poll",
+    "suf_rt_lane_start", "suf_rt_lane_stop", "suf_audio_runtime_transport_error",
+)
+REQUIRED_SYMBOLS = {
+    name: _BASE if name.endswith("-minimal") else _INTEGRATION if name.endswith("-integ") else _FULL
+    for name in ELFS
 }
 
 _FUNC_HDR_RE = re.compile(r"^([0-9a-fA-F]{8})\s+<([^>]+)>:")
@@ -244,6 +248,38 @@ def _build_word_reader(elf_bytes: bytes, sections: list[tuple[str, int, int, int
     return read_u32
 
 
+def _object_sizes(elf_path: Path) -> dict[int, int]:
+    tables = {}
+    for line in _run(["arm-none-eabi-readelf", "-s", "-W", str(elf_path)]).splitlines():
+        match = _ELF_SYM_RE.match(line)
+        if match and match[3] == "OBJECT" and match[4].isdigit():
+            start, size = int(match[1], 16), int(match[2])
+            if start and start % 4 == 0 and size >= 4:
+                tables[start] = max(size, tables.get(start, 0))
+    return tables
+
+
+def _table_targets(refs, objects, read_u32, functions):
+    """Walk referenced ELF objects, respecting their exact sizes, including nested ops."""
+    pending = list(refs)
+    visited = set()
+    targets = set()
+    while pending:
+        addr = pending.pop()
+        if addr in visited or addr not in objects:
+            continue
+        visited.add(addr)
+        for offset in range(0, objects[addr] - 3, 4):
+            value = read_u32(addr + offset)
+            if value is None:
+                break
+            if value & 1 and (value & ~1) in functions:
+                targets.add(functions[value & ~1])
+            elif value in objects:
+                pending.append(value)
+    return targets
+
+
 def _analyze_call_graph(
     elf_path: Path,
     sym_to_addr: dict[str, int],
@@ -294,28 +330,12 @@ def _analyze_call_graph(
                 edges[current_fn].add(func_addrs[val & ~1])
             elif ref_addr != 0:
                 data_refs[current_fn].add(ref_addr)
+                if val and op.startswith("ldr"):
+                    data_refs[current_fn].add(val)
 
-    # Also harvest function pointers inside .data and .rodata tables referenced from code.
-    global_fn_ptrs: set[str] = set()
-    for name, vaddr, foff, size in sections:
-        if name != ".data":
-            continue
-        for off in range(0, size - 3, 4):
-            val = struct.unpack_from("<I", elf_bytes, foff + off)[0]
-            if (val & 1) == 1 and (val & ~1) in func_addrs:
-                global_fn_ptrs.add(func_addrs[val & ~1])
-
-    # Scan bounded windows of referenced constant tables in .text/.rodata/.data.
-    for fn, refs in list(data_refs.items()):
-        for ref in refs:
-            if ref in func_addrs:
-                edges[fn].add(func_addrs[ref])
-            for step in range(0, 128, 4):
-                word = read_u32(ref + step)
-                if word is None:
-                    break
-                if (word & 1) == 1 and (word & ~1) in func_addrs:
-                    edges[fn].add(func_addrs[word & ~1])
+    objects = _object_sizes(elf_path)
+    for fn, refs in data_refs.items():
+        edges[fn].update(_table_targets(refs, objects, read_u32, func_addrs))
 
     roots = [r for r in ROOT_SYMBOLS if r in sym_to_addr or r in edges]
     reachable: set[str] = set()
@@ -328,19 +348,6 @@ def _analyze_call_graph(
         for nxt in edges.get(fn, ()):
             if nxt not in reachable:
                 queue.append(nxt)
-    # Include function pointers stored in initialized .data (e.g. runtime ops tables).
-    for fn in global_fn_ptrs:
-        if fn not in reachable:
-            queue.append(fn)
-    while queue:
-        fn = queue.popleft()
-        if fn in reachable:
-            continue
-        reachable.add(fn)
-        for nxt in edges.get(fn, ()):
-            if nxt not in reachable:
-                queue.append(nxt)
-
     return reachable, edges
 
 
@@ -386,6 +393,11 @@ def audit_elf(name: str, build_dir: Path = BUILD_DIR, baseline_dir: Path = BASEL
     if bin_path.is_file():
         bin_info["size_bytes"] = bin_path.stat().st_size
         bin_info["sha256"] = _sha256_file(bin_path)
+        with tempfile.TemporaryDirectory() as tmp:
+            extracted = Path(tmp) / "from-elf.bin"
+            subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", str(elf_path), str(extracted)],
+                           check=True)
+            bin_info["matches_elf"] = _sha256_file(extracted) == bin_info["sha256"]
 
     baseline_name = "suf-ram.bin" if name.startswith("suf-ram") else "suf-xip.bin"
     baseline_path = baseline_dir / baseline_name
@@ -404,6 +416,7 @@ def audit_elf(name: str, build_dir: Path = BUILD_DIR, baseline_dir: Path = BASEL
     return {
         "name": name,
         "present": True,
+        "map_parsed": bool(map_ranges),
         "sizes": sizes,
         "binary": bin_info,
         "total_functions": len(func_addrs),
@@ -423,6 +436,13 @@ def run_audit(build_dir: Path = BUILD_DIR, baseline_dir: Path = BASELINE_DIR) ->
         if rep["name"] in REQUIRED_SYMBOLS:
             if not rep.get("present"):
                 failures.append(f"{rep['name']}: ELF missing")
+                continue
+            if not rep["binary"].get("matches_elf"):
+                failures.append(f"{rep['name']}: binary missing or different from ELF")
+            if not rep["map_parsed"]:
+                failures.append(f"{rep['name']}: map missing or unreadable")
+            for sym in rep["unreachable_required_symbols"]:
+                failures.append(f"{rep['name']}: no path to {sym}")
             for sym in rep.get("missing_required_symbols", []):
                 failures.append(f"{rep['name']}: missing required symbol {sym}")
     return {
@@ -461,9 +481,10 @@ def render_markdown(report: dict[str, Any]) -> str:
             f"{bi.get('size_bytes', '-')} | {delta_s} | "
             f"{rep['reachable_functions']}/{rep['total_functions']} |"
         )
-    xip = next((r for r in report["elfs"] if r["name"] == "suf-xip" and r.get("present")), None)
-    if xip:
-        lines.extend(["", "## `suf-xip` Module Reachability", "", "| Module | Status | Linked | Reachable |", "|---|---|---:|---:|"])
+    for xip in report["elfs"]:
+        if not xip.get("present") or xip["name"] not in ("suf-xip", "suf-xip-integ"):
+            continue
+        lines.extend(["", f"## `{xip['name']}` Module Reachability", "", "| Module | Status | Linked | Reachable |", "|---|---|---:|---:|"])
         for mod, info in xip["modules"].items():
             lines.append(f"| `{mod}` | {info['status']} | {info['linked_count']} | {info['reachable_count']} |")
     return "\n".join(lines) + "\n"
@@ -473,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Static ARM ELF linkage & call-graph auditor.")
     parser.add_argument("--json", dest="json_path", type=Path, help="Write JSON report to path.")
     parser.add_argument("--markdown", dest="md_path", type=Path, help="Write Markdown report to path.")
-    parser.add_argument("--check", action="store_true", help="Exit non-zero if required symbols are missing.")
+    parser.add_argument("--check", action="store_true", help="Fail on missing paths, maps or mismatched images.")
     parser.add_argument("--build-dir", type=Path, default=BUILD_DIR)
     parser.add_argument("--baseline-dir", type=Path, default=BASELINE_DIR)
     args = parser.parse_args(argv)

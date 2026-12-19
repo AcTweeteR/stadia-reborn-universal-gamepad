@@ -44,6 +44,11 @@ def build_release(version: str = "0.4.0-alpha") -> Path:
         check=True,
     )
 
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools/diagnostics/arm_linkage_audit.py"), "--check"],
+        cwd=ROOT, check=True,
+    )
+
     rel_dir = ROOT / "releases" / f"v{version}"
     rel_dir.mkdir(parents=True, exist_ok=True)
 

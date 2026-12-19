@@ -312,3 +312,27 @@ def test_build_macos_bundles_wifi_modules() -> None:
     src = (REPO_ROOT / "tools" / "suf-studio" / "build_macos.py").read_text(encoding="utf-8")
     assert "wifi-companion/suf_wifi_guard.py" in src
     assert "wifi-companion/stadiacast_proto.py" in src
+
+
+def test_audit_follows_nested_tables_and_stops_at_boundaries():
+    # Table B references A (cycle). The unrelated callback after B must stay unreachable.
+    words = {16: 32, 32: 16, 36: 65, 40: 69}
+    assert _audit_mod._table_targets(
+        {16}, {16: 4, 32: 8, 40: 4}, words.get, {64: "submit", 68: "orphan"}
+    ) == {"submit"}
+
+
+def test_audit_requires_all_variants_and_rejects_mismatched_images(tmp_path):
+    import shutil
+    name = "suf-ram-integ"
+    for suffix in (".elf", ".elf.map", ".bin"):
+        shutil.copyfile(_audit_mod.BUILD_DIR / (name + suffix), tmp_path / (name + suffix))
+    image = tmp_path / (name + ".bin")
+    content = bytearray(image.read_bytes())
+    content[-1] ^= 1
+    image.write_bytes(content)
+    report = _audit_mod.run_audit(build_dir=tmp_path)
+    assert not report["check_ok"]
+    assert "suf-ram-integ: binary missing or different from ELF" in report["check_failures"]
+    assert "suf-ram-minimal: ELF missing" in report["check_failures"]
+    assert "suf-xip-minimal: ELF missing" in report["check_failures"]
