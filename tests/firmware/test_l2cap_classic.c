@@ -94,10 +94,15 @@ static void test_discovery_and_failures(void) {
     EXPECT(1, "\x03\x31\x08\x00\x40\x00\x50\x00\x00\x00\x00\x00");
     EXPECT(2, "\x04\x01\x08\x00\x50\x00\x00\x00\x01\x02\xa0\x02");
     const uint8_t remote_close[] = {6, 0x33, 4, 0, 0x40, 0, 0x50, 0};
+    const uint8_t wrong_peer_close[] = {6, 0x33, 4, 0, 0x40, 0, 0x51, 0};
+    assert(SIGNAL(wrong_peer_close) && wire.count == 3);
     assert(SIGNAL(remote_close));
     EXPECT(3, "\x07\x33\x04\x00\x40\x00\x50\x00");
     assert(SIGNAL(remote_close));
     EXPECT(4, "\x01\x33\x06\x00\x02\x00\x40\x00\x50\x00");
+    const uint8_t echo[] = {8, 0x34, 1, 0, 0xff};
+    assert(SIGNAL(echo));
+    EXPECT(5, "\x09\x34\x00\x00");
     wire.fail = true;
     assert(!SIGNAL(info_and_sdp) && link.fault);
 

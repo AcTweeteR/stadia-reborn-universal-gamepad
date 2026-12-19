@@ -28,7 +28,7 @@
 
 enum {
     REJECT = 1, CONNECT = 2, CONNECT_RSP = 3, CONFIG = 4, CONFIG_RSP = 5,
-    DISCONNECT = 6, DISCONNECT_RSP = 7, INFO = 10, INFO_RSP = 11,
+    DISCONNECT = 6, DISCONNECT_RSP = 7, ECHO = 8, ECHO_RSP = 9, INFO = 10, INFO_RSP = 11,
     BASE_CID = 0x40, CHANNEL_COUNT = 3, DEFAULT_MTU = 672, MIN_MTU = 48,
     SIGNAL_MTU = 48, TIMEOUT_MS = 4000
 };
@@ -131,7 +131,9 @@ static bool config(suf_classic_link_t *link, uint8_t id, const uint8_t *p, size_
     if (!ch || ch->closing) return reject_cid(link, id, cid, 0);
     uint8_t rsp[SIGNAL_MTU - 4u] = {0};
     suf_write_le16(rsp, ch->peer);
-    uint16_t result = suf_read_le16(p + 2) ? 2 : 0;
+    uint16_t flags = suf_read_le16(p + 2);
+    suf_write_le16(rsp + 2, flags & 1u);
+    uint16_t result = flags ? 2 : 0;
     uint16_t mtu = DEFAULT_MTU, rsp_len = 6;
     bool saw_mtu = false;
     for (size_t off = 4; result == 0 && off < len;) {
@@ -199,8 +201,8 @@ static bool signal_one(suf_classic_link_t *link, uint8_t code, uint8_t id,
     case DISCONNECT:
         if (len != 4u) return false;
         ch = find(link, suf_read_le16(p));
-        if (!ch || ch->peer != suf_read_le16(p + 2))
-            return reject_cid(link, id, suf_read_le16(p), suf_read_le16(p + 2));
+        if (!ch) return reject_cid(link, id, suf_read_le16(p), suf_read_le16(p + 2));
+        if (ch->peer != suf_read_le16(p + 2)) return true;
         if (!send(link, DISCONNECT_RSP, id, p, 4)) return false;
         suf_memset(ch, 0, sizeof(*ch));
         return true;
@@ -210,6 +212,8 @@ static bool signal_one(suf_classic_link_t *link, uint8_t code, uint8_t id,
         if (ch && ch->closing && ch->pending == id && ch->peer == suf_read_le16(p))
             suf_memset(ch, 0, sizeof(*ch));
         return true;
+    case ECHO:
+        return send(link, ECHO_RSP, id, p, 0);
     case INFO: {
         if (len != 2u) return false;
         uint8_t rsp[8] = {p[0], p[1]};
@@ -217,7 +221,7 @@ static bool signal_one(suf_classic_link_t *link, uint8_t code, uint8_t id,
         rsp[2] = 1;
         return send(link, INFO_RSP, id, rsp, 4);
     }
-    case REJECT: case CONNECT_RSP: case INFO_RSP:
+    case REJECT: case CONNECT_RSP: case ECHO_RSP: case INFO_RSP:
         return true;
     default: {
         const uint8_t unknown[2] = {0};
