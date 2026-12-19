@@ -702,12 +702,22 @@ static void hal_sai1_edma_stop(void *ctx, bool tx, bool rx) {
     (void)rx;
 }
 
+static void hal_sai_clean(void *ctx, const void *addr, size_t bytes) {
+    (void)ctx;
+    SCB_CleanDCache_by_Addr((uint32_t *)(uintptr_t)addr, (int32_t)bytes);
+}
+
+static void hal_sai_invalidate(void *ctx, void *addr, size_t bytes) {
+    (void)ctx;
+    SCB_InvalidateDCache_by_Addr(addr, (int32_t)bytes);
+}
+
 static const suf_sai_dma_ops_t g_hal_sai1_edma_ops = {
     .ctx = NULL,
     .start = hal_sai1_edma_start,
     .stop = hal_sai1_edma_stop,
-    .clean_dcache = NULL,
-    .invalidate_dcache = NULL,
+    .clean_dcache = hal_sai_clean,
+    .invalidate_dcache = hal_sai_invalidate,
     .submit_tx = NULL,
     .submit_rx = NULL
 };

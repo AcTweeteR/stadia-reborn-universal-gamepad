@@ -24,6 +24,10 @@ uint16_t tud_audio_n_write(uint8_t id, const void *p, uint16_t n) {
 }
 bool tud_audio_n_clear_ep_out_ff(uint8_t id) { assert(!id); pending = 0; return true; }
 bool tud_audio_n_clear_ep_in_ff(uint8_t id) { assert(!id); sent = 0; return true; }
+static bool reject_rx(void *ctx, uint8_t idx, int16_t *mono, size_t frames) {
+    (void)ctx; (void)idx; (void)mono; (void)frames;
+    return false;
+}
 int main(void) {
     harness_t h;
     harness_setup(&h, true);
@@ -46,10 +50,23 @@ int main(void) {
     suf_audio_runtime_on_dma_rx_done(&h.rt,0,48);
     assert(tud_audio_tx_done_pre_load_cb(0,0,0x87,1));
     assert(sent==96 && memcmp(mic,speaker,96)==0);
+    h.dma_ops.submit_rx = reject_rx;
+    suf_audio_runtime_on_dma_rx_done(&h.rt,1,48);
+    assert(h.rt.rt_state == SUF_AUDIO_STATE_FAULT && !h.rt.user_capture_consent);
+    assert(!h.rt.dma.rx_running && !h.rt.dma.tx_running && h.rt.mgr.state.mic_muted);
+    assert(tud_audio_tx_done_pre_load_cb(0,0,0x87,1) && sent == 0);
     suf_usb_audio_disconnect();
     assert(!sof && !h.rt.dma.rx_running && !h.rt.dma.tx_running);
     assert(tud_audio_tx_done_pre_load_cb(0,0,0x87,1) && !sent);
+    harness_setup(&h, true);
     h.dma_ops.submit_rx = NULL;
     assert(!suf_sai_edma_start(&h.rt.dma,false,true));
+    harness_setup(&h, true);
+    plug_jack(&h, SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_MIC, &now);
+    assert(suf_audio_runtime_set_alt(&h.rt,true,1));
+    h.i2c_state.fail_wm_write = true;
+    assert(!suf_audio_runtime_set_mic_muted(&h.rt,false));
+    assert(!h.rt.user_capture_consent && h.rt.mgr.state.mic_muted);
+    assert(!h.rt.dma.rx_running && h.rt.rt_state == SUF_AUDIO_STATE_FAULT);
     puts("UAC2 callbacks: playback, mute, capture and disconnect passed");
 }

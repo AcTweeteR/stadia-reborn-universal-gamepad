@@ -59,6 +59,17 @@ static void revoke_capture_state(suf_audio_runtime_t *rt) {
     update_rt_state(rt);
 }
 
+/* A rejected transfer leaves no reliable clock or capture pipeline. */
+static void fail_audio_transport(suf_audio_runtime_t *rt) {
+    revoke_capture_state(rt);
+    suf_sai_edma_stop(&rt->dma, true, false);
+    (void)suf_uac_set_alt(&rt->uac, false, 0u);
+    (void)suf_uac_set_alt(&rt->uac, true, 0u);
+    rt->dma.fault = true;
+    rt->fault_count++;
+    rt->rt_state = SUF_AUDIO_STATE_FAULT;
+}
+
 static void clear_feedback_cache(suf_audio_runtime_t *rt) {
     rt->last_feedback_q16 = 0u;
     suf_memset(rt->last_feedback_uac1, 0u, sizeof(rt->last_feedback_uac1));
@@ -150,9 +161,7 @@ bool suf_audio_runtime_set_alt(suf_audio_runtime_t *rt, bool capture, uint8_t al
     }
     if (alt == 1u) {
         if (!suf_sai_edma_start(&rt->dma, true, false)) {
-            rt->fault_count++;
-            rt->rt_state = SUF_AUDIO_STATE_FAULT;
-            (void)suf_uac_set_alt(&rt->uac, false, 0u);
+            fail_audio_transport(rt);
             clear_feedback_cache(rt);
             return false;
         }
@@ -194,13 +203,14 @@ bool suf_audio_runtime_set_mic_muted(suf_audio_runtime_t *rt, bool muted) {
     /* Prime both ping-pong RX descriptors with the immutable capture token. */
     if (!suf_sai_edma_submit_rx(&rt->dma, token) ||
         !suf_sai_edma_submit_rx(&rt->dma, token)) {
-        rt->fault_count++;
-        rt->rt_state = SUF_AUDIO_STATE_FAULT;
-        revoke_capture_state(rt);
+        fail_audio_transport(rt);
+        return false;
+    }
+    if (!suf_audio_set_mic_muted(&rt->mgr, false)) {
+        fail_audio_transport(rt);
         return false;
     }
     rt->user_capture_consent = true;
-    suf_audio_set_mic_muted(&rt->mgr, false);
     update_rt_state(rt);
     return true;
 }
@@ -264,7 +274,7 @@ void suf_audio_runtime_pump_playback(suf_audio_runtime_t *rt, size_t frames) {
         block[i].left = scale_sample(block[i].left, vol);
         block[i].right = scale_sample(block[i].right, vol);
     }
-    (void)suf_sai_edma_submit_tx(&rt->dma, block, frames);
+    if (!suf_sai_edma_submit_tx(&rt->dma, block, frames)) fail_audio_transport(rt);
 }
 
 void suf_audio_runtime_on_dma_tx_done(suf_audio_runtime_t *rt, uint8_t buf_idx, size_t actual_frames) {
@@ -286,7 +296,7 @@ void suf_audio_runtime_on_dma_rx_done(suf_audio_runtime_t *rt, uint8_t buf_idx, 
     if (got > 0u && rx_token != 0u && rx_token == active_token) {
         (void)suf_uac_submit_capture(&rt->uac, rx_token, mono, got);
         if (rt->dma.rx_running && capture_authorized_now(rt)) {
-            (void)suf_sai_edma_submit_rx(&rt->dma, active_token);
+            if (!suf_sai_edma_submit_rx(&rt->dma, active_token)) fail_audio_transport(rt);
         }
     }
     suf_memset(mono, 0u, sizeof(mono));

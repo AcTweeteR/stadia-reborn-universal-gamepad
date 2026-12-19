@@ -49,13 +49,14 @@ bool suf_audio_poll(suf_audio_manager_t *mgr, uint32_t now_ms) {
     return changed;
 }
 
-void suf_audio_set_mic_muted(suf_audio_manager_t *mgr, bool muted) {
-    if (mgr == NULL) {
-        return;
-    }
-    mgr->state.mic_muted = muted;
-    (void)suf_wm8904_set_mic_mute(&mgr->codec, muted);
+bool suf_audio_set_mic_muted(suf_audio_manager_t *mgr, bool muted) {
+    if (mgr == NULL) return false;
+    bool ok = suf_wm8904_set_mic_mute(&mgr->codec, muted) == 0;
+    /* A partial I2C transaction must never grant capture permission. */
+    if (!ok && !muted) (void)suf_wm8904_set_mic_mute(&mgr->codec, true);
+    mgr->state.mic_muted = muted || !ok;
     sync_mic_active(mgr);
+    return ok;
 }
 
 void suf_audio_toggle_mic_mute(suf_audio_manager_t *mgr) {
