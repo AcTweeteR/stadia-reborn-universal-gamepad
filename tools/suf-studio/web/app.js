@@ -137,6 +137,33 @@ const I18N = {
     connErr: "ERROR API",
     auditPass: "POLÍTICA SEGURA (PASS)",
     auditFail: "BLOQUEADO (FAIL)",
+    btTitle: "Emparejamiento Bluetooth (4 ranuras)",
+    btVolatileNote: "Almacenamiento volátil (RAM)",
+    btNorNote: "Almacenamiento NOR verificado",
+    btModeLabel: "Modo radio",
+    btActiveSlotLabel: "Ranura activa",
+    btFaultsLabel: "Fallos BT",
+    btReconnect: "Reconectar",
+    btDisconnect: "Desconectar",
+    btClearAll: "Borrar todas",
+    btSwitch: "Activar",
+    btClear: "Borrar",
+    btEmptySlot: "Vacía",
+    audioTelTitle: "Telemetría Audio UAC / PCM",
+    audioUnverifiedNotice: "Hardware de audio no verificado / Micrófono silenciado",
+    audioRtState: "Estado runtime",
+    audioMicState: "Micrófono",
+    audioUacState: "UAC USB",
+    audUnderruns: "Underruns",
+    audPbDrops: "PB Drops",
+    audCapDrops: "CAP Drops",
+    audFeedback: "Feedback Q16.16",
+    wifiFrameTitle: "Validador Wi-Fi StadiaCast (Sobre BLE / WireHeader2)",
+    wifiFrameDesc: "Valida localmente JSON de aprovisionamiento BLE (WPA2-PSK/AES + RSA-2048) o trama WireHeader2 en hexadecimal.",
+    btnValidate: "Validar",
+    wifiJsonLabel: "Sobre BLE JSON (opcional)",
+    wifiHexLabel: "Trama WireHeader2 hex (opcional)",
+    wifiSniLabel: "SNI TLS Clearcut (opcional)",
   },
   en: {
     tabInputs: "Inputs",
@@ -274,6 +301,33 @@ const I18N = {
     connErr: "API ERROR",
     auditPass: "HARDENED POLICY (PASS)",
     auditFail: "BLOCKED (FAIL)",
+    btTitle: "Bluetooth Pairing (4 slots)",
+    btVolatileNote: "Volatile storage (RAM)",
+    btNorNote: "Verified NOR storage",
+    btModeLabel: "Radio mode",
+    btActiveSlotLabel: "Active slot",
+    btFaultsLabel: "BT faults",
+    btReconnect: "Reconnect",
+    btDisconnect: "Disconnect",
+    btClearAll: "Clear all",
+    btSwitch: "Switch",
+    btClear: "Clear",
+    btEmptySlot: "Empty",
+    audioTelTitle: "Audio UAC / PCM Telemetry",
+    audioUnverifiedNotice: "Audio hardware unverified / Microphone muted",
+    audioRtState: "Runtime state",
+    audioMicState: "Microphone",
+    audioUacState: "USB UAC",
+    audUnderruns: "Underruns",
+    audPbDrops: "PB Drops",
+    audCapDrops: "CAP Drops",
+    audFeedback: "Feedback Q16.16",
+    wifiFrameTitle: "Wi-Fi StadiaCast Validator (BLE Envelope / WireHeader2)",
+    wifiFrameDesc: "Locally validates BLE provisioning JSON (WPA2-PSK/AES + RSA-2048) or hex WireHeader2 frame.",
+    btnValidate: "Validate",
+    wifiJsonLabel: "BLE JSON envelope (optional)",
+    wifiHexLabel: "WireHeader2 hex frame (optional)",
+    wifiSniLabel: "Clearcut TLS SNI (optional)",
   },
 };
 
@@ -805,6 +859,144 @@ async function runWifiAudit() {
   }
 }
 
+function renderBtStatus(data) {
+  const badge = $("bt-state-badge");
+  badge.textContent = data.bt_state_name || String(data.bt_state);
+  badge.className = `badge ${data.bt_connected ? "ok" : data.bt_state === 8 ? "bad" : "warn"}`;
+  $("bt-mode").textContent = data.bt_mode_name || String(data.bt_mode);
+  $("bt-active-slot").textContent = `#${data.bt_active_slot}`;
+  $("bt-fault-count").textContent = String(data.bt_fault_count);
+  $("bt-storage-note").textContent = data.storage_mode === "nor_verified" ? t("btNorNote") : t("btVolatileNote");
+  const list = $("bt-slots-list");
+  list.innerHTML = "";
+  (data.slots || []).forEach((s) => {
+    const item = el("div", { class: "dev-item" });
+    const left = el("div");
+    const title = s.valid ? `Slot ${s.slot} · ${s.addr_suffix} (${s.profile})` : `Slot ${s.slot} · ${t("btEmptySlot")}`;
+    left.appendChild(el("div", { class: "dev-title" }, title));
+    const kind = s.addr_type ? "BLE" : "Classic";
+    const meta = s.valid ? `${kind}${s.slot === data.bt_active_slot ? " · ACTIVE" : ""}` : "—";
+    left.appendChild(el("div", { class: "dev-meta" }, meta));
+    const actions = el("div", { class: "bt-slot-actions" });
+    const btnSw = el("button", { type: "button", class: "btn secondary" }, t("btSwitch"));
+    btnSw.disabled = !state.mock;
+    btnSw.addEventListener("click", () => switchBtSlot(s.slot));
+    const btnClr = el("button", { type: "button", class: "btn danger-soft" }, t("btClear"));
+    btnClr.disabled = !state.mock;
+    btnClr.addEventListener("click", () => clearBtSlot(s.slot));
+    actions.appendChild(btnSw);
+    actions.appendChild(btnClr);
+    item.appendChild(left);
+    item.appendChild(actions);
+    list.appendChild(item);
+  });
+}
+
+async function loadBtStatus() {
+  try {
+    renderBtStatus(await api(`/api/bt/status?mock=${state.mock}`));
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function switchBtSlot(slot) {
+  try {
+    renderBtStatus(await api("/api/bt/slot/switch", {
+      method: "POST",
+      body: JSON.stringify({ slot, mock: state.mock }),
+    }));
+    toast(`BT Slot ${slot}`);
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function clearBtSlot(slot) {
+  try {
+    renderBtStatus(await api("/api/bt/slot/clear", {
+      method: "POST",
+      body: JSON.stringify({ slot, mock: state.mock }),
+    }));
+    toast(`Cleared BT Slot ${slot}`);
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function clearAllBtSlots() {
+  try {
+    renderBtStatus(await api("/api/bt/slot/clear", {
+      method: "POST",
+      body: JSON.stringify({ all: true, mock: state.mock }),
+    }));
+    toast("Cleared all BT slots");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function setBtLink(action) {
+  try {
+    renderBtStatus(await api("/api/bt/link", {
+      method: "POST",
+      body: JSON.stringify({ action, mock: state.mock }),
+    }));
+    toast(`BT ${action}`);
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function loadAudioTelemetry() {
+  try {
+    const data = await api(`/api/audio/telemetry?mock=${state.mock}`);
+    $("aud-rt-state").textContent = data.audio_rt_state_name || String(data.audio_rt_state);
+    $("aud-mic-muted").textContent = data.mic_muted ? "MUTED" : "LIVE";
+    $("aud-uac-enabled").textContent = data.usb_uac_enabled ? "ON" : "OFF";
+    $("aud-missing").textContent = String(data.playback_missing);
+    $("aud-pb-dropped").textContent = String(data.playback_dropped);
+    $("aud-cap-dropped").textContent = String(data.capture_dropped);
+    $("aud-feedback").textContent = `0x${Number(data.feedback_q16).toString(16).toUpperCase().padStart(8, "0")}`;
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function validateWifiFrame() {
+  const jsonText = $("wg-frame-json").value.trim();
+  const hexText = $("wg-frame-hex").value.trim();
+  const sniText = $("wg-frame-sni").value.trim();
+  const body = {};
+  if (jsonText) {
+    try {
+      body.payload = JSON.parse(jsonText);
+    } catch (err) {
+      toast(`Invalid JSON: ${err.message}`, "err");
+      return;
+    }
+  }
+  if (hexText) body.frame_hex = hexText;
+  if (sniText) body.sni = sniText;
+  try {
+    const data = await api("/api/wifi-guard/validate-frame", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    const box = $("wifi-frame-out");
+    box.textContent = JSON.stringify(data, null, 2);
+    box.classList.remove("hidden");
+    toast(data.valid ? t("auditPass") : t("auditFail"), data.valid ? "ok" : "err");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
 async function loadHistory() {
   try {
     const data = await api("/api/history?limit=40");
@@ -905,6 +1097,12 @@ function wireEvents() {
 
   $("btn-rate-probe").addEventListener("click", runRateProbe);
   $("btn-wifi-audit").addEventListener("click", runWifiAudit);
+  $("btn-wifi-validate").addEventListener("click", validateWifiFrame);
+  $("btn-bt-refresh").addEventListener("click", loadBtStatus);
+  $("btn-bt-reconnect").addEventListener("click", () => setBtLink("reconnect"));
+  $("btn-bt-disconnect").addEventListener("click", () => setBtLink("disconnect"));
+  $("btn-bt-clear-all").addEventListener("click", clearAllBtSlots);
+  $("btn-audio-refresh").addEventListener("click", loadAudioTelemetry);
   $("btn-history-refresh").addEventListener("click", loadHistory);
 
   [
@@ -929,7 +1127,11 @@ async function boot() {
   wireEvents();
   await loadHealth();
   await scanDevices();
-  if (state.mock) await loadConfig();
+  if (state.mock) {
+    await loadConfig();
+    await loadBtStatus();
+    await loadAudioTelemetry();
+  }
   await runWifiAudit();
   await loadHistory();
 }

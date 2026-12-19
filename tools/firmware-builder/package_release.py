@@ -35,12 +35,12 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def build_release(version: str = "0.2.0-alpha") -> Path:
+def build_release(version: str = "0.3.0-alpha") -> Path:
     if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+-alpha(?:[.]audit[0-9]+)?", version):
         raise ValueError("Use an experimental audit identifier")
 
     subprocess.run(
-        ["make", "-C", str(ROOT / "firmware"), "-B", "verify-layout"],
+        ["make", "-B", "-C", str(ROOT / "firmware"), "all", "integ", "minimal", "verify-layout"],
         check=True,
     )
 
@@ -48,18 +48,22 @@ def build_release(version: str = "0.2.0-alpha") -> Path:
     rel_dir.mkdir(parents=True, exist_ok=True)
 
     artifacts_src = [
-        (ROOT / "firmware/build/suf-xip.bin", "suf-xip.bin", "app_a"),
-        (ROOT / "firmware/build/suf-ram.bin", "suf-ram.bin", "dtcm_ram"),
+        (ROOT / "firmware/build/suf-xip.bin", "suf-xip.bin", "app_a", "default"),
+        (ROOT / "firmware/build/suf-ram.bin", "suf-ram.bin", "dtcm_ram", "default"),
+        (ROOT / "firmware/build/suf-xip-integ.bin", "suf-xip-integ.bin", "app_a", "integration"),
+        (ROOT / "firmware/build/suf-ram-integ.bin", "suf-ram-integ.bin", "dtcm_ram", "integration"),
+        (ROOT / "firmware/build/suf-xip-minimal.bin", "suf-xip-minimal.bin", "app_a", "minimal_usb"),
+        (ROOT / "firmware/build/suf-ram-minimal.bin", "suf-ram-minimal.bin", "dtcm_ram", "minimal_usb"),
     ]
 
     manifest_entries = []
     sha_lines = []
-    for src, name, slot in artifacts_src:
+    for src, name, slot, variant in artifacts_src:
         dst = rel_dir / name
         shutil.copy2(src, dst)
         digest = sha256_file(dst)
         sha_lines.append(f"{digest}  {name}")
-        manifest_entries.append({"file_path": str(dst), "target_slot": slot})
+        manifest_entries.append({"file_path": str(dst), "target_slot": slot, "variant": variant})
 
     manifest_mod = _load_manifest_mod()
     manifest = manifest_mod.generate_manifest(
@@ -92,5 +96,5 @@ def build_release(version: str = "0.2.0-alpha") -> Path:
 
 
 if __name__ == "__main__":
-    ver = sys.argv[1] if len(sys.argv) > 1 else "0.2.0-alpha"
+    ver = sys.argv[1] if len(sys.argv) > 1 else "0.3.0-alpha"
     build_release(ver)

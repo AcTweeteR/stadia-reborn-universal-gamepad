@@ -30,27 +30,31 @@ wifi_guard = _load("wifi_guard_int", "tools/wifi-companion/suf_wifi_guard.py")
 
 
 def test_compiled_xip_and_ram_binaries_pass_flasher_inspection():
-    xip_path = ROOT / "firmware/build/suf-xip.bin"
-    ram_path = ROOT / "firmware/build/suf-ram.bin"
-    assert xip_path.is_file(), "suf-xip.bin missing — run `make -C firmware xip`"
-    assert ram_path.is_file(), "suf-ram.bin missing — run `make -C firmware ram`"
+    xip_variants = ("suf-xip.bin", "suf-xip-integ.bin", "suf-xip-minimal.bin")
+    ram_variants = ("suf-ram.bin", "suf-ram-integ.bin", "suf-ram-minimal.bin")
 
-    xip_info = inspect_firmware_image(xip_path.read_bytes())
-    assert xip_info.target_slot == "app_a"
-    assert xip_info.size_ok is True
-    assert xip_info.errors == []
-    assert xip_info.ivt is not None and xip_info.ivt.offset == 0
-    assert xip_info.ivt.self_addr == APP_A_ADDR
-    assert xip_info.build_info is not None and xip_info.build_info.offset == 0x400
-    assert "SUF" in (xip_info.build_info.target_hint or "")
+    for name in xip_variants:
+        xip_path = ROOT / "firmware/build" / name
+        assert xip_path.is_file(), f"{name} missing — run `make -C firmware all integ minimal`"
+        xip_info = inspect_firmware_image(xip_path.read_bytes())
+        assert xip_info.target_slot == "app_a"
+        assert xip_info.size_ok is True
+        assert xip_info.errors == []
+        assert xip_info.ivt is not None and xip_info.ivt.offset == 0
+        assert xip_info.ivt.self_addr == APP_A_ADDR
+        assert xip_info.build_info is not None and xip_info.build_info.offset == 0x400
+        assert "SUF" in (xip_info.build_info.target_hint or "")
 
-    ram_info = inspect_firmware_image(ram_path.read_bytes())
-    assert ram_info.target_slot == "dtcm_ram"
-    assert ram_info.size_ok is True
-    assert ram_info.errors == []
-    assert ram_info.ivt is not None and ram_info.ivt.offset == 0x400
-    assert ram_info.ivt.self_addr == DTCM_BASE + 0x400
-    assert ram_info.reset_handler is not None and DTCM_BASE <= ram_info.reset_handler < DTCM_BASE + 0x20000
+    for name in ram_variants:
+        ram_path = ROOT / "firmware/build" / name
+        assert ram_path.is_file(), f"{name} missing — run `make -C firmware all integ minimal`"
+        ram_info = inspect_firmware_image(ram_path.read_bytes())
+        assert ram_info.target_slot == "dtcm_ram"
+        assert ram_info.size_ok is True
+        assert ram_info.errors == []
+        assert ram_info.ivt is not None and ram_info.ivt.offset == 0x400
+        assert ram_info.ivt.self_addr == DTCM_BASE + 0x400
+        assert ram_info.reset_handler is not None and DTCM_BASE <= ram_info.reset_handler < DTCM_BASE + 0x20000
 
 
 def test_protected_nor_regions_blocked_by_default():

@@ -1,4 +1,4 @@
-"""Binary packet codec & client for SUF Vendor HID reports 0xF0..0xF7 (MIT).
+"""Binary packet codec & client for SUF Vendor HID reports 0xF0..0xF8 (MIT).
 
 Matches firmware/profiles/profile_suf_vendor.c and firmware/core/suf_types.h byte-for-byte.
 """
@@ -34,6 +34,31 @@ class ReportId(IntEnum):
     SELF_TEST = 0xF5
     PERSIST = 0xF6
     REBOOT = 0xF7
+    BT_AUDIO_DIAG = 0xF8
+
+
+BT_SLOT_COUNT = 4
+BT_STATE_NAMES: tuple[str, ...] = (
+    "DISABLED",
+    "NO_HCD",
+    "BOOTING",
+    "CONFIGURING",
+    "READY",
+    "CONNECTING",
+    "CONNECTED",
+    "SUSPENDED",
+    "FAULT",
+)
+BT_MODE_NAMES: tuple[str, ...] = ("CLASSIC", "BLE")
+AUDIO_RT_STATE_NAMES: tuple[str, ...] = (
+    "DISABLED_UNVERIFIED",
+    "IDLE_NO_JACK",
+    "PLAYBACK_READY",
+    "HEADSET_4POLE_MUTED",
+    "CAPTURE_AUTHORIZED",
+    "FAULT",
+)
+PERSISTENCE_MODE_NAMES: tuple[str, ...] = ("volatile_ram", "nor_verified")
 
 
 PROFILE_NAMES: tuple[str, ...] = (
@@ -155,6 +180,15 @@ class DeviceTelemetry:
     uptime_ms: int
     gauge_valid: bool | None = None
     charger_valid: bool | None = None
+    bt_state: int = 0
+    bt_mode: int = 0
+    bt_active_slot: int = 0
+    bt_slot_valid_mask: int = 0
+    bt_connected: bool = False
+    audio_rt_state: int = 0
+    persistence_mode: int = 0
+    fault_mask: int = 0
+    bt_fault_count: int = 0
 
     @property
     def fw_version(self) -> str:
@@ -296,7 +330,14 @@ def encode_info_get() -> bytes:
 
 
 def decode_info_response(packet: bytes) -> DeviceTelemetry:
-    _check_resp_header(packet, ReportId.INFO_TELEMETRY)
+    if len(packet) < 21:
+        raise ProtocolError(
+            f"Short response for 0x{ReportId.INFO_TELEMETRY:02X}: got {len(packet)} bytes, need at least 21."
+        )
+    if packet[0] != int(ReportId.INFO_TELEMETRY):
+        raise ProtocolError(f"Unexpected report ID 0x{packet[0]:02X}, expected 0x{ReportId.INFO_TELEMETRY:02X}.")
+    if packet[1] != VENDOR_OK:
+        raise ProtocolError(f"Device returned error status 0x{packet[1]:02X} for report 0x{ReportId.INFO_TELEMETRY:02X}.")
     fw_major, fw_minor, fw_patch, prof_idx = packet[2], packet[3], packet[4], packet[5]
     poll_rate_hz, bat_pct, voltage_mv, current_ma = struct.unpack_from("<HBHh", packet, 6)
     bat_flags, jack_idx, audio_flags, volume = packet[13], packet[14], packet[15], packet[16]
@@ -305,6 +346,7 @@ def decode_info_response(packet: bytes) -> DeviceTelemetry:
         raise ProtocolError(f"Invalid profile index {prof_idx} in 0xF0 telemetry.")
     if jack_idx >= len(JACK_STATE_NAMES):
         raise ProtocolError(f"Invalid jack state index {jack_idx} in 0xF0 telemetry.")
+    ext = packet[40:49] if len(packet) >= 49 else b"\x00" * 9
     return DeviceTelemetry(
         fw_major=fw_major,
         fw_minor=fw_minor,
@@ -325,6 +367,15 @@ def decode_info_response(packet: bytes) -> DeviceTelemetry:
         uptime_ms=uptime_ms,
         gauge_valid=bool(bat_flags & 0x08) if (fw_major, fw_minor) >= (0, 2) else None,
         charger_valid=bool(bat_flags & 0x10) if (fw_major, fw_minor) >= (0, 2) else None,
+        bt_state=ext[0],
+        bt_mode=ext[1],
+        bt_active_slot=ext[2],
+        bt_slot_valid_mask=ext[3],
+        bt_connected=bool(ext[4]),
+        audio_rt_state=ext[5],
+        persistence_mode=ext[6],
+        fault_mask=ext[7],
+        bt_fault_count=ext[8],
     )
 
 
@@ -528,6 +579,68 @@ def decode_reboot_response(packet: bytes) -> str:
     return inv[packet[2]]
 
 
+# --- 0xF8 BT_AUDIO_DIAG ---
+def encode_bt_audio_diag_get() -> bytes:
+    return _pad(bytes((ReportId.BT_AUDIO_DIAG, 0x00)))
+
+
+def encode_bt_slot_switch(slot: int) -> bytes:
+    _check_int("slot", slot, 0, BT_SLOT_COUNT - 1)
+    return _pad(bytes((ReportId.BT_AUDIO_DIAG, 0x01, slot)))
+
+
+def encode_bt_slot_clear(slot: int) -> bytes:
+    _check_int("slot", slot, 0, BT_SLOT_COUNT - 1)
+    return _pad(bytes((ReportId.BT_AUDIO_DIAG, 0x02, slot)))
+
+
+def encode_bt_clear_all() -> bytes:
+    return _pad(bytes((ReportId.BT_AUDIO_DIAG, 0x03)))
+
+
+def encode_bt_link_cmd(reconnect: bool) -> bytes:
+    _check_bool("reconnect", reconnect)
+    return _pad(bytes((ReportId.BT_AUDIO_DIAG, 0x04, int(reconnect))))
+
+
+def decode_bt_audio_diag(packet: bytes) -> dict[str, Any]:
+    _check_resp_header(packet, ReportId.BT_AUDIO_DIAG)
+    slots: list[dict[str, Any]] = []
+    for i in range(BT_SLOT_COUNT):
+        off = 8 + i * 5
+        valid, addr_type, profile_idx, b4, b5 = packet[off : off + 5]
+        slots.append({
+            "slot": i,
+            "valid": bool(valid),
+            "addr_type": addr_type,
+            "profile": PROFILE_NAMES[profile_idx] if profile_idx < len(PROFILE_NAMES) else f"UNKNOWN_{profile_idx}",
+            "addr_suffix": f"{b4:02X}:{b5:02X}",
+        })
+    playback_missing, playback_dropped, capture_dropped, feedback_q16 = struct.unpack_from("<4I", packet, 32)
+    return {
+        "bt_state": packet[2],
+        "bt_mode": packet[3],
+        "bt_active_slot": packet[4],
+        "bt_slot_valid_mask": packet[5],
+        "bt_connected": bool(packet[6]),
+        "bt_fault_count": packet[7],
+        "slots": slots,
+        "audio_rt_state": packet[28],
+        "audio_fault_count": packet[29],
+        "persistence_mode": packet[30],
+        "fault_mask": packet[31],
+        "audio_playback_missing": playback_missing,
+        "audio_playback_dropped": playback_dropped,
+        "audio_capture_dropped": capture_dropped,
+        "audio_feedback_q16": feedback_q16,
+    }
+
+
+def _decode_bt_cmd_byte(packet: bytes) -> int:
+    _check_resp_header(packet, ReportId.BT_AUDIO_DIAG)
+    return packet[2]
+
+
 class MockConfigDevice:
     """In-memory emulator matching firmware/profiles/profile_suf_vendor.c."""
 
@@ -546,7 +659,33 @@ class MockConfigDevice:
         self.factory_reset_count = 0
         self.last_reboot: str | None = None
         self.last_self_test: dict[str, int] | None = None
+        self.bt_state = 4  # SUF_BT_STATE_READY
+        self.bt_mode = 0   # SUF_BT_MODE_CLASSIC
+        self.bt_active_slot = 0
+        self.bt_connected = False
+        self.bt_fault_count = 0
+        self.bt_slots: list[dict[str, Any]] = [
+            {"valid": 1, "addr_type": 0, "profile": 0, "bd_addr_tail": (0xA1, 0x01)},
+            {"valid": 1, "addr_type": 1, "profile": 3, "bd_addr_tail": (0xB2, 0x02)},
+            {"valid": 0, "addr_type": 0, "profile": 0, "bd_addr_tail": (0x00, 0x00)},
+            {"valid": 0, "addr_type": 0, "profile": 0, "bd_addr_tail": (0x00, 0x00)},
+        ]
+        self.audio_rt_state = 0  # SUF_AUDIO_STATE_DISABLED_UNVERIFIED
+        self.audio_fault_count = 0
+        self.persistence_mode = 0  # 0 = volatile_ram
+        self.fault_mask = 0
+        self.audio_playback_missing = 0
+        self.audio_playback_dropped = 0
+        self.audio_capture_dropped = 0
+        self.audio_feedback_q16 = 48 << 16
         self._queue: list[bytes] = []
+
+    def _bt_slot_valid_mask(self) -> int:
+        mask = 0
+        for i, slot in enumerate(self.bt_slots):
+            if slot["valid"]:
+                mask |= 1 << i
+        return mask
 
     def write(self, data: bytes) -> int:
         req = bytes(data)
@@ -573,7 +712,7 @@ class MockConfigDevice:
             bat_flags = int(self.charging) | (int(self.usb_power) << 1) | (int(self.battery_present) << 2)
             mic_active = bool(self.jack == "HEADSET_4POLE" and not c.mic_muted)
             aud_flags = int(c.mic_muted) | (int(mic_active) << 1) | (int(c.usb_audio_enable) << 2)
-            payload = struct.pack(
+            payload = bytearray(struct.pack(
                 "<BBBBHBHhBBBB I",
                 0,
                 1,
@@ -588,8 +727,20 @@ class MockConfigDevice:
                 aud_flags,
                 self.volume,
                 self.uptime_ms,
-            )
-            return self._resp(rid, payload=payload)
+            ))
+            resp = bytearray(self._resp(rid, payload=bytes(payload)))
+            resp[40:49] = bytes((
+                self.bt_state,
+                self.bt_mode,
+                self.bt_active_slot,
+                self._bt_slot_valid_mask(),
+                int(self.bt_connected),
+                self.audio_rt_state,
+                self.persistence_mode,
+                self.fault_mask,
+                self.bt_fault_count,
+            ))
+            return bytes(resp)
 
         if rid == ReportId.PROFILE_RATE:
             if op == VENDOR_OP_SET:
@@ -737,6 +888,75 @@ class MockConfigDevice:
             self.last_reboot = inv[op]
             return self._resp(rid, payload=bytes((op,)))
 
+        if rid == ReportId.BT_AUDIO_DIAG:
+            if op == 0x00:
+                resp = bytearray(self._resp(rid))
+                resp[2] = self.bt_state
+                resp[3] = self.bt_mode
+                resp[4] = self.bt_active_slot
+                resp[5] = self._bt_slot_valid_mask()
+                resp[6] = int(self.bt_connected)
+                resp[7] = self.bt_fault_count
+                for i, slot in enumerate(self.bt_slots):
+                    off = 8 + i * 5
+                    b4, b5 = slot["bd_addr_tail"]
+                    resp[off : off + 5] = bytes((slot["valid"], slot["addr_type"], slot["profile"], b4, b5))
+                resp[28] = self.audio_rt_state
+                resp[29] = self.audio_fault_count
+                resp[30] = self.persistence_mode
+                resp[31] = self.fault_mask
+                struct.pack_into(
+                    "<4I",
+                    resp,
+                    32,
+                    self.audio_playback_missing,
+                    self.audio_playback_dropped,
+                    self.audio_capture_dropped,
+                    self.audio_feedback_q16,
+                )
+                return bytes(resp)
+            if op == 0x01:
+                if len(req) < 3 or req[2] >= BT_SLOT_COUNT:
+                    return self._resp(rid, VENDOR_ERR_ARG)
+                self.bt_active_slot = req[2]
+                if self.bt_slots[req[2]]["valid"]:
+                    self.bt_mode = 1 if self.bt_slots[req[2]]["addr_type"] else 0
+                    self.bt_connected = True
+                    self.bt_state = 6
+                else:
+                    self.bt_connected = False
+                    self.bt_state = 4
+                return self._resp(rid, payload=bytes((req[2],)))
+            if op == 0x02:
+                if len(req) < 3 or req[2] >= BT_SLOT_COUNT:
+                    return self._resp(rid, VENDOR_ERR_ARG)
+                self.bt_slots[req[2]] = {"valid": 0, "addr_type": 0, "profile": 0, "bd_addr_tail": (0, 0)}
+                if self.bt_active_slot == req[2]:
+                    self.bt_connected = False
+                    self.bt_state = 4
+                return self._resp(rid, payload=bytes((req[2],)))
+            if op == 0x03:
+                for i in range(BT_SLOT_COUNT):
+                    self.bt_slots[i] = {"valid": 0, "addr_type": 0, "profile": 0, "bd_addr_tail": (0, 0)}
+                self.bt_active_slot = 0
+                self.bt_connected = False
+                self.bt_state = 4
+                return self._resp(rid, payload=b"\x01")
+            if op == 0x04:
+                if len(req) < 3 or req[2] not in (0, 1):
+                    return self._resp(rid, VENDOR_ERR_ARG)
+                if req[2] == 0:
+                    self.bt_connected = False
+                    self.bt_state = 4
+                elif self.bt_slots[self.bt_active_slot]["valid"]:
+                    self.bt_connected = True
+                    self.bt_state = 6
+                else:
+                    self.bt_connected = False
+                    self.bt_state = 5
+                return self._resp(rid, payload=bytes((req[2],)))
+            return self._resp(rid, VENDOR_ERR_ARG)
+
         return self._resp(rid, VENDOR_ERR_CMD)
 
 
@@ -787,3 +1007,18 @@ class SufConfigClient:
 
     def reboot(self, mode: str) -> str:
         return decode_reboot_response(self._transact(encode_reboot(mode)))
+
+    def get_bt_audio_diag(self) -> dict[str, Any]:
+        return decode_bt_audio_diag(self._transact(encode_bt_audio_diag_get()))
+
+    def switch_bt_slot(self, slot: int) -> int:
+        return _decode_bt_cmd_byte(self._transact(encode_bt_slot_switch(slot)))
+
+    def clear_bt_slot(self, slot: int) -> int:
+        return _decode_bt_cmd_byte(self._transact(encode_bt_slot_clear(slot)))
+
+    def clear_all_bt_slots(self) -> bool:
+        return _decode_bt_cmd_byte(self._transact(encode_bt_clear_all())) == 1
+
+    def set_bt_link(self, reconnect: bool) -> bool:
+        return _decode_bt_cmd_byte(self._transact(encode_bt_link_cmd(reconnect))) == int(reconnect)

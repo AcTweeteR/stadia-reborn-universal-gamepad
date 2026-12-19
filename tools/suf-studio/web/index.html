@@ -392,6 +392,55 @@
           </div>
         </article>
       </div>
+
+      <div class="two-col mt">
+        <!-- 4-Slot Bluetooth Pairing Manager -->
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="btTitle">Emparejamiento Bluetooth (4 ranuras)</h2>
+              <p class="muted small" id="bt-storage-note" data-i18n="btVolatileNote">Almacenamiento volátil (RAM)</p>
+            </div>
+            <span class="badge warn" id="bt-state-badge">—</span>
+          </div>
+          <div class="status-block">
+            <div class="kv-inline"><span data-i18n="btModeLabel">Modo radio</span><strong id="bt-mode">—</strong></div>
+            <div class="kv-inline"><span data-i18n="btActiveSlotLabel">Ranura activa</span><strong id="bt-active-slot">—</strong></div>
+            <div class="kv-inline"><span data-i18n="btFaultsLabel">Fallos BT</span><strong id="bt-fault-count">0</strong></div>
+          </div>
+          <div id="bt-slots-list" class="stack-list"></div>
+          <div class="btn-row wrap">
+            <button type="button" class="btn secondary" id="btn-bt-refresh" data-i18n="btnRefresh">Actualizar</button>
+            <button type="button" class="btn secondary" id="btn-bt-reconnect" data-i18n="btReconnect">Reconectar</button>
+            <button type="button" class="btn secondary" id="btn-bt-disconnect" data-i18n="btDisconnect">Desconectar</button>
+            <button type="button" class="btn danger-soft" id="btn-bt-clear-all" data-i18n="btClearAll">Borrar todas</button>
+          </div>
+        </article>
+
+        <!-- Audio UAC/PCM Runtime Telemetry -->
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 data-i18n="audioTelTitle">Telemetría Audio UAC / PCM</h2>
+              <p class="muted small" data-i18n="audioUnverifiedNotice">Hardware de audio no verificado / Micrófono silenciado</p>
+            </div>
+            <button type="button" class="btn secondary" id="btn-audio-refresh" data-i18n="btnRefresh">Actualizar</button>
+          </div>
+          <div class="status-block">
+            <div class="kv-inline"><span data-i18n="audioRtState">Estado runtime</span><strong id="aud-rt-state">—</strong></div>
+            <div class="kv-inline"><span data-i18n="audioMicState">Micrófono</span><strong id="aud-mic-muted">—</strong></div>
+            <div class="kv-inline"><span data-i18n="audioUacState">UAC USB</span><strong id="aud-uac-enabled">—</strong></div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label" data-i18n="audUnderruns">Underruns</div><div class="kpi-value" id="aud-missing">0</div></div>
+            <div class="kpi"><div class="kpi-label" data-i18n="audPbDrops">PB Drops</div><div class="kpi-value" id="aud-pb-dropped">0</div></div>
+            <div class="kpi"><div class="kpi-label" data-i18n="audCapDrops">CAP Drops</div><div class="kpi-value" id="aud-cap-dropped">0</div></div>
+          </div>
+          <div class="status-block mt">
+            <div class="kv-inline"><span data-i18n="audFeedback">Feedback Q16.16</span><strong id="aud-feedback">0x00000000</strong></div>
+          </div>
+        </article>
+      </div>
     </section>
 
     <!-- TAB 4: DIAGNOSTICS & ADVANCED -->
@@ -438,6 +487,29 @@
           <div id="wifi-audit-out" class="kv-box hidden"></div>
         </article>
       </div>
+
+      <article class="card mt">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="wifiFrameTitle">Validador Wi-Fi StadiaCast (Sobre BLE / WireHeader2)</h2>
+            <p class="muted small" data-i18n="wifiFrameDesc">Valida localmente JSON de aprovisionamiento BLE (WPA2-PSK/AES + RSA-2048) o trama WireHeader2 en hexadecimal.</p>
+          </div>
+          <button type="button" class="btn primary" id="btn-wifi-validate" data-i18n="btnValidate">Validar</button>
+        </div>
+        <div class="row-gap">
+          <label class="field">
+            <span data-i18n="wifiJsonLabel">Sobre BLE JSON (opcional)</span>
+            <textarea id="wg-frame-json" rows="4" placeholder='{"ssid":"LocalNet","wpa_auth":7,"wpa_cipher":4,"enc_passwd":"..."}'></textarea>
+          </label>
+          <label class="field">
+            <span data-i18n="wifiHexLabel">Trama WireHeader2 hex (opcional)</span>
+            <input type="text" id="wg-frame-hex" placeholder="02 01 00 00 00 01 00 02 00 02" autocomplete="off">
+            <span data-i18n="wifiSniLabel">SNI TLS Clearcut (opcional)</span>
+            <input type="text" id="wg-frame-sni" value="play.googleapis.com" autocomplete="off">
+          </label>
+        </div>
+        <div id="wifi-frame-out" class="kv-box hidden"></div>
+      </article>
 
       <article class="card mt">
         <div class="card-head">

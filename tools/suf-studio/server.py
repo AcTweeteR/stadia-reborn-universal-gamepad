@@ -28,12 +28,16 @@ STATE_DIR = Path.home() / "Library" / "Application Support" / "SUF Studio" if FR
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from configurator import (  # noqa: E402
+from configurator.protocol import (  # noqa: E402
+    AUDIO_RT_STATE_NAMES,
+    BT_MODE_NAMES,
+    BT_STATE_NAMES,
     BUTTON_NAMES,
     CURVE_NAMES,
     DZ_MODE_NAMES,
     HAPTICS_PROFILE_NAMES,
     LED_MODE_NAMES,
+    PERSISTENCE_MODE_NAMES,
     POLL_RATES,
     PROFILE_NAMES,
     SPECIAL_ACTION_NAMES,
@@ -90,8 +94,17 @@ SecurityPolicyError = _wg_mod.SecurityPolicyError
 WifiCompanionConfig = _wg_mod.WifiCompanionConfig
 WifiSecurityGuard = _wg_mod.WifiSecurityGuard
 validate_wifi_config = _wg_mod.validate_config
+validate_provisioning_envelope = _wg_mod.validate_provisioning_envelope
 
-APP_VERSION = "0.2.0-alpha"
+_STADIACAST_PROTO_PATH = (STUDIO_DIR if FROZEN else TOOLS_DIR) / "wifi-companion" / "stadiacast_proto.py"
+_sp_spec = importlib.util.spec_from_file_location("stadiacast_proto", _STADIACAST_PROTO_PATH)
+if _sp_spec is None or _sp_spec.loader is None:
+    raise RuntimeError(f"Unable to load {_STADIACAST_PROTO_PATH}")
+_sp_mod = importlib.util.module_from_spec(_sp_spec)
+sys.modules["stadiacast_proto"] = _sp_mod
+_sp_spec.loader.exec_module(_sp_mod)
+
+APP_VERSION = "0.3.0-alpha"
 MAX_IMAGE_BYTES = FLASH_SIZE
 
 BACKUP_REGIONS: dict[str, tuple[int, int]] = {
@@ -188,6 +201,44 @@ class RateProbeRequest(BaseModel):
 class SelfCheckRequest(BaseModel):
     profile: str = "oem"
     mock: bool | None = None
+
+
+class BtSlotSwitchRequest(BaseModel):
+    slot: int = Field(ge=0, le=3)
+    mock: bool | None = None
+
+
+class BtSlotClearRequest(BaseModel):
+    slot: int | None = Field(default=None, ge=0, le=3)
+    all: bool = False
+    mock: bool | None = None
+
+
+class BtLinkRequest(BaseModel):
+    action: str
+    mock: bool | None = None
+
+
+class WifiFrameValidateRequest(BaseModel):
+    payload: dict[str, Any] | None = None
+    frame_hex: str | None = None
+    sni: str | None = None
+
+
+def _enum_name(names: tuple[str, ...], idx: int) -> str:
+    return names[idx] if 0 <= idx < len(names) else f"UNKNOWN_{idx}"
+
+
+def _format_bt_status(diag: dict[str, Any], is_mock: bool) -> dict[str, Any]:
+    pm = int(diag["persistence_mode"])
+    return {
+        **diag,
+        "bt_state_name": _enum_name(BT_STATE_NAMES, int(diag["bt_state"])),
+        "bt_mode_name": _enum_name(BT_MODE_NAMES, int(diag["bt_mode"])),
+        "audio_rt_state_name": _enum_name(AUDIO_RT_STATE_NAMES, int(diag["audio_rt_state"])),
+        "storage_mode": PERSISTENCE_MODE_NAMES[pm] if 0 <= pm < len(PERSISTENCE_MODE_NAMES) else "volatile_ram",
+        "mock_mode": is_mock,
+    }
 
 
 def _read_image_bytes(path_str: str | None, content_b64: str | None) -> tuple[bytes, str]:
@@ -313,7 +364,7 @@ def create_app(
                 return JSONResponse({"detail": "Invalid body length"}, 413)
         if not mock and request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/devices", "/api/history", "/api/wifi-guard/audit",
-            "/api/inspect", "/api/test/selfcheck",
+            "/api/wifi-guard/validate-frame", "/api/inspect", "/api/test/selfcheck",
         }:
             return JSONResponse({"detail": "Solo diagnóstico / Diagnostics only. Restart with --mock for simulation."}, 403)
         response = await call_next(request)
@@ -338,6 +389,7 @@ def create_app(
             "has_webview": importlib.util.find_spec("webview") is not None,
             "bind_policy": "127.0.0.1-only",
             "offline": True,
+            "installation_allowed": False,
         }
 
     @app.get("/api/devices")
@@ -723,6 +775,137 @@ def create_app(
                     "allow_cleartext_captures": allow_cleartext_captures,
                 },
             }
+
+    @app.get("/api/bt/status")
+    def bt_status(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:
+        is_mock = use_mock(mock_q)
+        client, tx = open_config_client(is_mock)
+        try:
+            diag = client.get_bt_audio_diag()
+        except (ProtocolError, TransportError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        finally:
+            if tx is not None:
+                tx.close()
+        return _format_bt_status(diag, is_mock)
+
+    @app.post("/api/bt/slot/switch")
+    def bt_slot_switch(req: BtSlotSwitchRequest) -> dict[str, Any]:
+        is_mock = use_mock(req.mock)
+        client, tx = open_config_client(is_mock)
+        try:
+            client.switch_bt_slot(req.slot)
+            diag = client.get_bt_audio_diag()
+        except (ProtocolError, TransportError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        finally:
+            if tx is not None:
+                tx.close()
+        oplog.record("bt_slot_switch", "ok", slot=req.slot)
+        return _format_bt_status(diag, is_mock)
+
+    @app.post("/api/bt/slot/clear")
+    def bt_slot_clear(req: BtSlotClearRequest) -> dict[str, Any]:
+        if not req.all and req.slot is None:
+            raise HTTPException(status_code=400, detail="Provide 'slot' (0..3) or 'all': true.")
+        is_mock = use_mock(req.mock)
+        client, tx = open_config_client(is_mock)
+        try:
+            if req.all:
+                client.clear_all_bt_slots()
+                oplog.record("bt_slot_clear", "ok", scope="all")
+            else:
+                assert req.slot is not None
+                client.clear_bt_slot(req.slot)
+                oplog.record("bt_slot_clear", "ok", slot=req.slot)
+            diag = client.get_bt_audio_diag()
+        except (ProtocolError, TransportError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        finally:
+            if tx is not None:
+                tx.close()
+        return _format_bt_status(diag, is_mock)
+
+    @app.post("/api/bt/link")
+    def bt_link(req: BtLinkRequest) -> dict[str, Any]:
+        if req.action not in {"disconnect", "reconnect"}:
+            raise HTTPException(status_code=400, detail="action must be 'disconnect' or 'reconnect'.")
+        is_mock = use_mock(req.mock)
+        client, tx = open_config_client(is_mock)
+        try:
+            client.set_bt_link(req.action == "reconnect")
+            diag = client.get_bt_audio_diag()
+        except (ProtocolError, TransportError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        finally:
+            if tx is not None:
+                tx.close()
+        oplog.record("bt_link", "ok", link_action=req.action)
+        return _format_bt_status(diag, is_mock)
+
+    @app.get("/api/audio/telemetry")
+    def audio_telemetry(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:
+        is_mock = use_mock(mock_q)
+        client, tx = open_config_client(is_mock)
+        try:
+            diag = client.get_bt_audio_diag()
+            info = client.get_info()
+        except (ProtocolError, TransportError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        finally:
+            if tx is not None:
+                tx.close()
+        return {
+            "audio_rt_state": int(diag["audio_rt_state"]),
+            "audio_rt_state_name": _enum_name(AUDIO_RT_STATE_NAMES, int(diag["audio_rt_state"])),
+            "audio_fault_count": int(diag["audio_fault_count"]),
+            "mic_muted": bool(info.mic_muted),
+            "usb_uac_enabled": bool(info.usb_uac_enabled),
+            "playback_missing": int(diag["audio_playback_missing"]),
+            "playback_dropped": int(diag["audio_playback_dropped"]),
+            "capture_dropped": int(diag["audio_capture_dropped"]),
+            "feedback_q16": int(diag["audio_feedback_q16"]),
+            "hw_verified": False,
+            "mock_mode": is_mock,
+        }
+
+    @app.post("/api/wifi-guard/validate-frame")
+    def wifi_guard_validate_frame(req: WifiFrameValidateRequest) -> dict[str, Any]:
+        if req.payload is None and req.frame_hex is None:
+            raise HTTPException(status_code=400, detail="Provide 'payload' (JSON object) or 'frame_hex'.")
+        guard = WifiSecurityGuard(WifiCompanionConfig())
+        result: dict[str, Any] = {
+            "valid": True,
+            "errors": [],
+            "mode": None,
+            "sni_action": _sp_mod.check_clearcut_tls_sni(req.sni) if req.sni is not None else None,
+            "mic_muted_default": guard.mic_muted,
+        }
+        if req.payload is not None:
+            result["mode"] = "ble_provisioning"
+            errs = validate_provisioning_envelope(req.payload)
+            result["errors"] = errs
+            result["valid"] = not errs
+        if req.frame_hex is not None:
+            result["mode"] = "wire_header2" if result["mode"] is None else "both"
+            cleaned = "".join(req.frame_hex.split())
+            try:
+                raw = bytes.fromhex(cleaned)
+                hdr = _sp_mod.parse_wire_header2(raw)
+                delta = _sp_mod.decode_gamepad_v2_delta(hdr["payload"]) if hdr["payload"] else {"fields": {}, "count": 0, "consumed": 0}
+                result["header"] = {
+                    "version": hdr["version"],
+                    "msg_type": hdr["msg_type"],
+                    "flags": hdr["flags"],
+                    "seq": hdr["seq"],
+                    "payload_len": hdr["payload_len"],
+                }
+                result["delta"] = delta
+            except ValueError as exc:
+                result["errors"].append(str(exc))
+                result["valid"] = False
+        oplog.record("wifi_validate_frame", "ok" if result["valid"] else "invalid", mode=result["mode"] or "none")
+        return result
 
     @app.get("/api/history")
     def history(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, Any]:

@@ -19,7 +19,22 @@ import hmac
 import ipaddress
 import secrets
 from dataclasses import dataclass, field
-from typing import Iterable
+import importlib.util
+from pathlib import Path
+from typing import Any, Iterable
+
+
+def _load_stadiacast_proto():
+    proto_path = Path(__file__).resolve().parent / "stadiacast_proto.py"
+    spec = importlib.util.spec_from_file_location("stadiacast_proto", proto_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load {proto_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_stadiacast_proto = _load_stadiacast_proto()
 
 
 ALLOWED_DNS_REDIRECTS = frozenset({"googleapis.com", "time.google.com"})
@@ -189,3 +204,8 @@ class WifiSecurityGuard:
 def audit_exposed_endpoints(endpoints: Iterable[str]) -> list[str]:
     """Return any endpoints that lack loopback/auth protection."""
     return [ep for ep in endpoints if ep in PROTECTED_CONTROL_PATHS]
+
+
+def validate_provisioning_envelope(payload: dict[str, Any]) -> list[str]:
+    """Validate a BLE Wi-Fi provisioning envelope using stadiacast_proto."""
+    return _stadiacast_proto.validate_ble_provisioning_payload(payload)
