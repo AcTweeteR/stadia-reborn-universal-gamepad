@@ -62,7 +62,7 @@ static void check(unsigned profile, unsigned hz, unsigned jack) {
             } else if (profile==SUF_PROFILE_STADIA) {
                 assert(bits[8][3]==72 && bits[8][4]==8 && bits[9][5]==32);
             } else if (profile==SUF_PROFILE_DS4) {
-                assert(bits[8][1]==504 && bits[9][5]==248 && bits[11][2]==288 && bits[11][0xa3]==384);
+                assert(bits[8][1]==504 && bits[9][5]==248 && bits[11][2]==0 && bits[11][0x12]==0 && bits[11][0xf2]==0 && bits[11][0xa3]==384);
             } else if (profile==SUF_PROFILE_SWITCH_PRO) {
                 assert(bits[8][0x30]==504 && bits[8][0x21]==504 && bits[8][0x81]==504);
                 assert(bits[9][0x80]==504 && bits[9][1]==504 && bits[9][0x10]==504);

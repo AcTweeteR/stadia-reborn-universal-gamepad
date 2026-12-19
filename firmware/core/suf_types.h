@@ -11,10 +11,10 @@ extern "C" {
 #endif
 
 #define SUF_FW_VERSION_MAJOR 0u
-#define SUF_FW_VERSION_MINOR 1u
+#define SUF_FW_VERSION_MINOR 2u
 #define SUF_FW_VERSION_PATCH 0u
 #define SUF_SETTINGS_MAGIC   0x53554631u /* "SUF1" */
-#define SUF_SETTINGS_VERSION 1u
+#define SUF_SETTINGS_VERSION 2u
 
 #define SUF_AXIS_MAX         32767
 #define SUF_AXIS_MIN         (-32767)
@@ -154,6 +154,8 @@ typedef struct {
     bool charging;
     bool usb_power;
     bool battery_present;
+    bool gauge_valid;
+    bool charger_valid;
 } suf_battery_state_t;
 
 typedef struct {

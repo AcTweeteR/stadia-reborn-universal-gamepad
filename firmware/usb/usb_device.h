@@ -19,6 +19,7 @@ typedef struct {
     suf_haptics_ctx_t *haptics;
     suf_audio_manager_t *audio;
     suf_led_cue_t last_led_cue;
+    uint32_t now_ms;
     uint32_t last_input_ms;
     uint32_t last_bat_report_ms;
     uint8_t last_vendor_resp[SUF_VENDOR_PACKET_SIZE];

@@ -103,30 +103,29 @@ void suf_haptics_update(
     ctx->pwm_right = scale_motor_to_pwm(ctx->raw_right, intensity_pct, profile);
 }
 
-static uint16_t decode_hd_side(const uint8_t side[4]) {
-    /* Standard Joy-Con / Pro HD encoding: neutral = [0x00, 0x01, 0x40, 0x40]. */
-    uint32_t hf_raw = (uint32_t)((side[1] & 0xFEu) >> 1); /* 0..100 typical (max 127). */
-    uint32_t lf_raw = 0u;
-    if (side[3] > 0x40u) {
-        lf_raw = (uint32_t)(side[3] - 0x40u) * 2u;
-        if ((side[2] & 0x80u) != 0u) {
-            lf_raw += 1u;
-        }
-    } else if (side[3] == 0x40u && (side[2] & 0x80u) != 0u) {
-        lf_raw = 1u;
+/* Adapted from Luis Gomez Arraga, stadia-controller-re bt_hid.h,
+ * 94a19710032d820ab80d636a974c0f32e98e25d9. MIT, see third_party. */
+static uint8_t hid_decode_rumble_side(const uint8_t r[4]) {
+    /* Switch Pro HD rumble 4-byte block:
+     * Neutral is 00 01 40 40 (or 00 00 00 00).
+     * HF amplitude lives in (r[1] & 0xFE), range 0x00..0xC8.
+     * LF amplitude lives in ((r[3] & 0x7F) << 1) | ((r[2] >> 7) & 1), neutral 0x80..max ~0xE5. */
+    uint32_t hf_raw = (uint32_t)(r[1] & 0xFEu);
+    uint32_t lf_code = (((uint32_t)(r[3] & 0x7Fu)) << 1) | (((uint32_t)r[2] >> 7) & 1u);
+    uint32_t lf_raw = (lf_code > 0x80u) ? (lf_code - 0x80u) : 0u;
+    uint32_t hf_pct = (hf_raw * 100u) / 200u;
+    uint32_t lf_pct = lf_raw;
+    uint32_t pct = (hf_pct > lf_pct) ? hf_pct : lf_pct;
+    if (pct > 100u) {
+        pct = 100u;
     }
-
-    uint32_t amp = (lf_raw > hf_raw) ? lf_raw : hf_raw;
-    if (amp > 100u) {
-        amp = 100u;
-    }
-    return (uint16_t)((amp * 65535u) / 100u);
+    return (uint8_t)pct;
 }
 
 void suf_haptics_decode_switch_hd(const uint8_t hd[8], suf_haptics_cmd_t *out) {
     if (hd == NULL || out == NULL) {
         return;
     }
-    out->left_heavy = decode_hd_side(hd);
-    out->right_light = decode_hd_side(hd + 4);
+    out->left_heavy = (uint16_t)((uint32_t)hid_decode_rumble_side(hd) * 65535u / 100u);
+    out->right_light = (uint16_t)((uint32_t)hid_decode_rumble_side(hd + 4) * 65535u / 100u);
 }

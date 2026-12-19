@@ -401,18 +401,28 @@ static void test_profiles(void) {
     suf_switch_pro_handle_subcmd(sc_en, sizeof(sc_en), &rt, &hap, &led, buf, 64u);
     CHECK(rt.rumble_enabled, "Switch 0x48 enables rumble");
 
+    sc_en[10] = 0x40u;
+    suf_switch_pro_handle_subcmd(sc_en, sizeof(sc_en), &rt, &hap, &led, buf, 64u);
+    CHECK(buf[13] == 0u && !rt.imu_enabled, "Switch rejects absent IMU");
+    sc_en[10] = 0x03u; sc_en[11] = 0xffu;
+    suf_switch_pro_handle_subcmd(sc_en, sizeof(sc_en), &rt, &hap, &led, buf, 64u);
+    CHECK(buf[13] == 0u && rt.input_mode != 0xffu, "Switch rejects unsupported report mode");
+    sc10[13] = 0xffu;
+    suf_switch_pro_handle_subcmd(sc10, sizeof(sc10), &rt, &hap, &led, buf, 64u);
+    CHECK(buf[13] == 0u, "Switch rejects out of range virtual SPI access");
+
     /* 5. DS4 */
     CHECK_EQ_U(suf_profile_encode_input(SUF_PROFILE_DS4, &st, &rt, buf, sizeof(buf)), 64u, "DS4 len");
     CHECK(buf[0] == 0x01u && buf[1] == 255u && buf[2] == 0u, "DS4 header/axes");
     CHECK((buf[5] & 0x20u) != 0u && (buf[5] & 0x0Fu) == 0u, "DS4 Cross + hat N");
-    CHECK((buf[7] & 0x03u) == 0x03u, "DS4 PS + Touchpad");
+    CHECK((buf[7] & 0x03u) == 0x01u, "DS4 PS with no touchpad");
     uint8_t ds4_out[11] = { 0x05u, 0x03u, 0, 0, 0x40u, 0xFFu, 0x10u, 0x20u, 0x30u, 0x05u, 0x06u };
     CHECK(suf_profile_decode_output(SUF_PROFILE_DS4, ds4_out, sizeof(ds4_out), &rt, &hap, &led), "DS4 out");
     CHECK(hap.right_light == 0x4040u && hap.left_heavy == 0xFFFFu && led.valid && led.r == 0x10u, "DS4 rumble+LED");
-    CHECK_EQ_U(suf_ds4_get_feature_report(0x02u, &rt, buf, 64u), 37u, "DS4 feature 0x02");
-    CHECK_EQ_U(suf_ds4_get_feature_report(0x12u, &rt, buf, 64u), 16u, "DS4 feature 0x12");
+    CHECK_EQ_U(suf_ds4_get_feature_report(0x02u, &rt, buf, 64u), 0u, "DS4 unsupported feature 0x02");
+    CHECK_EQ_U(suf_ds4_get_feature_report(0x12u, &rt, buf, 64u), 0u, "DS4 unsupported feature 0x12");
     CHECK_EQ_U(suf_ds4_get_feature_report(0xA3u, &rt, buf, 64u), 49u, "DS4 feature 0xA3");
-    CHECK_EQ_U(suf_ds4_get_feature_report(0xF2u, &rt, buf, 64u), 16u, "DS4 feature 0xF2");
+    CHECK_EQ_U(suf_ds4_get_feature_report(0xF2u, &rt, buf, 64u), 0u, "DS4 unsupported feature 0xF2");
 }
 
 static void test_vendor_protocol(void) {
@@ -432,7 +442,7 @@ static void test_vendor_protocol(void) {
     memset(req, 0, sizeof(req));
     req[0] = SUF_VENDOR_INFO_TELEMETRY;
     CHECK_EQ_U(suf_vendor_handle_packet(&vctx, req, 2u, resp, 64u), 64u, "vendor 0xF0");
-    CHECK(resp[1] == 0x00u && resp[2] == 0u && resp[3] == 1u && resp[8] == 64u, "0xF0 fields");
+    CHECK(resp[1] == 0x00u && resp[2] == 0u && resp[3] == 2u && resp[8] == 64u, "0xF0 fields");
 
     /* 0xF1 Profile & Rate */
     memset(req, 0, sizeof(req));
@@ -513,19 +523,19 @@ static void test_audio(void) {
     CHECK_EQ_U(m.wm_regs[SUF_WM8904_REG_CLK_R1], 0x0005u, "WM8904 48kHz");
 
     /* Plug 3-pole headphones: bounce at 10ms ignored, stable at 60ms */
-    m.ts_reg_0b = SUF_TS3A227E_BIT_DET;
+    m.ts_reg_0b = 0x09u;
     CHECK(!suf_audio_poll(&mgr, 10u), "3-pole debounce start");
     CHECK(!suf_audio_poll(&mgr, 40u), "3-pole debounce wait");
     CHECK(suf_audio_poll(&mgr, 65u), "3-pole debounced");
     CHECK_EQ_U(mgr.state.jack, SUF_JACK_HEADPHONES_3POLE, "jack = 3-pole");
     CHECK(!suf_audio_is_mic_active(&mgr), "3-pole never has active mic");
 
-    /* Plug 4-pole headset + inline Play button */
-    m.ts_reg_0b = SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_MIC | SUF_TS3A227E_BIT_SW0;
+    /* Plug 4-pole CTIA. Reserved bits cannot report a key. */
+    m.ts_reg_0b = 0x4cu;
     suf_audio_poll(&mgr, 100u);
     CHECK(suf_audio_poll(&mgr, 160u), "4-pole debounced");
     CHECK_EQ_U(mgr.state.jack, SUF_JACK_HEADSET_4POLE, "jack = 4-pole");
-    CHECK((mgr.state.inline_buttons & SUF_INLINE_BTN_PLAY) != 0u, "inline Play decoded");
+    CHECK(mgr.state.inline_buttons == 0u, "reserved bits ignored");
     CHECK(mgr.state.mic_muted && !suf_audio_is_mic_active(&mgr), "4-pole stays muted until unmuted");
 
     suf_audio_toggle_mic_mute(&mgr);
@@ -628,6 +638,10 @@ static void test_power_recovery_wifi(void) {
 
     /* Battery absent with SupportNoBat */
     m.bq27_nack = true;
+    suf_power_decode_bq25601(0xec, &bat);
+    CHECK(bat.charger_valid && !bat.usb_power && !bat.charging, "OTG not external USB power");
+    suf_power_decode_bq2742x(4000u, SUF_BQ2742X_FLAG_BAT_DET, 10, 0xffffu, true, false, &bat);
+    CHECK(!bat.gauge_valid && bat.soc_pct == 0u, "impossible SOC is invalid");
     CHECK(!suf_power_poll_i2c(&bus, true, &bat), "BQ2742X NACK handled");
     CHECK(!bat.battery_present && bat.soc_pct == 0u && !bat.charging, "absent battery unknown");
 
@@ -643,7 +657,7 @@ static void test_power_recovery_wifi(void) {
     suf_settings_t cfg;
     suf_settings_defaults(&cfg);
     suf_led_out_t led;
-    bat.battery_present = true; bat.charging = false; bat.soc_pct = 80u;
+    bat.gauge_valid = true; bat.battery_present = true; bat.charging = false; bat.soc_pct = 80u;
     suf_led_mix(&pctx, &cfg, &bat, 0u, 0u, 0u, false, 100u, &led);
     CHECK(led.white_0e > 0u && led.blue_02_unused == 0u, "SOLID white only, B=0");
     suf_led_mix(&pctx, &cfg, &bat, 0u, 0u, 0u, true, 100u, &led);

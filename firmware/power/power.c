@@ -22,6 +22,7 @@ void suf_power_decode_bq2742x(
     }
     bool bat_present = i2c_ok && ((flags & SUF_BQ2742X_FLAG_BAT_DET) != 0u) && (volt_mv >= 2500u);
     out->battery_present = bat_present;
+    out->gauge_valid = i2c_ok && (!bat_present || soc_pct <= 100u);
 
     if (!bat_present) {
         out->voltage_mv = i2c_ok ? volt_mv : 0u;
@@ -34,7 +35,7 @@ void suf_power_decode_bq2742x(
 
     out->voltage_mv = volt_mv;
     out->current_ma = avg_current_ma;
-    out->soc_pct = (soc_pct > 100u) ? 100u : (uint8_t)soc_pct;
+    out->soc_pct = out->gauge_valid ? (uint8_t)soc_pct : 0u;
 }
 
 void suf_power_decode_bq25601(uint8_t reg_status_08, suf_battery_state_t *out) {
@@ -45,18 +46,20 @@ void suf_power_decode_bq25601(uint8_t reg_status_08, suf_battery_state_t *out) {
     uint8_t chrg_stat = (uint8_t)((reg_status_08 >> 3) & 0x03u);
     bool pg_stat = (reg_status_08 & (1u << 2)) != 0u;
 
-    out->usb_power = pg_stat || (vbus_stat != 0u);
+    out->charger_valid = true;
+    /* VBUS_STAT 7 is OTG output, not external input. */
+    out->usb_power = vbus_stat != 7u && (pg_stat || vbus_stat != 0u);
     /* CHRG_STAT: 0=Not charging, 1=Pre-charge, 2=Fast charge, 3=Term done. */
-    out->charging = out->battery_present && (chrg_stat == 1u || chrg_stat == 2u);
+    out->charging = out->usb_power && out->battery_present && (chrg_stat == 1u || chrg_stat == 2u);
 }
 
 bool suf_power_poll_i2c(
     const suf_i2c_bus_t *bus,
     bool support_no_bat,
     suf_battery_state_t *out) {
-    if (bus == NULL || bus->read == NULL || out == NULL) {
-        return false;
-    }
+    if (out == NULL) return false;
+    *out = (suf_battery_state_t){0};
+    if (bus == NULL || bus->read == NULL) return false;
     uint8_t b[2] = { 0u, 0u };
     uint16_t volt = 0u, flags = 0u, soc = 0u;
     int16_t cur = 0;
@@ -93,7 +96,7 @@ bool suf_power_poll_i2c(
     } else {
         return false;
     }
-    return ok;
+    return out->gauge_valid;
 }
 
 void suf_power_note_activity(suf_power_ctx_t *ctx, uint32_t now_ms) {
@@ -166,7 +169,7 @@ void suf_led_mix(
     }
 
     /* Priority 2: Low battery red pulse (only when a real battery is present). */
-    if (bat != NULL && bat->battery_present && !bat->charging && bat->soc_pct < 15u) {
+    if (bat != NULL && bat->gauge_valid && bat->battery_present && !bat->charging && bat->soc_pct < 15u) {
         bool pulse_on = ((now_ms / 500u) & 1u) == 0u;
         out->red_04 = pulse_on ? scale_led(200u, (bright > 25u ? bright : 25u)) : 0u;
         return;

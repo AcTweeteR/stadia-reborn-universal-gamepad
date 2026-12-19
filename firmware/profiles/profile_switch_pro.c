@@ -61,7 +61,7 @@ static void pack_stick_12bit(uint16_t x, uint16_t y, uint8_t out[3]) {
 
 static uint8_t battery_nibble(const suf_profile_runtime_t *rt) {
     if (rt == NULL) {
-        return 0x80u; /* Full, not charging, USB conn */
+        return 0u; /* No battery measurement. */
     }
     uint8_t level = 0u;
     if (rt->battery_pct >= 80u) level = 4u;
@@ -159,9 +159,8 @@ static bool switch_pro_decode_output(
                                       (p == 0x03u) ? 2u :
                                       (p == 0x07u) ? 3u :
                                       (p == 0x0Fu) ? 4u : 0u;
-            } else if (subcmd == 0x40u && rt != NULL) {
-                rt->imu_enabled = (buf[11] != 0u);
-            } else if (subcmd == 0x48u && rt != NULL) {
+
+            } else if (subcmd == 0x48u && rt != NULL && buf[11] <= 1u) {
                 rt->rumble_enabled = (buf[11] != 0u);
             }
         }
@@ -239,52 +238,32 @@ size_t suf_switch_pro_handle_subcmd(
         resp[26] = 0x02u; /* Use colors from SPI 0x6050 */
         break;
     case 0x03u: /* Set input report mode */
-        if (rt != NULL && arg_len >= 1u) {
-            rt->input_mode = arg[0];
+        if (arg_len >= 1u && arg[0] == 0x30u) {
+            if (rt) rt->input_mode = arg[0];
+            resp[13] = 0x80u;
         }
-        resp[13] = 0x80u;
         break;
-    case 0x04u: /* Trigger buttons elapsed time */
-        resp[13] = 0x83u;
+    case 0x40u: /* Turning off an absent IMU is already satisfied. */
+        if (arg_len >= 1u && arg[0] == 0u) resp[13] = 0x80u;
         break;
-    case 0x08u: /* Set shipment state */
-    case 0x30u: /* Set player lights */
-    case 0x38u: /* Set HOME light */
-    case 0x40u: /* Enable IMU */
-    case 0x48u: /* Enable vibration */
-        resp[13] = 0x80u;
+    case 0x48u:
+        if (arg_len >= 1u && arg[0] <= 1u) resp[13] = 0x80u;
         break;
     case 0x10u: /* SPI Flash read */
         if (arg_len >= 5u) {
             uint32_t addr = suf_read_le32(arg);
             uint8_t size = arg[4];
-            if (size > 29u) {
-                size = 29u;
-            }
+            if (!size || size > 29u || addr < 0x6000u || addr > 0x60b0u - size) break;
             resp[13] = 0x90u;
             suf_write_le32(resp + 15, addr);
             resp[19] = size;
             for (uint8_t i = 0; i < size; i++) {
                 resp[20 + i] = spi_read_byte(addr + i);
             }
-        } else {
-            resp[13] = 0x80u;
         }
         break;
-    case 0x21u: /* Set NFC/IR MCU config */
-        resp[13] = 0xA0u;
-        resp[15] = 0x01u;
-        resp[16] = 0x00u;
-        resp[17] = 0xFFu;
-        resp[18] = 0x00u;
-        resp[19] = 0x03u;
-        resp[20] = 0x00u;
-        resp[21] = 0x05u;
-        resp[22] = 0x01u;
-        resp[49] = suf_switch_pro_crc8(resp + 15, 34u);
-        break;
     default:
-        resp[13] = 0x80u;
+        /* ACK bit clear. No NFC/IR, shipment mode or arbitrary SPI access. */
         break;
     }
     return 64u;

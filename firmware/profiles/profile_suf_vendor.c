@@ -44,7 +44,9 @@ size_t suf_vendor_handle_packet(
         suf_write_le16(resp + 11, (uint16_t)ctx->battery.current_ma);
         resp[13] = (uint8_t)((ctx->battery.charging ? 0x01u : 0u) |
                              (ctx->battery.usb_power ? 0x02u : 0u) |
-                             (ctx->battery.battery_present ? 0x04u : 0u));
+                             (ctx->battery.battery_present ? 0x04u : 0u) |
+                             (ctx->battery.gauge_valid ? 0x08u : 0u) |
+                             (ctx->battery.charger_valid ? 0x10u : 0u));
         resp[14] = (uint8_t)ctx->audio.jack;
         resp[15] = (uint8_t)((ctx->audio.mic_muted ? 0x01u : 0u) |
                              (ctx->audio.mic_active ? 0x02u : 0u) |
@@ -89,7 +91,7 @@ size_t suf_vendor_handle_packet(
             uint8_t prec = req[10];
             uint16_t tdz_l = suf_read_le16(req + 11);
             uint16_t tdz_r = suf_read_le16(req + 13);
-            if (dz_l > 15000u || dz_r > 15000u ||
+            if ((req_len >= 40u && req[39] != 0u && (req[39] & 0xF0u) != 0x80u) || dz_l > 15000u || dz_r > 15000u ||
                 dz_mode > SUF_DZ_SQUARE_IKUN || curve > SUF_CURVE_AGGRESSIVE ||
                 sens_l < 50u || sens_l > 200u || sens_r < 50u || sens_r > 200u ||
                 prec < 10u || prec > 100u || tdz_l > 30000u || tdz_r > 30000u) {
@@ -107,6 +109,7 @@ size_t suf_vendor_handle_packet(
             s->precision_scale_pct = prec;
             s->trig_dz_left = tdz_l;
             s->trig_dz_right = tdz_r;
+            if (req_len >= 40u && req[39] != 0u) s->axis_invert_mask = req[39] & 0x0Fu;
             for (size_t i = 0; i < 4u; i++) {
                 uint16_t c = suf_read_le16(req + 15 + i * 2u);
                 uint16_t h = suf_read_le16(req + 23 + i * 2u);
@@ -150,6 +153,7 @@ size_t suf_vendor_handle_packet(
             suf_write_le16(resp + 31 + i * 2u, s->trig_idle_adc[i]);
             suf_write_le16(resp + 35 + i * 2u, s->trig_full_adc[i]);
         }
+        resp[39] = s->axis_invert_mask;
         return SUF_VENDOR_PACKET_SIZE;
 
     case SUF_VENDOR_REMAP:

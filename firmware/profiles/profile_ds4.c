@@ -36,14 +36,13 @@ static size_t ds4_encode_input(
 
     uint8_t b7 = (rt != NULL) ? (uint8_t)((rt->counter++ & 0x3Fu) << 2) : 0u;
     if (s->buttons & SUF_BTN_STADIA)  b7 |= (1u << 0); /* PS */
-    if (s->buttons & SUF_BTN_CAPTURE) b7 |= (1u << 1); /* Touchpad click */
     buf[7] = b7;
 
     buf[8] = (uint8_t)(s->lt >> 8);
     buf[9] = (uint8_t)(s->rt >> 8);
 
     /* Byte 30: battery level (0..10) + cable bit (0x10). */
-    uint8_t pct = (rt != NULL) ? rt->battery_pct : 100u;
+    uint8_t pct = (rt != NULL) ? rt->battery_pct : 0u;
     uint8_t level = (uint8_t)(pct / 10u);
     if (level > 10u) level = 10u;
     bool cable = (rt == NULL) || (!rt->bt_connected) || rt->charging;
@@ -87,52 +86,20 @@ size_t suf_ds4_get_feature_report(
     uint8_t report_id,
     const suf_profile_runtime_t *rt,
     uint8_t *buf, size_t max_len) {
+    (void)rt;
     if (buf == NULL) {
         return 0u;
     }
     switch (report_id) {
-    case 0x02u: /* Calibration (37 bytes) */
-        if (max_len < 37u) return 0u;
-        suf_memset(buf, 0u, 37u);
-        buf[0] = 0x02u;
-        /* Nominal +/-0x2000 gyro & accel endpoints so hosts never divide by zero. */
-        suf_write_le16(buf + 13, 0x2000u);
-        suf_write_le16(buf + 15, 0xE000u);
-        suf_write_le16(buf + 19, 0x2000u);
-        suf_write_le16(buf + 21, 0xE000u);
-        suf_write_le16(buf + 25, 0x2000u);
-        suf_write_le16(buf + 27, 0xE000u);
-        suf_write_le16(buf + 29, 0x2000u);
-        suf_write_le16(buf + 31, 0xE000u);
-        suf_write_le16(buf + 33, 0x2000u);
-        suf_write_le16(buf + 35, 0xE000u);
-        return 37u;
-    case 0x12u: /* BT MAC pairing info (16 bytes) */
-        if (max_len < 16u) return 0u;
-        suf_memset(buf, 0u, 16u);
-        buf[0] = 0x12u;
-        if (rt != NULL) {
-            suf_memcpy(buf + 1, rt->mac, 6u);
-        }
-        buf[7] = 0x08u;
-        buf[8] = 0x25u;
-        return 16u;
     case 0xA3u: /* Firmware version/date (49 bytes) */
         if (max_len < 49u) return 0u;
         suf_memset(buf, 0u, 49u);
         buf[0] = 0xA3u;
-        suf_memcpy(buf + 1, "SUF-0.1.0", 9u);
+        suf_memcpy(buf + 1, "SUF-0.2.0", 9u);
         buf[35] = SUF_FW_VERSION_MAJOR;
         buf[36] = SUF_FW_VERSION_MINOR;
         buf[37] = SUF_FW_VERSION_PATCH;
         return 49u;
-    case 0xF2u: /* Status / build (16 bytes) */
-        if (max_len < 16u) return 0u;
-        suf_memset(buf, 0u, 16u);
-        buf[0] = 0xF2u;
-        buf[1] = 0x64u;
-        buf[2] = 0x03u;
-        return 16u;
     default:
         return 0u;
     }

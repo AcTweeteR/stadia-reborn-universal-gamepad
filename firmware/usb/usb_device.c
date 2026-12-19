@@ -36,6 +36,7 @@ void suf_usb_request_reenum(suf_usb_ctx_t *ctx, uint32_t now_ms) {
     if (ctx == NULL || ctx->settings == NULL) {
         return;
     }
+    suf_haptics_init(ctx->haptics);
     (void)tud_disconnect();
     ctx->vendor_resp_pending = false;
     ctx->switch_pending = false;
@@ -57,7 +58,18 @@ void suf_usb_task(suf_usb_ctx_t *ctx, uint32_t now_ms) {
         ctx->reenum_pending = false;
         (void)tud_connect();
     }
+    ctx->now_ms = now_ms;
     tud_task();
+    if (!tud_ready()) {
+        suf_haptics_init(ctx->haptics);
+        if (!tud_mounted()) {
+            ctx->switch_pending = false;
+            ctx->vendor_resp_pending = false;
+            /* Keep an already applied profile/rate coupled to its descriptors. */
+            if (ctx->change_pending) suf_usb_request_reenum(ctx, now_ms);
+            if (ctx->profile_rt) ctx->profile_rt->rumble_enabled = false;
+        }
+    }
 
     if (ctx->reenum_pending) return;
     if (ctx->switch_pending && tud_hid_n_ready(0u) &&
@@ -139,8 +151,17 @@ static void handle_output_packet(const uint8_t *buf, size_t len) {
             memcpy(g_usb->switch_resp, resp, rlen);
             g_usb->switch_pending = true;
         }
-        if (g_usb->haptics != NULL && (hcmd.left_heavy || hcmd.right_light)) {
-            suf_haptics_set_cmd(g_usb->haptics, &hcmd, g_usb->last_input_ms);
+        /* Zero-filled piggyback means no update. Explicit neutral and
+         * vibration-disable commands must stop a previous pulse. */
+        bool rumble_update = false;
+        if (buf[0] == 0x01u && len >= 11u) {
+            for (size_t i = 2; i < 10; ++i) rumble_update |= buf[i] != 0u;
+            if (len >= 12u && buf[10] == 0x48u && buf[11] == 0u) rumble_update = true;
+        }
+        if (g_usb->haptics != NULL && rumble_update) {
+            if (!g_usb->profile_rt || !g_usb->profile_rt->rumble_enabled)
+                hcmd = (suf_haptics_cmd_t){0};
+            suf_haptics_set_cmd(g_usb->haptics, &hcmd, g_usb->now_ms);
         }
         if (lcue.valid) {
             g_usb->last_led_cue = lcue;
@@ -149,8 +170,10 @@ static void handle_output_packet(const uint8_t *buf, size_t len) {
     }
 
     if (suf_profile_decode_output(prof, buf, len, g_usb->profile_rt, &hcmd, &lcue)) {
+        if (prof == SUF_PROFILE_SWITCH_PRO && (!g_usb->profile_rt || !g_usb->profile_rt->rumble_enabled))
+            hcmd = (suf_haptics_cmd_t){0};
         if (g_usb->haptics != NULL) {
-            suf_haptics_set_cmd(g_usb->haptics, &hcmd, g_usb->last_input_ms);
+            suf_haptics_set_cmd(g_usb->haptics, &hcmd, g_usb->now_ms);
         }
         if (lcue.valid) {
             g_usb->last_led_cue = lcue;
