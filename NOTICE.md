@@ -1,3 +1,9 @@
+## Componentes incorporados en 0.5.0-alpha
+
+El puente opcional de tools/wifi-companion adapta bajo la [licencia MIT](tools/wifi-companion/STADIACAST-LICENSE.txt) el código de [Stadiacast](https://github.com/jkfran/stadiacast/tree/8bca563f90cd72161b38940e329474ed4eceba7c/src/stadiacast). Copyright (c) 2026 Francisco Jimenez Cabrera and the Stadiacast contributors. Se ajustaron los imports de errors.py, ojd_gamepad.py y uinput_gamepad.py. De virtual_gamepad.py se extrajeron la tabla XInput y el adaptador de Windows con sus funciones auxiliares. Sus nombres locales llevan el prefijo cast_. No se distribuyen OpenJoystickDriver, ViGEmBus ni vgamepad.
+
+Las comprobaciones de diseño usaron la [ficha de WM8904](https://www.cirrus.com/docs/ds/wm8904-datasheet.pdf), la [ficha de TS3A227E](https://www.ti.com/lit/ds/symlink/ts3a227e.pdf), los registros del SDK de NXP indicado más abajo y una [captura pública del descriptor USB](https://gist.github.com/Sainan/afe4a560b1b3b2fedf7d920a7e39dd19) publicada por Sainan. El orden de usos del informe 3 sirve como referencia de interoperabilidad. No hay certificación de los identificadores USB.
+
 ## Componentes incorporados en 0.4.0-alpha
 
 Los archivos cast_wire.py y cast_gamepad.py de tools/wifi-companion reproducen respectivamente src/stadiacast/rtc/wire.py y src/stadiacast/gamepad.py de [jkfran/stadiacast](https://github.com/jkfran/stadiacast/tree/8bca563f90cd72161b38940e329474ed4eceba7c). Copyright (c) 2026 Francisco Jimenez Cabrera and the Stadiacast contributors. Se incluye la [licencia MIT](tools/wifi-companion/STADIACAST-LICENSE.txt). Se excluyeron los esquemas de Google identificados por su NOTICE.
