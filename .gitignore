@@ -1,0 +1,28 @@
+# Build outputs
+firmware/build/
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+
+# Private controller dumps, backups & extracted proprietary blobs (NEVER commit!)
+backups/
+dumps/
+*.dump
+*.hcd
+firmware/bluetooth/bcm43458f_hcd.h
+third_party/stock_blobs/
+third_party/nxp-sdp-overrun/
+
+# Python / Node / macOS
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+.DS_Store
+*.log

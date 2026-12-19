@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-19",
+  "pinned_upstreams": {
+    "hathach/tinyusb": {
+      "license": "MIT",
+      "ref": "0.17.0",
+      "commit": "5217cee5de4cd555018da90f9f1bcc87fb1c1d3a",
+      "vendored": true,
+      "path": "third_party/tinyusb/src",
+      "role": "USB Device Stack for NXP i.MX RT1061 (OPT_MCU_MIMXRT1XXX / dcd_ci_hs + HID + UAC1/UAC2 + app class driver)"
+    },
+    "gomezluisj/stadia-controller-re": {
+      "license": "MIT",
+      "commit": "94a19710032d820ab80d636a974c0f32e98e25d9",
+      "vendored": false,
+      "role": "Verified NXP i.MX RT1061 Stadia hardware pinout, BCM43458F HCI/Classic BT Switch Pro, FlexPWM4 rumble, BQ2742X/BQ25601/LP5562/WM8904/TS3A227E register reference"
+    },
+    "GaryOderNichts/StadiaController": {
+      "license": "MIT",
+      "commit": "1396830b449eee10e4d4de047c8db75d503f4ba3",
+      "vendored": false,
+      "role": "SDP, Flashloader, FlexSPI NOR read/write protocol reference"
+    },
+    "OpenStickCommunity/GP2040-CE": {
+      "license": "MIT",
+      "commit": "7ef600296b9a9f67d4519c19716efacc41ae2bc4",
+      "vendored": false,
+      "role": "USB HID / XInput / Switch Pro / DualShock 4 descriptor patterns"
+    },
+    "joypad-ai/joypad-os": {
+      "license": "Apache-2.0 (excluding LGPL-2.1 libxsm3)",
+      "commit": "e9e5c87aec2fcd318524013426d11a3a757ec3e4",
+      "vendored": false,
+      "role": "TinyUSB custom XInput class driver pattern (without libxsm3)"
+    },
+    "jkfran/stadiacast": {
+      "license": "MIT",
+      "commit": "8bca563f90cd72161b38940e329474ed4eceba7c",
+      "vendored": false,
+      "role": "Gotham Wi-Fi local receiver protocol specification & security audit basis"
+    },
+    "tchebb/nxp-sdp-overrun": {
+      "license": "GPL-3.0-only",
+      "url": "https://codeberg.org/tchebb/nxp-sdp-overrun",
+      "vendored": false,
+      "isolated_external_helper": true,
+      "role": "External optional process for HAB ROMC temporary bypass and permanent FIELD_RETURN eFuse unlock (NOT linked into MIT SUF core)"
+    }
+  }
+}

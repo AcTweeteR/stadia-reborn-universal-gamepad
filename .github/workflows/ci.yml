@@ -1,0 +1,43 @@
+name: SUF CI (Firmware + Flasher + Security Hygiene)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  firmware-and-tools:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-14, ubuntu-latest ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM toolchain & HID libs (macOS)
+        if: runner.os == 'macOS'
+        run: brew install arm-none-eabi-gcc hidapi libusb
+
+      - name: Install ARM toolchain & HID libs (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi clang libhidapi-dev libusb-1.0-0-dev
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Python dependencies
+        run: python3 -m pip install fastapi uvicorn pyusb hidapi pytest httpx websockets
+
+      - name: License & Proprietary Blob Hygiene Check
+        run: python3 tools/firmware-builder/hygiene_check.py
+
+      - name: Build SUF Firmware (Host C Tests + ARM Cortex-M7 XIP & RAM targets)
+        run: make -C firmware host-test xip ram size
+
+      - name: Run Python Flasher, Configurator, Wi-Fi & Integration Tests
+        run: pytest -q tests/tools tests/integration
