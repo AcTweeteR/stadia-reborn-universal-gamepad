@@ -7,6 +7,7 @@ import binascii
 import importlib.util
 import json
 import platform
+import re
 import sys
 import time
 from pathlib import Path
@@ -188,26 +189,15 @@ class SelfCheckRequest(BaseModel):
 
 
 def _read_image_bytes(path_str: str | None, content_b64: str | None) -> tuple[bytes, str]:
-    if content_b64 is not None:
-        try:
-            data = base64.b64decode(content_b64, validate=True)
-        except (binascii.Error, ValueError) as exc:
-            raise HTTPException(status_code=400, detail=f"Invalid base64 firmware payload: {exc}") from exc
-        if len(data) > MAX_IMAGE_BYTES:
-            raise HTTPException(status_code=413, detail=f"Image exceeds 16 MiB limit ({len(data)} bytes).")
-        return data, "upload"
-
-    if path_str:
-        p = Path(path_str).expanduser()
-        if not p.is_file():
-            raise HTTPException(status_code=404, detail=f"Firmware file not found: {p}")
-        size = p.stat().st_size
-        if size > MAX_IMAGE_BYTES:
-            raise HTTPException(status_code=413, detail=f"Image exceeds 16 MiB limit ({size} bytes).")
-        return p.read_bytes(), str(p)
-
-    raise HTTPException(status_code=400, detail="Provide either 'path' or 'content_b64' (or raw octet-stream body).")
-
+    if path_str is not None or not isinstance(content_b64, str):
+        raise HTTPException(400, "Upload firmware bytes. Server paths are disabled.")
+    try:
+        data = base64.b64decode(content_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid base64 firmware payload: {exc}") from exc
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail=f"Image exceeds 16 MiB limit ({len(data)} bytes).")
+    return data, "upload"
 
 def _config_meta() -> dict[str, Any]:
     return {
@@ -245,15 +235,19 @@ def create_app(
     backup_dir: str | Path | None = None,
 ) -> FastAPI:
     """Create the SUF Studio FastAPI application."""
-    app = FastAPI(title="SUF Studio", version=APP_VERSION, docs_url="/api/docs", redoc_url=None)
+    app = FastAPI(title="SUF Studio", version=APP_VERSION, docs_url=None, redoc_url=None)
     audit_path = Path(log_path) if log_path is not None else (REPO_ROOT / "logs" / "suf_studio_history.jsonl")
     default_backup_dir = Path(backup_dir) if backup_dir is not None else (REPO_ROOT / "backups")
+    if mock:
+        audit_path = audit_path.with_suffix(".simulation.jsonl")
     oplog = OperationLog(audit_path)
     mock_config_dev = MockConfigDevice()
     state = {"default_mock": bool(mock)}
 
     def use_mock(override: bool | None) -> bool:
-        return state["default_mock"] if override is None else bool(override)
+        if override is not None and override != mock:
+            raise HTTPException(409, "Restart Studio to change mode.")
+        return mock
 
     def open_config_client(mock_mode: bool) -> tuple[SufConfigClient, Any | None]:
         if mock_mode:
@@ -302,7 +296,26 @@ def create_app(
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next: Any) -> Any:
+        host = request.headers.get("host", "")
+        if not re.fullmatch(r"(127[.]0[.]0[.]1|localhost|\[::1\])(:[0-9]{1,5})?", host):
+            return JSONResponse({"detail": "Invalid host"}, 403)
+        if request.headers.get("origin", f"http://{host}") != f"http://{host}":
+            return JSONResponse({"detail": "Invalid origin"}, 403)
+        if request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"}:
+            return JSONResponse({"detail": "Cross-site request"}, 403)
+        if request.method not in {"GET", "HEAD"}:
+            if request.headers.get("x-suf-studio") != "1":
+                return JSONResponse({"detail": "Missing Studio header"}, 403)
+            length = request.headers.get("content-length", "")
+            if "transfer-encoding" in request.headers or not re.fullmatch("[0-9]{1,8}", length) or int(length) > 24 * 1024**2:
+                return JSONResponse({"detail": "Invalid body length"}, 413)
+        if not mock and request.url.path.startswith("/api/") and request.url.path not in {
+            "/api/health", "/api/devices", "/api/history", "/api/wifi-guard/audit",
+            "/api/inspect", "/api/test/selfcheck",
+        }:
+            return JSONResponse({"detail": "Solo diagnóstico / Diagnostics only. Restart with --mock for simulation."}, 403)
         response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = CSP_HEADER
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -371,7 +384,9 @@ def create_app(
             raise HTTPException(status_code=400, detail=f"Unknown backup region {req.region!r}.")
         offset, length = BACKUP_REGIONS[req.region]
         is_mock = use_mock(req.mock)
-        out_dir = Path(req.out_dir).expanduser() if req.out_dir else default_backup_dir
+        if req.out_dir is not None:
+            raise HTTPException(400, "Server paths disabled.")
+        out_dir = default_backup_dir / "simulation"
         if req.dry_run:
             res = {
                 "status": "dry_run",
@@ -411,6 +426,8 @@ def create_app(
     @app.post("/api/unlock")
     def unlock(req: UnlockRequest) -> dict[str, Any]:
         is_mock = use_mock(req.mock)
+        if req.overrun_path is not None:
+            raise HTTPException(400, "External scripts disabled.")
         profile = "sdp_unlocked" if req.mock_unlocked else "sdp_locked"
         sdp, tx = open_sdp(is_mock, profile)
         try:
@@ -437,7 +454,7 @@ def create_app(
     def flash(req: FlashRequest) -> dict[str, Any]:
         data, source = _read_image_bytes(req.path, req.content_b64)
         info = inspect_firmware_image(data)
-        if not info.size_ok:
+        if not info.size_ok or info.errors or req.allow_protected:
             msg = "; ".join(info.errors) or "Firmware image size exceeds slot limit."
             oplog.record("flash", "blocked", error=msg, sha256=info.sha256)
             raise HTTPException(status_code=400, detail=msg)
@@ -447,7 +464,7 @@ def create_app(
         target_slot = info.target_slot if req.slot == "auto" else req.slot
         if target_slot not in {"app_a", "app_b", "dtcm_ram"}:
             raise HTTPException(status_code=400, detail=f"Cannot determine valid target slot (got {target_slot!r}).")
-        if req.slot != "auto" and info.target_slot not in {"unknown", req.slot}:
+        if req.slot != "auto" and info.target_slot != req.slot:
             raise HTTPException(
                 status_code=400,
                 detail=f"Slot mismatch: image targets {info.target_slot!r}, requested {req.slot!r}.",

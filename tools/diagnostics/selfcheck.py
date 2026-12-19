@@ -50,7 +50,9 @@ def _check_audio_endpoint(tokens: tuple[str, ...], system_name: str) -> tuple[bo
     except subprocess.TimeoutExpired:
         return None, f"Audio probe timed out: {cmd[0]}"
 
-    haystack = (proc.stdout + "\n" + proc.stderr).lower()
+    if proc.returncode:
+        return None, f"{cmd[0]} rc={proc.returncode}"
+    haystack = proc.stdout.lower()
     matched = any(tok.lower() in haystack for tok in tokens)
     return matched, f"{cmd[0]} rc={proc.returncode} matched={matched}"
 

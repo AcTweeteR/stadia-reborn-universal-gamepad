@@ -143,12 +143,15 @@ def test_vendor_packets_round_trip_all_ids() -> None:
     cfg.led_brightness_pct = 45
     cfg.auto_sleep_min = 30
     cfg.mic_muted = False
+    with pytest.raises(ProtocolError):
+        encode_hw_options_set(cfg)
+    cfg.mic_muted = True
     hw = decode_hw_options_response(dev.handle_packet(encode_hw_options_set(cfg)))
     assert hw["haptics_profile"] == "STRONG"
     assert hw["led_mode"] == "REACTIVE"
-    assert hw["mic_muted"] is False
-    # Info telemetry now shows mic_active=True on 4-pole headset when unmuted.
-    assert client.get_info().mic_active is True
+    assert hw["mic_muted"] is True
+    assert hw["usb_audio_enable"] is False
+    assert client.get_info().mic_active is False
 
     # 0xF5 self-test
     assert decode_self_test_response(dev.handle_packet(encode_self_test(50000, 10000, 250, 2))) is True
@@ -195,7 +198,7 @@ def test_config_json_export_import_and_validation() -> None:
         SufConfig.import_profile_json(json.dumps({"schema": "suf-profile/v1", "config": bad}))
     # Invalid poll rate
     bad2 = cfg.to_dict()
-    bad2["poll_rate_hz"] = 125
+    bad2["poll_rate_hz"] = 126
     with pytest.raises(ProtocolError):
         SufConfig.from_dict(bad2)
     # Boolean where int expected
@@ -232,7 +235,7 @@ def test_web_assets_are_100pct_offline() -> None:
 
 def test_studio_api_endpoints(tmp_path: Path) -> None:
     app = create_app(mock=True, log_path=tmp_path / "hist.jsonl", backup_dir=tmp_path / "backups")
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"X-SUF-Studio": "1"})
 
     # Index & CSP
     r = client.get("/")
@@ -259,7 +262,7 @@ def test_studio_api_endpoints(tmp_path: Path) -> None:
     assert r_b64.status_code == 200
     assert r_b64.json()["info"]["target_slot"] == "app_a"
     r_path = client.post("/api/inspect", json={"path": str(img_path)})
-    assert r_path.status_code == 200
+    assert r_path.status_code == 400
     r_raw = client.post("/api/inspect", content=img, headers={"Content-Type": "application/octet-stream"})
     assert r_raw.status_code == 200
 
@@ -276,10 +279,10 @@ def test_studio_api_endpoints(tmp_path: Path) -> None:
     assert client.post("/api/unlock", json={"permanent": True, "mock_unlocked": True, "dry_run": False}).json()["status"] == "already_unlocked"
 
     # Flash safety gates
-    assert client.post("/api/flash", json={"path": str(img_path), "dry_run": True}).json()["status"] == "dry_run"
-    assert client.post("/api/flash", json={"path": str(img_path), "dry_run": False}).json()["status"] == "ok"
-    assert client.post("/api/flash", json={"path": str(img_path), "serial": "910101234567", "dry_run": True}).status_code == 400
-    assert client.post("/api/flash", json={"path": str(img_path), "mock_inactive_empty": True, "dry_run": True}).status_code == 400
+    assert client.post("/api/flash", json={"content_b64": base64.b64encode(img).decode(), "dry_run": True}).json()["status"] == "dry_run"
+    assert client.post("/api/flash", json={"content_b64": base64.b64encode(img).decode(), "dry_run": False}).json()["status"] == "ok"
+    assert client.post("/api/flash", json={"content_b64": base64.b64encode(img).decode(), "serial": "910101234567", "dry_run": True}).status_code == 400
+    assert client.post("/api/flash", json={"content_b64": base64.b64encode(img).decode(), "mock_inactive_empty": True, "dry_run": True}).status_code == 400
 
     # Slot B recovery
     assert client.post("/api/recover-slot-b", json={"dry_run": True}).json()["status"] == "dry_run"
@@ -328,7 +331,7 @@ def test_studio_api_endpoints(tmp_path: Path) -> None:
     # History log masks serials
     hist = client.get("/api/history?limit=50").json()["entries"]
     assert len(hist) >= 5
-    raw_log = (tmp_path / "hist.jsonl").read_text(encoding="utf-8")
+    raw_log = (tmp_path / "hist.simulation.jsonl").read_text(encoding="utf-8")
     assert "990101234567" not in raw_log
     assert "9901********" in raw_log
 
@@ -388,3 +391,23 @@ def test_wifi_security_guard_policies() -> None:
     # Reject mic enabled by default
     with pytest.raises(SecurityPolicyError):
         validate_wifi_config(WifiCompanionConfig(mic_enabled_by_default=True))
+
+
+def test_studio_origin_and_simulation_boundary(tmp_path):
+    app = create_app(mock=True, log_path=tmp_path / "events.jsonl")
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    assert client.post("/api/backup", json={}).status_code == 403
+    client.headers["X-SUF-Studio"] = "1"
+    for headers in ({"Origin": "https://example.org"}, {"Host": "example.org"}, {"Sec-Fetch-Site": "cross-site"}):
+        assert client.post("/api/backup", headers=headers, json={}).status_code == 403
+    assert client.get("/api/devices?mock=false").status_code == 409
+    assert client.post("/api/unlock", json={"overrun_path": "test.py"}).status_code == 400
+    assert client.post("/api/backup", json={"out_dir": "."}).status_code == 400
+    assert client.post("/api/unlock", json={"dry_run": False}).status_code == 400
+
+
+@pytest.mark.parametrize("route", ["flash", "recover-slot-b", "backup", "unlock", "config/reset", "test/rumble"])
+def test_studio_diagnostic_only(route, tmp_path):
+    app = create_app(mock=False, log_path=tmp_path / "events.jsonl")
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"X-SUF-Studio": "1"})
+    assert client.post("/api/" + route, json={"dry_run": False}).status_code == 403

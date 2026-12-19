@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import struct
 
-from .transport import HidLike, TransportError
+from .transport import HidLike, TransportError, MockTransport
 from .usb_ids import HAB_STATUS_CLOSED, HAB_STATUS_OPEN
 
 SDP_REPORT_CMD = 0x01
@@ -39,8 +39,11 @@ class SdpClient:
         count: int = 0,
         data: int = 0,
     ) -> None:
+        if cmd in (SDP_CMD_WRITE_FILE, SDP_CMD_JUMP_ADDRESS) and not isinstance(self.transport, MockTransport):
+            raise SdpError("Hardware mutations disabled pending validation.")
         pkt = struct.pack(">BHIBIIB", SDP_REPORT_CMD, cmd, addr, fmt, count, data, 0)
-        self.transport.write(pkt)
+        if self.transport.write(pkt) != len(pkt):
+            raise TransportError("Incomplete SDP command.")
 
     def _read_report(self, expected_id: int | None = None, size: int = 1025) -> tuple[int, bytes]:
         raw = self.transport.read(size, self.timeout_ms)
@@ -60,11 +63,11 @@ class SdpClient:
     def error_status(self) -> int:
         """Query SDP ERROR_STATUS (0x0505) to inspect live HAB state non-destructively."""
         self._send_cmd(SDP_CMD_ERROR_STATUS)
-        self._read_hab_word()
+        hab = self._read_hab_word()
         _, body = self._read_report(SDP_REPORT_DATA_IN, 64)
         if len(body) < 4:
             raise SdpError("Short SDP ERROR_STATUS payload.")
-        return struct.unpack_from("<I", body, 0)[0]
+        return hab
 
     def hab_status(self) -> str:
         code = self.error_status()

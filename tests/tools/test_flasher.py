@@ -320,3 +320,34 @@ def test_cli_exit_codes_and_dry_run(tmp_path: Path) -> None:
 
     # Inactive slot empty blocked with exit code 2.
     assert cli.main(["flash", str(app_img), "--mock", "--serial", "9901234567", "--mock-inactive-empty", "--dry-run"]) == 2
+
+
+@pytest.mark.parametrize("args", [["backup"], ["flash", "missing.bin"], ["recover-slot-b"], ["unlock"]])
+def test_preflight_blocks_hardware_before_open(args):
+    assert cli.main(args) == 2
+
+
+def test_transfer_failure_removes_partial(tmp_path):
+    class ShortRead:
+        def flash_read_fast32(self, offset, length, **kwargs):
+            return bytes(length) if offset == 0 else b""
+    with pytest.raises(IOError):
+        run_backup(ShortRead(), 0, 8, tmp_path, chunk_size=4)
+    assert not list(tmp_path.iterdir())
+    with pytest.raises(ValueError):
+        run_backup(ShortRead(), 0xFFFFFC, 8, tmp_path)
+
+
+def test_malformed_hid_lengths():
+    from flasher.flashloader import FlashloaderError
+    from flasher.transport import TransportError
+    from unittest.mock import Mock
+    tx = Mock()
+    client = FlashloaderClient(tx)
+    for length in range(64):
+        tx.read.return_value = bytes([3, 0, length, 0]) + bytes(max(0, length - 1))
+        with pytest.raises(FlashloaderError):
+            client._read_packet()
+    tx.read.return_value = b""
+    with pytest.raises(TransportError):
+        client._read_packet()

@@ -104,7 +104,7 @@ def patch_gotham_316382(
     stick_end_dz_milli: int = 1500,
     trigger_dz_milli: int = 2000,
     trigger_pull_dz_milli: int = 2000,
-    support_no_bat: bool = True,
+    support_no_bat: bool = False,
 ) -> PatchResult:
     """Patch verified stock Gotham 316382 (Slot B) for 1000 Hz USB + 250 Hz Wi-Fi."""
     in_sha = _verify_sha256(data, GOTHAM_316382_SHA256, "gotham_316382")
@@ -164,7 +164,7 @@ def patch_bruce_pvt(
     stick_end_dz_milli: int = 2000,
     trigger_dz_milli: int = 2500,
     trigger_pull_dz_milli: int = 2000,
-    support_no_bat: bool = True,
+    support_no_bat: bool = False,
 ) -> PatchResult:
     """Patch verified stock bruce_pvt_a_prod_signed.bin (BLE rumble fix + safe KVS)."""
     in_sha = _verify_sha256(data, BRUCE_PVT_SHA256, "bruce_pvt_a_prod_signed")
@@ -217,5 +217,6 @@ def patch_stock_file(
         raise ValueError(f"Unknown stock patch target '{target}'. Use 'gotham_316382' or 'bruce_pvt'.")
     out_path = Path(output_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(result.data)
+    with out_path.open("xb") as output:
+        output.write(result.data)
     return result

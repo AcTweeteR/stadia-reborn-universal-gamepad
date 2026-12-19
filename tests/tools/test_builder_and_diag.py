@@ -65,11 +65,10 @@ def test_selfcheck_mock() -> None:
 
 def test_extract_hcd_synthetic_stream(tmp_path: Path) -> None:
     prefix = b"\xde\xad" * 16
-    pkt_dl = b"\x2e\xfc\x00"
-    pkt_w1 = struct.pack("<HB", 0xFC4C, 8) + b"\x00\x01\x02\x03\xaa\xbb\xcc\xdd"
+    pkt_w1 = struct.pack("<HBI", 0xFC4C, 70, 0x220000) + b"BRCMcfgS" + bytes(58)
     pkt_w2 = struct.pack("<HB", 0xFC4C, 6) + b"\x04\x01\x02\x03\xee\xff"
     pkt_launch = struct.pack("<HB", 0xFC4E, 4) + b"\x00\x00\x20\x00"
-    hcd_seq = pkt_dl + pkt_w1 + pkt_w2 + pkt_launch
+    hcd_seq = pkt_w1 + pkt_w2 + pkt_launch
     blob = prefix + hcd_seq + b"\xff" * 20
 
     in_file = tmp_path / "synthetic_bruce.bin"
@@ -79,13 +78,16 @@ def test_extract_hcd_synthetic_stream(tmp_path: Path) -> None:
 
     res = extract_hcd.extract_hcd_to_files(in_file, out_hcd=out_hcd, out_header=out_hdr)
     assert res.offset == len(prefix)
+    for bad in (hcd_seq[:-1], hcd_seq * 2, hcd_seq.replace(b"BRCM", b"XXXX"), hcd_seq[73:]):
+        with pytest.raises(ValueError):
+            extract_hcd.extract_hcd_bytes(bad)
     assert res.size == len(hcd_seq)
-    assert res.command_count == 4
+    assert res.command_count == 3
     assert res.write_ram_count == 2
     assert out_hcd.read_bytes() == hcd_seq
     hdr_text = out_hdr.read_text(encoding="utf-8")
     assert "bcm43458f_hcd[]" in hdr_text
-    assert "0x2E, 0xFC, 0x00" in hdr_text
+    assert "0x4C, 0xFC, 0x46" in hdr_text
 
     # CLI integration check.
     assert cli.main(["extract-hcd", str(in_file), "--out-hcd", str(tmp_path / "cli.hcd")]) == 0
@@ -113,7 +115,7 @@ def test_stock_patcher_sha256_gate_and_patches(monkeypatch: pytest.MonkeyPatch, 
     g_sha = hashlib.sha256(gbuf).hexdigest()
     monkeypatch.setattr(stock_patcher, "GOTHAM_316382_SHA256", g_sha)
 
-    res = stock_patcher.patch_gotham_316382(bytes(gbuf))
+    res = stock_patcher.patch_gotham_316382(bytes(gbuf), support_no_bat=True)
     for off in stock_patcher.GOTHAM_EP83_BINTERVAL_OFFSETS:
         assert res.data[off] == 4
     assert struct.unpack_from("<I", res.data, stock_patcher.GOTHAM_KVS_HID_POLL_MS)[0] == 1
@@ -136,7 +138,8 @@ def test_stock_patcher_sha256_gate_and_patches(monkeypatch: pytest.MonkeyPatch, 
     assert cli.main(["patch-stock", str(in_b), "--output", str(out_b), "--target", "bruce_pvt"]) == 0
     patched_b = out_b.read_bytes()
     assert patched_b[stock_patcher.BRUCE_BLE_RUMBLE_FIX_OFFSET] == 0x0E
-    assert struct.unpack_from("<I", patched_b, 0x1010)[0] == 1
+    assert struct.unpack_from("<I", patched_b, 0x1010)[0] == 0
+    assert struct.unpack_from("<I", stock_patcher.patch_bruce_pvt(bytes(bbuf), support_no_bat=True).data, 0x1010)[0] == 1
 
 
 def test_manifest_generate_and_verify(tmp_path: Path) -> None:
@@ -153,3 +156,17 @@ def test_manifest_generate_and_verify(tmp_path: Path) -> None:
     fw.write_bytes(b"CORRUPTED")
     assert manifest_mod.verify_manifest(mpath)["valid"] is False
     assert cli.main(["verify-manifest", str(mpath)]) == 2
+
+
+def test_manifest_rejects_traversal_and_invalid_schema(tmp_path):
+    parent = tmp_path / "out"
+    parent.mkdir()
+    target = tmp_path / "fw.bin"
+    target.write_bytes(b"test")
+    data = manifest_mod.generate_manifest([{"file_path": target, "target_slot": "app_a"}])
+    data["artifacts"][0]["path"] = "../fw.bin"
+    path = manifest_mod.write_manifest(parent / "manifest.json", data)
+    assert manifest_mod.verify_manifest(path)["checked"] == 0
+    for malformed in ("null", "[]", "{", '{"schema_version":true,"artifacts":[null]}'):
+        path.write_text(malformed)
+        assert not manifest_mod.verify_manifest(path)["valid"]

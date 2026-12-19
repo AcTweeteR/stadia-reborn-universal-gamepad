@@ -112,10 +112,10 @@ const I18N = {
     colDetails: "Detalles",
     noDevices: "No se detectaron mandos compatibles. Activa Modo Demo para probar sin hardware.",
     disabledBtn: "Desactivado (0xFF)",
-    savedOk: "Configuración guardada en flash.",
+    savedOk: "Configuración simulada en memoria.",
     appliedOk: "Configuración aplicada.",
     resetOk: "Valores de fábrica restaurados.",
-    connOnline: "LOCAL OK",
+    connOnline: "USB · Solo diagnóstico",
     connMock: "MODO DEMO",
     connErr: "ERROR API",
     auditPass: "POLÍTICA SEGURA (PASS)",
@@ -232,10 +232,10 @@ const I18N = {
     colDetails: "Details",
     noDevices: "No supported controllers detected. Enable Demo Mode to test offline.",
     disabledBtn: "Disabled (0xFF)",
-    savedOk: "Configuration saved to flash.",
+    savedOk: "Simulated in-memory configuration.",
     appliedOk: "Configuration applied.",
     resetOk: "Factory defaults restored.",
-    connOnline: "LOCAL OK",
+    connOnline: "USB · Diagnostics only",
     connMock: "DEMO MODE",
     connErr: "API ERROR",
     auditPass: "HARDENED POLICY (PASS)",
@@ -264,6 +264,7 @@ const t = (k) => (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k;
 
 let toastTimer = null;
 function toast(msg, kind = "ok") {
+  if (state.mock) msg = "[SIM] " + msg;
   const el = $("toast");
   el.textContent = msg;
   el.className = `toast ${kind}`;
@@ -273,8 +274,8 @@ function toast(msg, kind = "ok") {
 
 async function api(url, opts = {}) {
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
     ...opts,
+    headers: { "X-SUF-Studio": "1", "Content-Type": "application/json", ...(opts.headers || {}) },
   });
   const data = await res.json().catch(() => ({ detail: res.statusText }));
   if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
@@ -447,6 +448,12 @@ async function loadHealth() {
     const h = await api("/api/health");
     state.mock = Boolean(h.mock_mode);
     $("mock-toggle").checked = state.mock;
+    $("mock-toggle").disabled = true;
+    if (!state.mock) {
+      document.querySelectorAll('button[id^="btn-"]').forEach(btn => {
+        if (!/detect|inspect|selfcheck|history|wifi/.test(btn.id)) btn.disabled = true;
+      });
+    }
     const arch = h.is_macos_arm64 ? "macOS arm64" : `${h.platform} ${h.machine}`;
     $("env-badge").textContent = `v${h.version} · ${arch} · 127.0.0.1 · OFFLINE`;
     updateStatusPill();
@@ -540,11 +547,7 @@ async function inspectImage() {
         body: JSON.stringify({ content_b64: state.uploadedB64 }),
       });
     } else {
-      const p = $("inspect-path").value.trim();
-      data = await api("/api/inspect", {
-        method: "POST",
-        body: JSON.stringify({ path: p }),
-      });
+      throw new Error("Selecciona un archivo / Choose a file");
     }
     const i = data.info;
     box.textContent = JSON.stringify({
@@ -567,7 +570,6 @@ async function inspectImage() {
 async function runFlash(dryRun) {
   try {
     const payload = {
-      path: state.uploadedB64 ? null : ($("inspect-path").value.trim() || null),
       content_b64: state.uploadedB64 || null,
       slot: $("flash-slot").value,
       serial: $("backup-serial").value.trim() || null,
@@ -883,7 +885,7 @@ async function boot() {
   wireEvents();
   await loadHealth();
   await scanDevices();
-  await loadConfig();
+  if (state.mock) await loadConfig();
   await runWifiAudit();
   await loadHistory();
 }

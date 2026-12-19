@@ -220,7 +220,7 @@ def _cmd_unlock(args: argparse.Namespace) -> int:
 def _cmd_flash(args: argparse.Namespace) -> int:
     data = Path(args.image).read_bytes()
     info = inspect_firmware_image(data)
-    if not info.size_ok:
+    if not info.size_ok or info.errors or args.allow_protected:
         print("; ".join(info.errors) or "Image size exceeds slot limit.", file=sys.stderr)
         return EXIT_SAFETY
 
@@ -228,7 +228,7 @@ def _cmd_flash(args: argparse.Namespace) -> int:
     if target_slot not in {"app_a", "app_b", "dtcm_ram"}:
         print(f"Cannot determine valid target slot (got '{target_slot}').", file=sys.stderr)
         return EXIT_SAFETY
-    if args.slot != "auto" and info.target_slot not in {"unknown", args.slot}:
+    if args.slot != "auto" and info.target_slot != args.slot:
         print(
             f"Slot mismatch: image targets '{info.target_slot}' but --slot '{args.slot}' was requested.",
             file=sys.stderr,
@@ -399,7 +399,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mock", action="store_true")
     p.set_defaults(func=_cmd_backup)
 
-    p = sub.add_parser("unlock", help="Run isolated external GPL-3.0 nxp-sdp-overrun if HAB is CLOSED")
+    p = sub.add_parser("unlock", help="Simulate unlock checks only")
     p.add_argument("--permanent", action="store_true")
     p.add_argument("--confirm", default=None)
     p.add_argument("--overrun-path", default=None)
@@ -453,7 +453,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--wired-only", action="store_true")
     p.add_argument("--stick-dz", type=int, default=None)
     p.add_argument("--trigger-dz", type=int, default=None)
-    p.add_argument("--no-bat", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--no-bat", action=argparse.BooleanOptionalAction, default=False)
     p.set_defaults(func=_cmd_patch_stock)
 
     return parser
@@ -462,6 +462,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command in {"flash", "recover-slot-b", "backup", "unlock"} and not args.mock:
+        print("Hardware operations disabled pending protocol verification.", file=sys.stderr)
+        return EXIT_SAFETY
+    if getattr(args, "mock", False):
+        print("SIMULATION / SIMULACIÓN", file=sys.stderr)
     try:
         return int(args.func(args))
     except Exception as exc:

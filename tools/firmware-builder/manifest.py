@@ -75,41 +75,36 @@ def verify_manifest(
     if not mpath.exists():
         return {"valid": False, "errors": [f"Manifest not found: {mpath}"], "checked": 0}
 
-    data = json.loads(mpath.read_text(encoding="utf-8"))
     errors: list[str] = []
-
-    # Handle backup manifests ({file, length, sha256}) seamlessly as well as suite manifests ({artifacts: [...]}).
-    if "artifacts" not in data and "file" in data and "sha256" in data:
-        fpath = Path(target_path) if target_path is not None else mpath.parent / data["file"]
-        if not fpath.exists():
-            return {"valid": False, "errors": [f"Artifact missing: {fpath}"], "checked": 0}
-        size, digest = _sha256_file(fpath)
-        expected_size = int(data.get("length", data.get("size", -1)))
-        if size != expected_size:
-            errors.append(f"{fpath.name}: size {size} != {expected_size}")
-        if digest != str(data["sha256"]).lower():
-            errors.append(f"{fpath.name}: sha256 {digest} != {str(data['sha256']).lower()}")
-        return {"valid": len(errors) == 0, "checked": 1, "errors": errors}
-
-    if data.get("schema_version") != MANIFEST_SCHEMA_VERSION:
-        errors.append(f"Unsupported schema_version: {data.get('schema_version')}")
-
-    artifacts = data.get("artifacts", [])
-    if not isinstance(artifacts, list) or not artifacts:
-        errors.append("Manifest contains no artifacts.")
-        return {"valid": False, "checked": 0, "errors": errors}
-
     checked = 0
-    for item in artifacts:
-        fpath = Path(target_path) if (target_path is not None and len(artifacts) == 1) else mpath.parent / item["path"]
-        if not fpath.exists():
-            errors.append(f"Missing artifact: {fpath}")
-            continue
-        size, digest = _sha256_file(fpath)
-        checked += 1
-        if size != int(item["size"]):
-            errors.append(f"{item['path']}: size {size} != {item['size']}")
-        if digest != str(item["sha256"]).lower():
-            errors.append(f"{item['path']}: sha256 {digest} != {str(item['sha256']).lower()}")
-
-    return {"valid": len(errors) == 0, "checked": checked, "errors": errors}
+    try:
+        data = json.loads(mpath.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or type(data.get("schema_version")) is not int or data["schema_version"] != MANIFEST_SCHEMA_VERSION:
+            raise ValueError("Unsupported manifest schema.")
+        backup = "artifacts" not in data
+        artifacts = [data] if backup else data["artifacts"]
+        if not isinstance(artifacts, list) or not artifacts or (target_path is not None and len(artifacts) != 1):
+            raise ValueError("Missing or ambiguous target.")
+        seen = set()
+        for item in artifacts:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid artifact.")
+            name = item["file" if backup else "path"]
+            length = item["length" if backup else "size"]
+            if not isinstance(name, str) or not name or Path(name).name != name or name in seen or name in {".", ".."}:
+                raise ValueError("Unsafe or duplicate artifact path.")
+            seen.add(name)
+            if type(length) is not int or length <= 0:
+                raise ValueError("Invalid artifact size.")
+            if not backup and item["target_slot"] not in ("app_a", "app_b", "dtcm_ram"):
+                raise ValueError("Unknown target slot.")
+            fpath = Path(target_path) if target_path is not None else mpath.parent / name
+            if fpath.is_symlink() or not fpath.is_file():
+                raise ValueError("Missing or linked artifact.")
+            size, digest = _sha256_file(fpath)
+            checked += 1
+            if size != length or digest != str(item["sha256"]).lower():
+                errors.append(f"{name}: size or SHA-256 mismatch.")
+    except (OSError, KeyError, ValueError, RecursionError) as exc:
+        errors.append(str(exc))
+    return {"valid": not errors, "checked": checked, "errors": errors}

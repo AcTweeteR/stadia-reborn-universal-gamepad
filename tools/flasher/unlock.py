@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OVERRUN_SCRIPT = REPO_ROOT / "third_party" / "nxp-sdp-overrun" / "main.py"
 
 GPL_NOTICE = (
-    "EXTERNAL COMPONENT NOTICE: nxp-sdp-overrun is GPL-3.0-only and is executed as a "
+    "EXTERNAL COMPONENT NOTICE: nxp-sdp-overrun is GPL-3.0-only and is disabled as a "
     "separate OS subprocess. It is NOT bundled with or linked into MIT-licensed SUF."
 )
 
@@ -45,7 +45,7 @@ def run_unlock(
     confirm_token: str | None = None,
     overrun_script: str | Path | None = None,
     dry_run: bool = False,
-    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
 ) -> UnlockResult:
     """Check live HAB state first; invoke external nxp-sdp-overrun only if HAB is CLOSED."""
     mode = "permanent" if permanent else "romc"
@@ -88,6 +88,8 @@ def run_unlock(
             stderr="",
         )
 
+    if runner is None:
+        raise SafetyError("External execution disabled in experimental builds.")
     if not script_path.is_file():
         raise FileNotFoundError(
             f"External GPL-3.0 helper not found at {script_path}. "

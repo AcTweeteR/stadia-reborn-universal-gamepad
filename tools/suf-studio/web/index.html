@@ -22,7 +22,7 @@
 
     <div class="topbar-controls">
       <label class="toggle-chip" title="Simulator / Mock">
-        <input type="checkbox" id="mock-toggle">
+        <input type="checkbox" id="mock-toggle" disabled>
         <span data-i18n="mockMode">Modo Demo</span>
       </label>
       <div class="lang-switch" role="group" aria-label="Language">
@@ -129,7 +129,7 @@
           </div>
           <label class="field">
             <span data-i18n="localPathLabel">Ruta local del .bin</span>
-            <input type="text" id="inspect-path" placeholder="/ruta/al/firmware.bin" autocomplete="off">
+            <input type="text" id="inspect-path" readonly placeholder=".bin" autocomplete="off">
           </label>
           <div class="row-gap align-center">
             <label class="file-btn secondary">
@@ -216,6 +216,7 @@
           <div class="field">
             <span data-i18n="pollRate">Tasa de sondeo USB (Hz)</span>
             <div class="seg-group" id="poll-rate-group">
+              <button type="button" class="seg-btn" data-rate="125">125 Hz</button>
               <button type="button" class="seg-btn" data-rate="250">250 Hz</button>
               <button type="button" class="seg-btn" data-rate="500">500 Hz</button>
               <button type="button" class="seg-btn active" data-rate="1000">1000 Hz</button>
@@ -286,14 +287,14 @@
               <strong id="mic-state-label" data-i18n="micMuted">Micrófono Silenciado</strong>
               <p class="muted small" data-i18n="micPrivacyNote">Por defecto siempre inicia silenciado.</p>
             </div>
-            <button type="button" class="btn secondary" id="btn-mic-toggle" data-i18n="btnToggleMic">Alternar</button>
+            <button type="button" class="btn secondary" id="btn-mic-toggle" disabled data-i18n="btnToggleMic">Alternar</button>
           </div>
           <label class="check-line">
-            <input type="checkbox" id="cfg-mic-default">
+            <input type="checkbox" id="cfg-mic-default" checked disabled>
             <span data-i18n="micDefaultMuted">Iniciar siempre con micro silenciado</span>
           </label>
           <label class="check-line">
-            <input type="checkbox" id="cfg-usb-audio">
+            <input type="checkbox" id="cfg-usb-audio" disabled>
             <span data-i18n="usbAudioEnable">Audio USB compuesto (UAC)</span>
           </label>
           <label class="check-line">
@@ -367,6 +368,7 @@
             <label class="field">
               <span data-i18n="expectedHz">Hz esperado</span>
               <select id="probe-hz">
+                <option value="125">125 Hz</option>
                 <option value="250">250 Hz</option>
                 <option value="500">500 Hz</option>
                 <option value="1000" selected>1000 Hz</option>

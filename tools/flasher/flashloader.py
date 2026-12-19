@@ -7,7 +7,7 @@ import threading
 from typing import Callable
 
 from .safety import validate_write_range
-from .transport import HidLike, TransportError
+from .transport import HidLike, TransportError, MockTransport
 from .usb_ids import (
     FIELD_RETURN_MASK,
     FLEXSPI_INTR,
@@ -50,15 +50,19 @@ class FlashloaderClient:
         self.timeout_ms = timeout_ms
 
     def _send_cmd(self, tag: int, params: list[int], flags: int = 0) -> None:
+        if not isinstance(self.transport, MockTransport) and tag not in {TAG_READ_MEMORY, TAG_GET_PROPERTY}:
+            raise FlashloaderError("Hardware mutations disabled pending validation.")
         payload = struct.pack("<BBBB", tag, flags, 0, len(params))
         for p in params:
             payload += struct.pack("<I", p & 0xFFFFFFFF)
         pkt = struct.pack("<BBH", BL_REPORT_CMD, 0x00, len(payload)) + payload
-        self.transport.write(pkt)
+        if self.transport.write(pkt) != len(pkt):
+            raise TransportError("Incomplete HID write.")
 
     def _send_data(self, chunk: bytes) -> None:
         pkt = struct.pack("<BBH", BL_REPORT_DATA_OUT, 0x00, len(chunk)) + chunk
-        self.transport.write(pkt)
+        if self.transport.write(pkt) != len(pkt):
+            raise TransportError("Incomplete HID write.")
 
     def _read_packet(self, size: int = 1025) -> tuple[int, bytes]:
         raw = self.transport.read(size, self.timeout_ms)
@@ -68,6 +72,8 @@ class FlashloaderClient:
         if len(raw) < 4:
             raise FlashloaderError("Truncated blhost HID packet.")
         _pad, plen = struct.unpack_from("<BH", raw, 1)
+        if not plen or plen > len(raw) - 4:
+            raise FlashloaderError("Invalid blhost frame length.")
         return report_id, raw[4 : 4 + plen]
 
     def _read_response(self, expected_tag: int | None = None) -> tuple[int, list[int]]:
@@ -79,6 +85,8 @@ class FlashloaderClient:
         tag, _flags, _rsv, nparams = struct.unpack_from("<BBBB", payload, 0)
         if expected_tag is not None and tag != expected_tag:
             raise FlashloaderError(f"Expected blhost tag 0x{expected_tag:02X}, got 0x{tag:02X}.")
+        if len(payload) != 4 + 4 * nparams:
+            raise FlashloaderError("Invalid blhost response parameter count.")
         params = list(struct.unpack_from(f"<{nparams}I", payload, 4)) if nparams else []
         return tag, params
 
@@ -140,11 +148,15 @@ class FlashloaderClient:
         if not params or params[0] != 0:
             status = params[0] if params else -1
             raise FlashloaderError(f"ReadMemory failed: 0x{status & 0xFFFFFFFF:08X}.")
+        if len(params) != 2 or params[1] != length:
+            raise FlashloaderError("Unexpected read length.")
         out = bytearray()
         while len(out) < length:
             report_id, payload = self._read_packet()
             if report_id != BL_REPORT_DATA_IN:
                 raise FlashloaderError(f"Expected blhost data-in 0x04, got 0x{report_id:02X}.")
+            if len(out) + len(payload) > length:
+                raise FlashloaderError("Too much data returned.")
             out.extend(payload)
         self._expect_ok("ReadMemory(done)")
         return bytes(out[:length])
@@ -197,7 +209,8 @@ class FlashloaderClient:
             self.write_u32(FLEXSPI_IPCR0, flash_offset + rel)
             self.write_u32(FLEXSPI_IPCR1, ipcr1_val)
             self.write_u32(FLEXSPI_IPCMD, 1)
-            _intr = self.read_u32(FLEXSPI_INTR)
+            if self.read_u32(FLEXSPI_INTR) != 1:
+                raise FlashloaderError("FlexSPI completion not confirmed.")
             word = self.read_u32(FLEXSPI_RFDR0)
             self.write_u32(FLEXSPI_INTR, 1)
             out += struct.pack("<I", word)

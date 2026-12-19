@@ -42,7 +42,7 @@ PROFILE_NAMES: tuple[str, ...] = (
     "SWITCH_PRO",
     "DS4",
 )
-POLL_RATES: tuple[int, ...] = (250, 500, 1000)
+POLL_RATES: tuple[int, ...] = (125, 250, 500, 1000)
 DZ_MODE_NAMES: tuple[str, ...] = ("NONE", "CIRCULAR", "RADIAL", "SQUARE_IKUN")
 CURVE_NAMES: tuple[str, ...] = ("LINEAR", "EXPO", "S_CURVE", "AGGRESSIVE")
 HAPTICS_PROFILE_NAMES: tuple[str, ...] = ("LINEAR", "SOFT", "STRONG")
@@ -185,9 +185,9 @@ class SufConfig:
     led_mode: str = "SOLID"
     led_brightness_pct: int = 80
     auto_sleep_min: int = 15
-    support_no_bat: bool = True
+    support_no_bat: bool = False
     mic_default_muted: bool = True
-    usb_audio_enable: bool = True
+    usb_audio_enable: bool = False
     mic_muted: bool = True
 
     def validate(self) -> SufConfig:
@@ -243,6 +243,8 @@ class SufConfig:
         _check_int("auto_sleep_min", self.auto_sleep_min, 0, 120)
         for flag in ("support_no_bat", "mic_default_muted", "usb_audio_enable", "mic_muted"):
             _check_bool(flag, getattr(self, flag))
+        if self.usb_audio_enable or not self.mic_muted or not self.mic_default_muted:
+            raise ProtocolError("Audio unavailable. Microphone must stay muted.")
         return self
 
     def to_dict(self) -> dict[str, Any]:
@@ -666,7 +668,7 @@ class MockConfigDevice:
 
         if rid == ReportId.HW_OPTIONS:
             if op == VENDOR_OP_SET:
-                if len(req) < 11:
+                if req[9:12] != bytes([1, 0, 1]):
                     return self._resp(rid, VENDOR_ERR_ARG)
                 hap_pct, hap_prof, led_m, led_pct, auto_sleep = struct.unpack_from("<BBBBH", req, 2)
                 if (

@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import os
+from uuid import uuid4
+from .usb_ids import FLASH_SIZE
+from .transport import MockTransport
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,17 +43,24 @@ def run_backup(
     if start_offset < 0 or length <= 0 or start_offset % 4 != 0 or length % 4 != 0:
         raise ValueError("start_offset and length must be 4-byte aligned with length > 0.")
 
+    if start_offset + length > FLASH_SIZE or chunk_size <= 0 or chunk_size % 4:
+        raise ValueError("Invalid NOR bounds or chunk size.")
+    if not re.fullmatch("[a-zA-Z0-9_-]{1,48}", region_name):
+        raise ValueError("Invalid region name.")
+    simulation = isinstance(getattr(client, "transport", None), MockTransport)
     target_dir = Path(out_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    stem = f"suf_backup_{region_name}_{ts}"
+    prefix = "simulation" if simulation else "suf"
+    stem = f"{prefix}_backup_{region_name}_{ts}_{uuid4().hex}"
     bin_path = target_dir / f"{stem}.bin"
     manifest_path = target_dir / f"{stem}.manifest.json"
 
     hasher = hashlib.sha256()
     written = 0
+    fd = os.open(bin_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     try:
-        with bin_path.open("wb") as fh:
+        with os.fdopen(fd, "wb") as fh:
             while written < length:
                 if cancel_event is not None and cancel_event.is_set():
                     raise BackupCancelledError("Backup cancelled by user.")
@@ -58,6 +70,8 @@ def run_backup(
                     to_read,
                     cancel_event=cancel_event,
                 )
+                if len(data) != to_read:
+                    raise IOError("Incomplete backup transfer.")
                 fh.write(data)
                 hasher.update(data)
                 written += len(data)
@@ -65,15 +79,14 @@ def run_backup(
                     progress_cb(written, length)
     except InterruptedError as exc:
         bin_path.unlink(missing_ok=True)
-        manifest_path.unlink(missing_ok=True)
         raise BackupCancelledError("Backup cancelled by user.") from exc
     except BaseException:
         bin_path.unlink(missing_ok=True)
-        manifest_path.unlink(missing_ok=True)
         raise
 
     manifest = {
         "schema_version": 1,
+        "simulation": simulation,
         "region": region_name,
         "start_offset": f"0x{start_offset:06X}",
         "length": length,
@@ -83,7 +96,12 @@ def run_backup(
         "serial_masked": mask_serial(serial),
         "privacy_warning": PRIVACY_WARNING,
     }
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    try:
+        with manifest_path.open("x", encoding="utf-8") as output:
+            json.dump(manifest, output, indent=2)
+    except BaseException:
+        bin_path.unlink(missing_ok=True)
+        raise
     return bin_path, manifest_path
 
 
