@@ -446,6 +446,10 @@ static void test_vendor_protocol(void) {
     suf_write_le16(req + 2, 2500u); suf_write_le16(req + 4, 2600u);
     req[6] = SUF_DZ_SQUARE_IKUN; req[7] = SUF_CURVE_S_CURVE;
     req[8] = 120u; req[9] = 110u; req[10] = 40u;
+    suf_vendor_handle_packet(&vctx, req, 39u, resp, 64u);
+    CHECK(resp[1] != 0u && cfg.stick_dz_left != 2500u, "invalid calibration atomic");
+    for (int i=0;i<4;i++) suf_write_le16(req+23+2*i,1600u);
+    for (int i=0;i<2;i++) suf_write_le16(req+31+2*i,1740u);
     CHECK_EQ_U(suf_vendor_handle_packet(&vctx, req, 39u, resp, 64u), 64u, "vendor 0xF2 set");
     CHECK(resp[1] == 0u && cfg.stick_dz_mode == SUF_DZ_SQUARE_IKUN && cfg.stick_curve == SUF_CURVE_S_CURVE, "0xF2 applied");
 
@@ -462,9 +466,9 @@ static void test_vendor_protocol(void) {
     memset(req, 0, sizeof(req));
     req[0] = SUF_VENDOR_HW_OPTIONS; req[1] = 0x01u;
     req[2] = 75u; req[3] = SUF_HAPTICS_PROF_STRONG; req[4] = SUF_LED_NIGHT; req[5] = 30u;
-    suf_write_le16(req + 6, 10u); req[8] = 1u; req[9] = 1u; req[10] = 1u; req[11] = 0u;
+    suf_write_le16(req + 6, 10u); req[8] = 1u; req[9] = 1u; req[10] = 0u; req[11] = 1u;
     CHECK_EQ_U(suf_vendor_handle_packet(&vctx, req, 12u, resp, 64u), 64u, "vendor 0xF4 set");
-    CHECK(resp[1] == 0u && cfg.haptics_intensity_pct == 75u && !vctx.audio.mic_muted, "0xF4 applied");
+    CHECK(resp[1] == 0u && cfg.haptics_intensity_pct == 75u && vctx.audio.mic_muted, "0xF4 applied");
 
     /* 0xF5 Self-test */
     memset(req, 0, sizeof(req));
@@ -477,7 +481,7 @@ static void test_vendor_protocol(void) {
     memset(req, 0, sizeof(req));
     req[0] = SUF_VENDOR_PERSIST; req[1] = 0x01u;
     suf_vendor_handle_packet(&vctx, req, 2u, resp, 64u);
-    CHECK(vctx.save_requested, "0xF6 save");
+    CHECK(resp[1] != 0u && !vctx.save_requested, "0xF6 save");
     req[1] = 0x02u; suf_write_le16(req + 2, 0x0000u);
     suf_vendor_handle_packet(&vctx, req, 4u, resp, 64u);
     CHECK(resp[1] != 0u && !vctx.factory_reset_requested, "0xF6 reset rejects bad magic");
@@ -489,7 +493,7 @@ static void test_vendor_protocol(void) {
     memset(req, 0, sizeof(req));
     req[0] = SUF_VENDOR_REBOOT; req[1] = SUF_REBOOT_SLOT_B_WIFI;
     suf_vendor_handle_packet(&vctx, req, 2u, resp, 64u);
-    CHECK(resp[1] == 0u && vctx.reboot_request == SUF_REBOOT_SLOT_B_WIFI, "0xF7 Slot B reboot");
+    CHECK(resp[1] != 0u && vctx.reboot_request == SUF_REBOOT_NONE, "0xF7 Slot B reboot");
 }
 
 static void test_audio(void) {
@@ -534,24 +538,27 @@ static void test_audio(void) {
 }
 
 static void test_bluetooth(void) {
-    /* HCD iterator valid sequence: 0xFC2E -> 0xFC4C -> 0xFC4E */
     uint8_t hcd[] = {
-        0x2Eu, 0xFCu, 0x00u,
-        0x4Cu, 0xFCu, 0x02u, 0xAAu, 0xBBu,
-        0x4Eu, 0xFCu, 0x01u, 0x00u
+        0x4C, 0xFC, 5, 0, 0, 0x22, 0, 0xAA,
+        0x4E, 0xFC, 4, 0xFF, 0xFF, 0xFF, 0xFF
     };
     suf_hcd_iter_t it;
     suf_hcd_cmd_t cmd;
+    for (size_t i=0; i<sizeof(hcd); ++i) {
+        suf_hcd_iter_init(&it,hcd,i);
+        int rc;
+        do { rc = suf_hcd_iter_next(&it,&cmd); } while (rc == 1);
+        CHECK(rc == -1, "reject every HCD truncation");
+    }
     suf_hcd_iter_init(&it, hcd, sizeof(hcd));
-    CHECK(suf_hcd_iter_next(&it, &cmd) == 1 && cmd.opcode == 0xFC2Eu, "HCD 0xFC2E");
-    CHECK(suf_hcd_iter_next(&it, &cmd) == 1 && cmd.opcode == 0xFC4Cu && cmd.param_len == 2u, "HCD 0xFC4C");
+    CHECK(suf_hcd_iter_next(&it, &cmd) == 1 && cmd.opcode == 0xFC4Cu && cmd.param_len == 5u, "HCD 0xFC4C");
     CHECK(suf_hcd_iter_next(&it, &cmd) == 1 && cmd.opcode == 0xFC4Eu, "HCD 0xFC4E");
     CHECK(suf_hcd_iter_next(&it, &cmd) == 0, "HCD clean end");
 
     /* Invalid order rejected */
     uint8_t bad_hcd[] = { 0x4Cu, 0xFCu, 0x00u };
     suf_hcd_iter_init(&it, bad_hcd, sizeof(bad_hcd));
-    CHECK(suf_hcd_iter_next(&it, &cmd) == -1, "HCD rejects missing 0xFC2E");
+    CHECK(suf_hcd_iter_next(&it, &cmd) == -1, "HCD rejects empty write");
 
     /* Switch 2 Link Policy */
     uint8_t lp[8];
@@ -620,7 +627,7 @@ static void test_power_recovery_wifi(void) {
     /* Battery absent with SupportNoBat */
     m.bq27_nack = true;
     CHECK(!suf_power_poll_i2c(&bus, true, &bat), "BQ2742X NACK handled");
-    CHECK(!bat.battery_present && bat.soc_pct == 100u && !bat.charging, "SupportNoBat reports 100%");
+    CHECK(!bat.battery_present && bat.soc_pct == 0u && !bat.charging, "absent battery unknown");
 
     /* Auto sleep timer */
     suf_power_ctx_t pctx;

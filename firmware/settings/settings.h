@@ -23,7 +23,7 @@ typedef struct {
     uint16_t length;
 
     uint8_t active_profile;     /* suf_profile_id_t */
-    uint16_t poll_rate_hz;      /* 250, 500, 1000 */
+    uint16_t poll_rate_hz;      /* 125, 250, 500, 1000 */
 
     /* Stick deadzones (0..10000 in 0..32767 units) & mode. */
     uint16_t stick_dz_left;
@@ -63,7 +63,7 @@ typedef struct {
     uint16_t auto_sleep_min;       /* 0 = disabled, max 120. */
     uint8_t support_no_bat;        /* Default 1 (true). */
     uint8_t mic_default_muted;     /* Default 1 (true). */
-    uint8_t usb_audio_enable;      /* Default 1 (true). */
+    uint8_t usb_audio_enable;      /* Disabled until PCM is verified. */
 
     /* Bluetooth host pairing slots. */
     suf_bt_host_slot_t bt_slots[SUF_BT_SLOT_COUNT];

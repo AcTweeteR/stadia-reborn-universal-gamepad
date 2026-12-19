@@ -83,7 +83,7 @@ static void encode_settings_body(const suf_settings_t *s, uint8_t *out) {
 }
 
 static bool valid_poll_rate(uint16_t hz) {
-    return (hz == SUF_POLL_250HZ || hz == SUF_POLL_500HZ || hz == SUF_POLL_1000HZ);
+    return (hz == SUF_POLL_125HZ || hz == SUF_POLL_250HZ || hz == SUF_POLL_500HZ || hz == SUF_POLL_1000HZ);
 }
 
 static bool valid_action(uint8_t act) {
@@ -140,7 +140,7 @@ void suf_settings_defaults(suf_settings_t *s) {
     s->auto_sleep_min = 15u;
     s->support_no_bat = 1u;
     s->mic_default_muted = 1u;
-    s->usb_audio_enable = 1u;
+    s->usb_audio_enable = 0u;
     s->active_bt_slot = 0u;
 
     uint8_t wire[SUF_SETTINGS_WIRE_SIZE];
@@ -208,11 +208,13 @@ bool suf_settings_validate(const suf_settings_t *s) {
         s->led_mode > SUF_LED_OFF || s->led_brightness_pct > 100u) {
         return false;
     }
-    if (s->auto_sleep_min > 120u || s->active_bt_slot >= SUF_BT_SLOT_COUNT) {
+    if (s->support_no_bat > 1u || s->mic_default_muted > 1u || s->usb_audio_enable > 1u ||
+        s->auto_sleep_min > 120u || s->active_bt_slot >= SUF_BT_SLOT_COUNT) {
         return false;
     }
     for (size_t i = 0; i < SUF_BT_SLOT_COUNT; i++) {
-        if (s->bt_slots[i].valid && s->bt_slots[i].profile >= SUF_PROFILE_COUNT) {
+        if (s->bt_slots[i].valid > 1u || s->bt_slots[i].addr_type > 1u ||
+            s->bt_slots[i].reserved || s->bt_slots[i].profile >= SUF_PROFILE_COUNT) {
             return false;
         }
     }
@@ -237,7 +239,7 @@ bool suf_settings_deserialize(suf_settings_t *out, const uint8_t *buf, size_t le
     if (out == NULL) {
         return false;
     }
-    if (buf == NULL || len < SUF_SETTINGS_WIRE_SIZE) {
+    if (buf == NULL || len != SUF_SETTINGS_WIRE_SIZE) {
         suf_settings_defaults(out);
         return false;
     }

@@ -19,7 +19,7 @@ int suf_hcd_iter_next(suf_hcd_iter_t *it, suf_hcd_cmd_t *out) {
     if (it->offset == it->size) {
         return (it->stage == SUF_HCD_STAGE_LAUNCHED) ? 0 : -1;
     }
-    if (it->data == NULL || (it->size - it->offset) < 3u) {
+    if (it->offset > it->size || it->cmd_count == UINT16_MAX || it->data == NULL || (it->size - it->offset) < 3u) {
         it->stage = SUF_HCD_STAGE_ERROR;
         return -1;
     }
@@ -31,22 +31,13 @@ int suf_hcd_iter_next(suf_hcd_iter_t *it, suf_hcd_cmd_t *out) {
         return -1;
     }
 
-    /* Enforce BCM43458F patchram ordering: 0xFC2E -> 0xFC4C* -> 0xFC4E. */
-    if (it->stage == SUF_HCD_STAGE_INIT) {
-        if (opcode != SUF_HCI_OP_DOWNLOAD_MINIDRIVER) {
-            it->stage = SUF_HCD_STAGE_ERROR;
-            return -1;
-        }
-        it->stage = SUF_HCD_STAGE_MINIDRIVER;
-    } else if (it->stage == SUF_HCD_STAGE_MINIDRIVER || it->stage == SUF_HCD_STAGE_WRITING) {
-        if (opcode == SUF_HCI_OP_WRITE_RAM) {
-            it->stage = SUF_HCD_STAGE_WRITING;
-        } else if (opcode == SUF_HCI_OP_LAUNCH_RAM) {
-            it->stage = SUF_HCD_STAGE_LAUNCHED;
-        } else {
-            it->stage = SUF_HCD_STAGE_ERROR;
-            return -1;
-        }
+    /* The stock HCD starts at Write_RAM. FC2E is a separate HCI command. */
+    if (opcode == SUF_HCI_OP_WRITE_RAM && plen >= 5u &&
+        (it->stage == SUF_HCD_STAGE_INIT || it->stage == SUF_HCD_STAGE_WRITING)) {
+        it->stage = SUF_HCD_STAGE_WRITING;
+    } else if (opcode == SUF_HCI_OP_LAUNCH_RAM && plen == 4u &&
+               it->stage == SUF_HCD_STAGE_WRITING && it->size - it->offset == 7u) {
+        it->stage = SUF_HCD_STAGE_LAUNCHED;
     } else {
         it->stage = SUF_HCD_STAGE_ERROR;
         return -1;
@@ -87,7 +78,7 @@ size_t suf_bt_build_switch2_link_policy(uint8_t *out, size_t max_len) {
     return 6u;
 }
 
-/* Minimal valid Classic BT HID SDP record header for Switch Pro (057E:2009). */
+/* Incomplete offline Classic BT HID SDP record header for Switch Pro (057E:2009). */
 static const uint8_t k_sdp_switch_pro[] = {
     0x35u, 0x43u,
     0x09u, 0x00u, 0x00u, 0x0Au, 0x00u, 0x01u, 0x00u, 0x00u, /* Record handle */
@@ -102,7 +93,7 @@ static const uint8_t k_sdp_switch_pro[] = {
     0x09u, 0x02u, 0x0Cu, 0x09u, 0x0Cu, 0x80u                /* Supervision timeout */
 };
 
-/* Minimal valid Classic BT HID SDP record for Universal HID Gamepad. */
+/* Incomplete offline Classic BT HID SDP record for Universal HID Gamepad. */
 static const uint8_t k_sdp_universal_hid[] = {
     0x35u, 0x34u,
     0x09u, 0x00u, 0x00u, 0x0Au, 0x00u, 0x01u, 0x00u, 0x01u, /* Record handle */
@@ -134,7 +125,7 @@ size_t suf_bt_sdp_paginate(
     uint16_t offset, uint16_t max_chunk,
     uint8_t *out, size_t out_max,
     uint8_t *cont_state_out, uint8_t *cont_len_out) {
-    if (record == NULL || out == NULL || cont_len_out == NULL || offset >= record_len) {
+    if (record == NULL || out == NULL || cont_len_out == NULL || record_len > UINT16_MAX || out_max == 0u || offset >= record_len) {
         if (cont_len_out != NULL) {
             *cont_len_out = 0u;
         }
@@ -201,7 +192,7 @@ bool suf_bt_slot_save(
     const uint8_t bd_addr[6],
     const uint8_t link_key[16],
     suf_profile_id_t profile) {
-    if (slots == NULL || slot_idx >= SUF_BT_SLOT_COUNT || bd_addr == NULL || link_key == NULL ||
+    if (slots == NULL || addr_type > 1u || slot_idx >= SUF_BT_SLOT_COUNT || bd_addr == NULL || link_key == NULL ||
         (uint32_t)profile >= (uint32_t)SUF_PROFILE_COUNT) {
         return false;
     }

@@ -26,7 +26,8 @@ void suf_power_decode_bq2742x(
     if (!bat_present) {
         out->voltage_mv = i2c_ok ? volt_mv : 0u;
         out->current_ma = 0;
-        out->soc_pct = support_no_bat ? 100u : 0u;
+        (void)support_no_bat;
+        out->soc_pct = 0u; /* Unknown when presence bit is clear. */
         out->charging = false;
         return;
     }
@@ -84,9 +85,13 @@ bool suf_power_poll_i2c(
 
     suf_power_decode_bq2742x(volt, flags, cur, soc, ok, support_no_bat, out);
 
+    out->charging = false;
+    out->usb_power = false;
     uint8_t stat08 = 0u;
     if (bus->read(bus->ctx, SUF_BQ25601_I2C_ADDR, SUF_BQ25601_REG_STATUS, &stat08, 1u) == 0) {
         suf_power_decode_bq25601(stat08, out);
+    } else {
+        return false;
     }
     return ok;
 }

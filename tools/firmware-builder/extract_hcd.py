@@ -10,7 +10,7 @@ from pathlib import Path
 HCI_DOWNLOAD_MINIDRIVER = 0xFC2E
 HCI_WRITE_RAM = 0xFC4C
 HCI_LAUNCH_RAM = 0xFC4E
-DOWNLOAD_MINIDRIVER_SEQ = b"\x2e\xfc\x00"
+HCD_MAGIC = bytes.fromhex("4c fc 46 00 00 22 00") + b"BRCMcfgS"
 
 
 @dataclass(frozen=True)
@@ -26,13 +26,9 @@ class HcdExtractResult:
 def _parse_hcd_at(blob: bytes, start: int) -> HcdExtractResult | None:
     pos = start
     end = len(blob)
-    if pos + 3 > end:
+    if not blob.startswith(HCD_MAGIC, start):
         return None
-    opcode, plen = struct.unpack_from("<HB", blob, pos)
-    if opcode != HCI_DOWNLOAD_MINIDRIVER or plen != 0:
-        return None
-    pos += 3
-    cmd_count = 1
+    cmd_count = 0
     write_count = 0
 
     while pos + 3 <= end:
@@ -41,7 +37,7 @@ def _parse_hcd_at(blob: bytes, start: int) -> HcdExtractResult | None:
         if pkt_end > end:
             return None
         if op == HCI_WRITE_RAM:
-            if length < 4:
+            if length < 5:
                 return None
             write_count += 1
             cmd_count += 1
@@ -66,17 +62,16 @@ def _parse_hcd_at(blob: bytes, start: int) -> HcdExtractResult | None:
 
 
 def extract_hcd_bytes(blob: bytes) -> HcdExtractResult:
-    """Scan binary for 0xFC2E -> N*0xFC4C -> 0xFC4E BCM43458F patchram sequence."""
-    search_from = 0
-    while True:
-        idx = blob.find(DOWNLOAD_MINIDRIVER_SEQ, search_from)
-        if idx < 0:
-            break
-        parsed = _parse_hcd_at(blob, idx)
-        if parsed is not None:
-            return parsed
-        search_from = idx + 1
-    raise ValueError("No valid BCM43458F .hcd sequence (0xFC2E -> 0xFC4C* -> 0xFC4E) found.")
+    """Check stock framing, not provenance. Download_Minidriver is sent separately."""
+    idx = blob.find(HCD_MAGIC)
+    if idx < 0:
+        raise ValueError("Missing BCM43458F BRCMcfgS signature.")
+    if blob.find(HCD_MAGIC, idx + 1) >= 0:
+        raise ValueError("Ambiguous HCD. Supply one stock application image.")
+    parsed = _parse_hcd_at(blob, idx)
+    if parsed is None:
+        raise ValueError("Malformed or truncated BCM43458F HCD.")
+    return parsed
 
 
 def render_c_header(data: bytes, symbol: str = "bcm43458f_hcd") -> str:

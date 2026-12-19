@@ -15,7 +15,7 @@ size_t suf_vendor_handle_packet(
     const uint8_t *req, size_t req_len,
     uint8_t *resp, size_t resp_max) {
     if (ctx == NULL || ctx->settings == NULL || req == NULL || resp == NULL ||
-        req_len < 2u || resp_max < SUF_VENDOR_PACKET_SIZE) {
+        req_len < 2u || req_len > SUF_VENDOR_PACKET_SIZE || resp_max < SUF_VENDOR_PACKET_SIZE) {
         return 0u;
     }
 
@@ -26,6 +26,12 @@ size_t suf_vendor_handle_packet(
     resp[0] = id;
     resp[1] = VENDOR_OK;
 
+    if ((id <= SUF_VENDOR_HW_OPTIONS && op > VENDOR_OP_SET) ||
+        (id == SUF_VENDOR_INFO_TELEMETRY && op != VENDOR_OP_GET) ||
+        (id == SUF_VENDOR_SELF_TEST && op != VENDOR_OP_SET)) {
+        resp[1] = VENDOR_ERR_ARG;
+        return SUF_VENDOR_PACKET_SIZE;
+    }
     switch (id) {
     case SUF_VENDOR_INFO_TELEMETRY:
         resp[2] = SUF_FW_VERSION_MAJOR;
@@ -56,7 +62,7 @@ size_t suf_vendor_handle_packet(
             uint8_t prof = req[2];
             uint16_t rate = suf_read_le16(req + 3);
             if (prof >= SUF_PROFILE_COUNT ||
-                (rate != SUF_POLL_250HZ && rate != SUF_POLL_500HZ && rate != SUF_POLL_1000HZ)) {
+                (rate != SUF_POLL_125HZ && rate != SUF_POLL_250HZ && rate != SUF_POLL_500HZ && rate != SUF_POLL_1000HZ)) {
                 resp[1] = VENDOR_ERR_ARG;
                 return SUF_VENDOR_PACKET_SIZE;
             }
@@ -89,6 +95,8 @@ size_t suf_vendor_handle_packet(
                 resp[1] = VENDOR_ERR_ARG;
                 return SUF_VENDOR_PACKET_SIZE;
             }
+            suf_settings_t candidate = *s;
+            s = &candidate;
             s->stick_dz_left = dz_l;
             s->stick_dz_right = dz_r;
             s->stick_dz_mode = dz_mode;
@@ -104,6 +112,9 @@ size_t suf_vendor_handle_packet(
                 if (c <= 4095u && h >= 100u && h <= 4095u) {
                     s->stick_center[i] = c;
                     s->stick_halfspan[i] = h;
+                } else {
+                    resp[1] = VENDOR_ERR_ARG;
+                    return SUF_VENDOR_PACKET_SIZE;
                 }
             }
             for (size_t i = 0; i < 2u; i++) {
@@ -112,8 +123,13 @@ size_t suf_vendor_handle_packet(
                 if (ti <= 4095u && tf <= 4095u && ti != tf) {
                     s->trig_idle_adc[i] = ti;
                     s->trig_full_adc[i] = tf;
+                } else {
+                    resp[1] = VENDOR_ERR_ARG;
+                    return SUF_VENDOR_PACKET_SIZE;
                 }
             }
+            *ctx->settings = candidate;
+            s = ctx->settings;
         }
         suf_write_le16(resp + 2, s->stick_dz_left);
         suf_write_le16(resp + 4, s->stick_dz_right);
@@ -173,7 +189,8 @@ size_t suf_vendor_handle_packet(
             }
             if (req[2] > 100u || req[3] > SUF_HAPTICS_PROF_STRONG ||
                 req[4] > SUF_LED_OFF || req[5] > 100u ||
-                suf_read_le16(req + 6) > 120u) {
+                req[8] > 1u || req[9] != 1u || req[10] != 0u ||
+                (req_len >= 12u && req[11] != 1u) || suf_read_le16(req + 6) > 120u) {
                 resp[1] = VENDOR_ERR_ARG;
                 return SUF_VENDOR_PACKET_SIZE;
             }
@@ -201,7 +218,7 @@ size_t suf_vendor_handle_packet(
         return SUF_VENDOR_PACKET_SIZE;
 
     case SUF_VENDOR_SELF_TEST:
-        if (req_len < 9u) {
+        if (req_len < 9u || suf_read_le16(req + 6) > 2000u) {
             resp[1] = VENDOR_ERR_ARG;
             return SUF_VENDOR_PACKET_SIZE;
         }
@@ -215,8 +232,7 @@ size_t suf_vendor_handle_packet(
 
     case SUF_VENDOR_PERSIST:
         if (op == 0x01u) {
-            ctx->save_requested = true;
-            resp[2] = 0x01u;
+            resp[1] = VENDOR_ERR_CMD; /* No verified NOR backend. */
         } else if (op == 0x02u) {
             if (req_len < 4u || suf_read_le16(req + 2) != SUF_VENDOR_RESET_MAGIC) {
                 resp[1] = VENDOR_ERR_ARG;
@@ -231,7 +247,7 @@ size_t suf_vendor_handle_packet(
         return SUF_VENDOR_PACKET_SIZE;
 
     case SUF_VENDOR_REBOOT:
-        if (op >= SUF_REBOOT_NORMAL && op <= SUF_REBOOT_SDP_RECOVERY) {
+        if (op == SUF_REBOOT_NORMAL) {
             ctx->reboot_request = (suf_reboot_mode_t)op;
             resp[2] = op;
         } else {
