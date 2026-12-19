@@ -7,6 +7,7 @@
 #include "../profiles/profile.h"
 #include "../haptics/haptics.h"
 #include "../audio/audio_manager.h"
+#include "../audio/audio_runtime.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,6 +19,7 @@ typedef struct {
     suf_vendor_ctx_t *vendor;
     suf_haptics_ctx_t *haptics;
     suf_audio_manager_t *audio;
+    suf_audio_runtime_t *audio_rt;
     suf_led_cue_t last_led_cue;
     uint32_t now_ms;
     uint32_t last_input_ms;
@@ -39,6 +41,7 @@ void suf_usb_init(
     suf_haptics_ctx_t *haptics,
     suf_audio_manager_t *audio);
 
+void suf_usb_attach_audio_runtime(suf_usb_ctx_t *ctx, suf_audio_runtime_t *audio_rt);
 void suf_usb_request_reenum(suf_usb_ctx_t *ctx, uint32_t now_ms);
 void suf_usb_task(suf_usb_ctx_t *ctx, uint32_t now_ms);
 void suf_usb_send_input(suf_usb_ctx_t *ctx, const suf_input_state_t *state, uint32_t now_ms);

@@ -3,6 +3,9 @@
 #include "../haptics/haptics.h"
 
 /* Virtual SPI factory calibration & parameters (0x6000..0x60AF). */
+static const uint8_t k_spi_6000[16] = {
+    'X', 'A', 'W', '1', '0', '0', '0', '0', '0', '0', '0', '0', '0', '1', 0x00u, 0x00u
+};
 static const uint8_t k_spi_6012[1] = { 0x03u }; /* Pro Controller type */
 
 /* Left/Right factory stick calibration at 0x603D (18 bytes). */
@@ -21,6 +24,11 @@ static const uint8_t k_spi_6050[12] = {
     0x20u, 0x20u, 0x20u  /* Right grip */
 };
 
+/* 6-axis horizontal offset at 0x6080 (6 bytes). */
+static const uint8_t k_spi_6080[6] = {
+    0x50u, 0xFDu, 0x00u, 0x00u, 0xC6u, 0x0Fu
+};
+
 /* Stick parameters 0x6086 and 0x6098 (18 bytes each). */
 static const uint8_t k_spi_stick_params[18] = {
     0x0Fu, 0x30u, 0x61u, 0xAEu, 0x90u, 0xD9u, 0xD4u, 0x14u, 0x54u,
@@ -28,6 +36,9 @@ static const uint8_t k_spi_stick_params[18] = {
 };
 
 static uint8_t spi_read_byte(uint32_t addr) {
+    if (addr >= 0x6000u && addr < 0x6000u + sizeof(k_spi_6000)) {
+        return k_spi_6000[addr - 0x6000u];
+    }
     if (addr == 0x6012u) {
         return k_spi_6012[0];
     }
@@ -36,6 +47,9 @@ static uint8_t spi_read_byte(uint32_t addr) {
     }
     if (addr >= 0x6050u && addr < 0x6050u + sizeof(k_spi_6050)) {
         return k_spi_6050[addr - 0x6050u];
+    }
+    if (addr >= 0x6080u && addr < 0x6080u + sizeof(k_spi_6080)) {
+        return k_spi_6080[addr - 0x6080u];
     }
     if (addr >= 0x6086u && addr < 0x6086u + sizeof(k_spi_stick_params)) {
         return k_spi_stick_params[addr - 0x6086u];
@@ -119,11 +133,51 @@ static void fill_buttons_and_sticks(const suf_input_state_t *s, uint8_t buf[12])
     pack_stick_12bit(axis_to_12bit(s->rx), axis_to_12bit(s->ry), buf + 9);
 }
 
+static uint16_t axis_to_u16(int16_t v, bool invert) {
+    int32_t s = invert ? -(int32_t)v : (int32_t)v;
+    int32_t u = s + 32768;
+    if (u < 0) return 0u;
+    if (u > 65535) return 65535u;
+    return (uint16_t)u;
+}
+
 static size_t switch_pro_encode_input(
     const suf_input_state_t *s,
     suf_profile_runtime_t *rt,
     uint8_t *buf,
     size_t max_len) {
+    if (rt != NULL && rt->input_mode == 0x3Fu) {
+        if (max_len < 12u) {
+            return 0u;
+        }
+        uint8_t lo = 0u;
+        uint8_t hi = 0u;
+        if (s->buttons & SUF_BTN_B)       lo |= (1u << 0);
+        if (s->buttons & SUF_BTN_A)       lo |= (1u << 1);
+        if (s->buttons & SUF_BTN_Y)       lo |= (1u << 2);
+        if (s->buttons & SUF_BTN_X)       lo |= (1u << 3);
+        if (s->buttons & SUF_BTN_L1)      lo |= (1u << 4);
+        if (s->buttons & SUF_BTN_R1)      lo |= (1u << 5);
+        if (s->lt >= 32768u)              lo |= (1u << 6);
+        if (s->rt >= 32768u)              lo |= (1u << 7);
+
+        if (s->buttons & SUF_BTN_OPTIONS) hi |= (1u << 0);
+        if (s->buttons & SUF_BTN_MENU)    hi |= (1u << 1);
+        if (s->buttons & SUF_BTN_L3)      hi |= (1u << 2);
+        if (s->buttons & SUF_BTN_R3)      hi |= (1u << 3);
+        if (s->buttons & SUF_BTN_STADIA)  hi |= (1u << 4);
+        if (s->buttons & SUF_BTN_CAPTURE) hi |= (1u << 5);
+
+        buf[0] = 0x3Fu;
+        buf[1] = lo;
+        buf[2] = hi;
+        buf[3] = suf_dpad_to_hat(s->buttons);
+        suf_write_le16(buf + 4, axis_to_u16(s->lx, false));
+        suf_write_le16(buf + 6, axis_to_u16(s->ly, true));
+        suf_write_le16(buf + 8, axis_to_u16(s->rx, false));
+        suf_write_le16(buf + 10, axis_to_u16(s->ry, true));
+        return 12u;
+    }
     if (max_len < 64u) {
         return 0u;
     }
@@ -146,7 +200,16 @@ static bool switch_pro_decode_output(
         return false;
     }
     if (buf[0] == 0x01u || buf[0] == 0x10u) {
-        if (haptics_out != NULL) {
+        bool has_rumble = (buf[0] == 0x10u);
+        if (!has_rumble) {
+            for (size_t i = 2u; i < 10u; i++) {
+                if (buf[i] != 0u) {
+                    has_rumble = true;
+                    break;
+                }
+            }
+        }
+        if (has_rumble && haptics_out != NULL) {
             suf_haptics_decode_switch_hd(buf + 2, haptics_out);
         }
         if (buf[0] == 0x01u && len >= 12u) {
@@ -160,8 +223,13 @@ static bool switch_pro_decode_output(
                                       (p == 0x07u) ? 3u :
                                       (p == 0x0Fu) ? 4u : 0u;
 
-            } else if (subcmd == 0x48u && rt != NULL && buf[11] <= 1u) {
-                rt->rumble_enabled = (buf[11] != 0u);
+            } else if (subcmd == 0x48u && buf[11] <= 1u) {
+                if (rt != NULL) {
+                    rt->rumble_enabled = (buf[11] != 0u);
+                }
+                if (buf[11] == 0u && haptics_out != NULL) {
+                    suf_memset(haptics_out, 0u, sizeof(*haptics_out));
+                }
             }
         }
         return true;
@@ -238,10 +306,16 @@ size_t suf_switch_pro_handle_subcmd(
         resp[26] = 0x02u; /* Use colors from SPI 0x6050 */
         break;
     case 0x03u: /* Set input report mode */
-        if (arg_len >= 1u && arg[0] == 0x30u) {
+        if (arg_len >= 1u && (arg[0] == 0x30u || arg[0] == 0x3Fu)) {
             if (rt) rt->input_mode = arg[0];
             resp[13] = 0x80u;
         }
+        break;
+    case 0x04u: /* Trigger buttons elapsed time (14 zero bytes already cleared). */
+        resp[13] = 0x83u;
+        break;
+    case 0x30u: /* Set player lights */
+        if (arg_len >= 1u) resp[13] = 0x80u;
         break;
     case 0x40u: /* Turning off an absent IMU is already satisfied. */
         if (arg_len >= 1u && arg[0] == 0u) resp[13] = 0x80u;

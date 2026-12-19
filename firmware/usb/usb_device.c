@@ -1,10 +1,18 @@
 /* SPDX-License-Identifier: MIT */
 #include "usb_device.h"
 #include "usb_descriptors.h"
+#include "usb_audio.h"
 #include "tud_xinput.h"
 #include "tusb.h"
 
 static suf_usb_ctx_t *g_usb = NULL;
+
+static suf_jack_state_t current_jack(const suf_usb_ctx_t *ctx) {
+    if (ctx->audio_rt != NULL) {
+        return ctx->audio_rt->mgr.state.jack;
+    }
+    return (ctx->audio != NULL) ? ctx->audio->state.jack : SUF_JACK_NONE;
+}
 
 void suf_usb_init(
     suf_usb_ctx_t *ctx,
@@ -23,8 +31,9 @@ void suf_usb_init(
     ctx->haptics = haptics;
     ctx->audio = audio;
     g_usb = ctx;
+    suf_usb_audio_init(NULL);
 
-    suf_jack_state_t jack = (audio != NULL) ? audio->state.jack : SUF_JACK_NONE;
+    suf_jack_state_t jack = current_jack(ctx);
     suf_usb_desc_configure((suf_profile_id_t)settings->active_profile,
                            settings->poll_rate_hz,
                            jack,
@@ -32,16 +41,27 @@ void suf_usb_init(
     (void)tusb_init();
 }
 
+void suf_usb_attach_audio_runtime(suf_usb_ctx_t *ctx, suf_audio_runtime_t *audio_rt) {
+    if (ctx == NULL) {
+        return;
+    }
+    ctx->audio_rt = audio_rt;
+    suf_usb_audio_init(audio_rt);
+}
+
 void suf_usb_request_reenum(suf_usb_ctx_t *ctx, uint32_t now_ms) {
     if (ctx == NULL || ctx->settings == NULL) {
         return;
     }
     suf_haptics_init(ctx->haptics);
+#if CFG_TUD_AUDIO
+    suf_usb_audio_disconnect();
+#endif
     (void)tud_disconnect();
     ctx->vendor_resp_pending = false;
     ctx->switch_pending = false;
     ctx->change_pending = false;
-    suf_jack_state_t jack = (ctx->audio != NULL) ? ctx->audio->state.jack : SUF_JACK_NONE;
+    suf_jack_state_t jack = current_jack(ctx);
     suf_usb_desc_configure((suf_profile_id_t)ctx->settings->active_profile,
                            ctx->settings->poll_rate_hz,
                            jack,
@@ -270,4 +290,26 @@ bool tud_vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, const tusb_contro
         return tud_control_xfer(rhport, request, (void *)(uintptr_t)desc, len);
     }
     return false;
+}
+
+void tud_sof_cb(uint32_t frame_count) {
+#if CFG_TUD_AUDIO
+    suf_usb_audio_sof_cb(frame_count);
+#else
+    (void)frame_count;
+#endif
+}
+
+void tud_umount_cb(void) {
+#if CFG_TUD_AUDIO
+    suf_usb_audio_disconnect();
+#endif
+    if (g_usb != NULL) {
+        suf_haptics_init(g_usb->haptics);
+        g_usb->switch_pending = false;
+        g_usb->vendor_resp_pending = false;
+        if (g_usb->profile_rt != NULL) {
+            g_usb->profile_rt->rumble_enabled = false;
+        }
+    }
 }

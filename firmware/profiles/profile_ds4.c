@@ -41,6 +41,9 @@ static size_t ds4_encode_input(
     buf[8] = (uint8_t)(s->lt >> 8);
     buf[9] = (uint8_t)(s->rt >> 8);
 
+    /* Neutral 1g Z-axis accelerometer so hosts do not see zero-gravity motion data. */
+    suf_write_le16(buf + 23, 0x2000u);
+
     /* Byte 30: battery level (0..10) + cable bit (0x10). */
     uint8_t pct = (rt != NULL) ? rt->battery_pct : 0u;
     uint8_t level = (uint8_t)(pct / 10u);
@@ -101,6 +104,7 @@ size_t suf_ds4_get_feature_report(
         buf[37] = SUF_FW_VERSION_PATCH;
         return 49u;
     default:
+        /* Keep 0x02 (IMU cal) and 0x12 (BT MAC) unsupported rather than fabricating hardware data. */
         return 0u;
     }
 }

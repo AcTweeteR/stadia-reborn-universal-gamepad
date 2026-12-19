@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #include "usb_descriptors.h"
 #include "tud_xinput.h"
+#if CFG_TUD_AUDIO
+#include "usb_audio.h"
+#endif
 
 /* Experimental IDs only. Allocation and redistribution rights unverified. */
 static const struct {
@@ -100,8 +103,9 @@ static uint16_t g_poll_hz = 1000u;
 
 
 static tusb_desc_device_t g_dev_desc;
-static uint8_t g_cfg_buf[384];
+static uint8_t g_cfg_buf[512];
 static uint16_t g_cfg_len = 0u;
+static bool g_audio_exposed = false;
 
 static const uint8_t *gamepad_rdesc(uint16_t *len_out) {
     switch (g_profile) {
@@ -151,25 +155,7 @@ void suf_usb_desc_configure(
     }
     g_profile = profile;
     g_poll_hz = poll_rate_hz;
-    (void)usb_audio_enable;
-    (void)jack;
-
-    g_dev_desc = (tusb_desc_device_t){
-        .bLength            = sizeof(tusb_desc_device_t),
-        .bDescriptorType    = TUSB_DESC_DEVICE,
-        .bcdUSB             = 0x0200u,
-        .bDeviceClass       = 0u,
-        .bDeviceSubClass    = 0u,
-        .bDeviceProtocol    = 0u,
-        .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
-        .idVendor           = k_profile_usb[profile].vid,
-        .idProduct          = k_profile_usb[profile].pid,
-        .bcdDevice          = (uint16_t)((SUF_FW_VERSION_MAJOR << 8) | SUF_FW_VERSION_MINOR),
-        .iManufacturer      = 1u,
-        .iProduct           = 2u,
-        .iSerialNumber      = 0u,
-        .bNumConfigurations = 1u
-    };
+    g_audio_exposed = false;
 
     uint8_t interval = suf_usb_interval_ms(poll_rate_hz);
     uint8_t num_itfs = 2u;
@@ -206,6 +192,37 @@ void suf_usb_desc_configure(
     };
     off = append_bytes(g_cfg_buf, off, vendor_itf, sizeof(vendor_itf));
 
+#if CFG_TUD_AUDIO
+    if (usb_audio_enable && jack != SUF_JACK_NONE) {
+        size_t next_off = suf_usb_audio_append_uac2_desc(g_cfg_buf, off, sizeof(g_cfg_buf));
+        if (next_off == off + SUF_USB_AUDIO_FUNC_DESC_LEN && next_off <= sizeof(g_cfg_buf)) {
+            off = next_off;
+            num_itfs = 5u;
+            g_audio_exposed = true;
+        }
+    }
+#else
+    (void)usb_audio_enable;
+    (void)jack;
+#endif
+
+    g_dev_desc = (tusb_desc_device_t){
+        .bLength            = sizeof(tusb_desc_device_t),
+        .bDescriptorType    = TUSB_DESC_DEVICE,
+        .bcdUSB             = 0x0200u,
+        .bDeviceClass       = g_audio_exposed ? TUSB_CLASS_MISC : 0u,
+        .bDeviceSubClass    = g_audio_exposed ? MISC_SUBCLASS_COMMON : 0u,
+        .bDeviceProtocol    = g_audio_exposed ? MISC_PROTOCOL_IAD : 0u,
+        .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
+        .idVendor           = k_profile_usb[profile].vid,
+        .idProduct          = k_profile_usb[profile].pid,
+        .bcdDevice          = (uint16_t)((SUF_FW_VERSION_MAJOR << 8) | SUF_FW_VERSION_MINOR),
+        .iManufacturer      = 1u,
+        .iProduct           = 2u,
+        .iSerialNumber      = 0u,
+        .bNumConfigurations = 1u
+    };
+
     const uint8_t cfg_hdr[] = {
         TUD_CONFIG_DESCRIPTOR(1u, num_itfs, 0u, (uint16_t)off, 0u, 500u)
     };
@@ -218,7 +235,7 @@ bool suf_usb_desc_is_xinput(void) {
 }
 
 bool suf_usb_desc_audio_exposed(void) {
-    return false;
+    return g_audio_exposed;
 }
 
 const uint8_t *suf_usb_ms_os_10_compat_id(uint16_t *len_out) {
