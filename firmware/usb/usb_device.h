@@ -22,6 +22,9 @@ typedef struct {
     uint32_t last_input_ms;
     uint32_t last_bat_report_ms;
     uint8_t last_vendor_resp[SUF_VENDOR_PACKET_SIZE];
+    uint8_t switch_resp[64];
+    bool switch_pending;
+    bool change_pending;
     bool vendor_resp_pending;
     bool reenum_pending;
     uint32_t reenum_until_ms;

@@ -73,6 +73,7 @@ typedef enum {
 } suf_profile_id_t;
 
 typedef enum {
+    SUF_POLL_125HZ = 125,
     SUF_POLL_250HZ = 250,
     SUF_POLL_500HZ = 500,
     SUF_POLL_1000HZ = 1000

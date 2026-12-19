@@ -15,9 +15,9 @@ extern "C" {
 #define SUF_ITF_AUDIO_SPK   3u
 #define SUF_ITF_AUDIO_MIC   4u
 
-/* Vendor requests for MS OS 1.0 (0x20) & MS OS 2.0 (0x21). */
+/* MS OS 1.0 for XInput only. */
 #define SUF_MS_OS_10_VENDOR_CODE 0x20u
-#define SUF_MS_OS_20_VENDOR_CODE 0x21u
+
 
 void suf_usb_desc_configure(
     suf_profile_id_t profile,
@@ -29,7 +29,8 @@ bool suf_usb_desc_is_xinput(void);
 bool suf_usb_desc_audio_exposed(void);
 
 const uint8_t *suf_usb_ms_os_10_compat_id(uint16_t *len_out);
-const uint8_t *suf_usb_ms_os_20_desc_set(uint16_t *len_out);
+uint8_t suf_usb_vendor_instance(void);
+uint8_t suf_usb_interval_ms(uint16_t hz);
 
 #ifdef __cplusplus
 }

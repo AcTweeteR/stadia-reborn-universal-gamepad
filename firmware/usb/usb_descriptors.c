@@ -2,7 +2,7 @@
 #include "usb_descriptors.h"
 #include "tud_xinput.h"
 
-/* Verified VID:PID matrix for all 5 USB profiles. */
+/* Experimental IDs only. Allocation and redistribution rights unverified. */
 static const struct {
     uint16_t vid;
     uint16_t pid;
@@ -29,7 +29,7 @@ static const uint8_t k_rdesc_universal_hid[] = {
     0x05, 0x02, 0x09, 0xC5, 0x09, 0xC4,
     0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02, /* LT,RT u16 */
     0x06, 0x00, 0xFF, 0x09, 0x20, 0x09, 0x21, 0x09, 0x22,
-    0x75, 0x08, 0x95, 0x03, 0x81, 0x02, /* Battery/BT/Reserved */
+    0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x03, 0x81, 0x02, /* Battery/BT/Reserved */
     0x85, 0x02, /* Report ID 2: Rumble Output (5 bytes total) */
     0x09, 0x23, 0x15, 0x00, 0x27, 0xFF, 0xFF, 0x00, 0x00,
     0x75, 0x10, 0x95, 0x02, 0x91, 0x02,
@@ -54,12 +54,32 @@ static const uint8_t k_rdesc_stadia[] = {
     0xC0
 };
 
-static const uint8_t k_rdesc_raw64_vendor[] = {
-    0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01,
-    0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x40,
-    0x09, 0x02, 0x81, 0x02, /* 64-byte IN */
-    0x09, 0x03, 0x91, 0x02, /* 64-byte OUT */
-    0xC0
+/* Lengths exclude the report ID. Switch payloads require a profile-aware host. */
+static const uint8_t k_rdesc_switch[] = {
+    0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0x06, 0x00, 0xFF,
+    0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x3F,
+    0x85, 0x30, 0x09, 0x30, 0x81, 0x02,
+    0x85, 0x21, 0x09, 0x21, 0x81, 0x02,
+    0x85, 0x81, 0x09, 0x81, 0x81, 0x02,
+    0x85, 0x80, 0x09, 0x80, 0x91, 0x02,
+    0x85, 0x01, 0x09, 0x01, 0x91, 0x02,
+    0x85, 0x10, 0x09, 0x10, 0x91, 0x02, 0xC0
+};
+
+static const uint8_t k_rdesc_ds4[] = {
+    0x05, 0x01, 0x09, 0x05, 0xA1, 0x01, 0x85, 0x01,
+    0x09, 0x30, 0x09, 0x31, 0x09, 0x32, 0x09, 0x35,
+    0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x04, 0x81, 0x02,
+    0x09, 0x39, 0x25, 0x07, 0x75, 0x04, 0x95, 0x01, 0x81, 0x42,
+    0x05, 0x09, 0x19, 0x01, 0x29, 0x0E, 0x25, 0x01, 0x75, 0x01, 0x95, 0x0E, 0x81, 0x02,
+    0x75, 0x06, 0x95, 0x01, 0x81, 0x03,
+    0x05, 0x01, 0x09, 0x33, 0x09, 0x34, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02,
+    0x06, 0x00, 0xFF, 0x09, 0x01, 0x95, 0x36, 0x81, 0x02,
+    0x85, 0x05, 0x09, 0x05, 0x95, 0x1F, 0x91, 0x02,
+    0x85, 0x02, 0x09, 0x02, 0x95, 0x24, 0xB1, 0x02,
+    0x85, 0x12, 0x09, 0x12, 0x95, 0x0F, 0xB1, 0x02,
+    0x85, 0xA3, 0x09, 0xA3, 0x95, 0x30, 0xB1, 0x02,
+    0x85, 0xF2, 0x09, 0xF2, 0x95, 0x0F, 0xB1, 0x02, 0xC0
 };
 
 static const uint8_t k_rdesc_suf_vendor[] = {
@@ -72,15 +92,15 @@ static const uint8_t k_rdesc_suf_vendor[] = {
     0x85, 0xF3, 0x09, 0xF3, 0x81, 0x02, 0x09, 0xF3, 0x91, 0x02,
     0x85, 0xF4, 0x09, 0xF4, 0x81, 0x02, 0x09, 0xF4, 0x91, 0x02,
     0x85, 0xF5, 0x09, 0xF5, 0x81, 0x02, 0x09, 0xF5, 0x91, 0x02,
-    0x85, 0xF6, 0x09, 0xF6, 0x91, 0x02,
-    0x85, 0xF7, 0x09, 0xF7, 0x91, 0x02,
+    0x85, 0xF6, 0x09, 0xF6, 0x81, 0x02, 0x09, 0xF6, 0x91, 0x02,
+    0x85, 0xF7, 0x09, 0xF7, 0x81, 0x02, 0x09, 0xF7, 0x91, 0x02,
     0xC0
 };
 
 /* -------- Runtime Descriptor State -------- */
 static suf_profile_id_t g_profile = SUF_PROFILE_UNIVERSAL_HID;
 static uint16_t g_poll_hz = 1000u;
-static bool g_audio_exposed = false;
+
 
 static tusb_desc_device_t g_dev_desc;
 static uint8_t g_cfg_buf[384];
@@ -92,90 +112,26 @@ static const uint8_t *gamepad_rdesc(uint16_t *len_out) {
         *len_out = (uint16_t)sizeof(k_rdesc_stadia);
         return k_rdesc_stadia;
     case SUF_PROFILE_SWITCH_PRO:
+        *len_out = (uint16_t)sizeof(k_rdesc_switch);
+        return k_rdesc_switch;
     case SUF_PROFILE_DS4:
-        *len_out = (uint16_t)sizeof(k_rdesc_raw64_vendor);
-        return k_rdesc_raw64_vendor;
+        *len_out = (uint16_t)sizeof(k_rdesc_ds4);
+        return k_rdesc_ds4;
     default:
         *len_out = (uint16_t)sizeof(k_rdesc_universal_hid);
         return k_rdesc_universal_hid;
     }
 }
 
-/* UAC2 Headset Descriptor (234 bytes == CFG_TUD_AUDIO_FUNC_1_DESC_LEN). */
-static const uint8_t k_uac2_headset_desc[] = {
-    TUD_AUDIO_DESC_IAD(SUF_ITF_AUDIO_CTRL, 0x03u, 0x00u),
-    TUD_AUDIO_DESC_STD_AC(SUF_ITF_AUDIO_CTRL, 0x00u, 0x00u),
-    TUD_AUDIO_DESC_CS_AC(0x0200u, AUDIO_FUNC_HEADSET, SUF_UAC2_AC_ENTITIES_LEN, 0x00u),
-    TUD_AUDIO_DESC_CLK_SRC(0x04u, AUDIO_CLOCK_SOURCE_ATT_INT_FIX_CLK,
-                           (AUDIO_CTRL_R << AUDIO_CLOCK_SOURCE_CTRL_CLK_FRQ_POS), 0x00u, 0x00u),
-    /* Speaker path: USB IN (0x01) -> Feature Unit (0x02) -> Headphones OUT (0x03) */
-    TUD_AUDIO_DESC_INPUT_TERM(0x01u, AUDIO_TERM_TYPE_USB_STREAMING, 0x00u, 0x04u,
-                              0x02u, AUDIO_CHANNEL_CONFIG_FRONT_LEFT | AUDIO_CHANNEL_CONFIG_FRONT_RIGHT,
-                              0x00u, 0x0000u, 0x00u),
-    TUD_AUDIO_DESC_FEATURE_UNIT_TWO_CHANNEL(0x02u, 0x01u,
-        (AUDIO_CTRL_RW << AUDIO_FEATURE_UNIT_CTRL_MUTE_POS) | (AUDIO_CTRL_RW << AUDIO_FEATURE_UNIT_CTRL_VOLUME_POS),
-        (AUDIO_CTRL_RW << AUDIO_FEATURE_UNIT_CTRL_MUTE_POS) | (AUDIO_CTRL_RW << AUDIO_FEATURE_UNIT_CTRL_VOLUME_POS),
-        (AUDIO_CTRL_RW << AUDIO_FEATURE_UNIT_CTRL_MUTE_POS) | (AUDIO_CTRL_RW << AUDIO_FEATURE_UNIT_CTRL_VOLUME_POS),
-        0x00u),
-    TUD_AUDIO_DESC_OUTPUT_TERM(0x03u, AUDIO_TERM_TYPE_OUT_HEADPHONES, 0x00u, 0x02u, 0x04u, 0x0000u, 0x00u),
-    /* Mic path: Headset Mic IN (0x11) -> Feature Unit (0x12) -> USB OUT (0x13) */
-    TUD_AUDIO_DESC_INPUT_TERM(0x11u, AUDIO_TERM_TYPE_IN_GENERIC_MIC, 0x00u, 0x04u,
-                              0x01u, AUDIO_CHANNEL_CONFIG_FRONT_LEFT, 0x00u, 0x0000u, 0x00u),
-    TUD_AUDIO_DESC_FEATURE_UNIT_ONE_CHANNEL(0x12u, 0x11u,
-        (AUDIO_CTRL_RW << AUDIO_FEATURE_UNIT_CTRL_MUTE_POS), 0x00u, 0x00u),
-    TUD_AUDIO_DESC_OUTPUT_TERM(0x13u, AUDIO_TERM_TYPE_USB_STREAMING, 0x00u, 0x12u, 0x04u, 0x0000u, 0x00u),
-    /* AS1: Speaker Stereo 48 kHz 16-bit ISO OUT on EP 0x02 */
-    TUD_AUDIO_DESC_STD_AS_INT(SUF_ITF_AUDIO_SPK, 0x00u, 0x00u, 0x00u),
-    TUD_AUDIO_DESC_STD_AS_INT(SUF_ITF_AUDIO_SPK, 0x01u, 0x01u, 0x00u),
-    TUD_AUDIO_DESC_CS_AS_INT(0x01u, AUDIO_CTRL_NONE, AUDIO_FORMAT_TYPE_I, AUDIO_DATA_FORMAT_TYPE_I_PCM,
-                             0x02u, AUDIO_CHANNEL_CONFIG_FRONT_LEFT | AUDIO_CHANNEL_CONFIG_FRONT_RIGHT, 0x00u),
-    TUD_AUDIO_DESC_TYPE_I_FORMAT(2u, 16u),
-    TUD_AUDIO_DESC_STD_AS_ISO_EP(SUF_USB_EP_AUDIO_OUT,
-        (uint8_t)(TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_ADAPTIVE | TUSB_ISO_EP_ATT_DATA),
-        CFG_TUD_AUDIO_FUNC_1_EP_OUT_SZ_MAX, 0x01u),
-    TUD_AUDIO_DESC_CS_AS_ISO_EP(AUDIO_CS_AS_ISO_DATA_EP_ATT_NON_MAX_PACKETS_OK, AUDIO_CTRL_NONE,
-                                AUDIO_CS_AS_ISO_DATA_EP_LOCK_DELAY_UNIT_UNDEFINED, 0x0000u),
-    /* AS2: Mic Mono 48 kHz 16-bit ISO IN on EP 0x87 (ERR050101 safe!) */
-    TUD_AUDIO_DESC_STD_AS_INT(SUF_ITF_AUDIO_MIC, 0x00u, 0x00u, 0x00u),
-    TUD_AUDIO_DESC_STD_AS_INT(SUF_ITF_AUDIO_MIC, 0x01u, 0x01u, 0x00u),
-    TUD_AUDIO_DESC_CS_AS_INT(0x13u, AUDIO_CTRL_NONE, AUDIO_FORMAT_TYPE_I, AUDIO_DATA_FORMAT_TYPE_I_PCM,
-                             0x01u, AUDIO_CHANNEL_CONFIG_FRONT_LEFT, 0x00u),
-    TUD_AUDIO_DESC_TYPE_I_FORMAT(2u, 16u),
-    TUD_AUDIO_DESC_STD_AS_ISO_EP(SUF_USB_EP_AUDIO_IN,
-        (uint8_t)(TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_ASYNCHRONOUS | TUSB_ISO_EP_ATT_DATA),
-        CFG_TUD_AUDIO_FUNC_1_EP_IN_SZ_MAX, 0x01u),
-    TUD_AUDIO_DESC_CS_AS_ISO_EP(AUDIO_CS_AS_ISO_DATA_EP_ATT_NON_MAX_PACKETS_OK, AUDIO_CTRL_NONE,
-                                AUDIO_CS_AS_ISO_DATA_EP_LOCK_DELAY_UNIT_UNDEFINED, 0x0000u),
-};
-
-TU_VERIFY_STATIC(sizeof(k_uac2_headset_desc) == SUF_UAC2_HEADSET_DESC_LEN,
-                 "UAC2 descriptor length mismatch");
-
-/* MS OS 1.0 Extended Compat ID (XUSB10 for XInput, WINUSB otherwise). */
+/* MS OS 1.0 Extended Compat ID (XUSB10 for XInput only). */
 static const uint8_t k_ms_os_10_xusb[40] = {
     0x28, 0x00, 0x00, 0x00, 0x00, 0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x01, 'X', 'U', 'S', 'B', '1', '0', 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
-static const uint8_t k_ms_os_20_desc_set[46] = {
-    /* Set header (10 B) */
-    0x0A, 0x00, MS_OS_20_SET_HEADER_DESCRIPTOR, 0x00, 0x00, 0x00, 0x03, 0x06, 0x2E, 0x00,
-    /* Configuration subset header (8 B) */
-    0x08, 0x00, MS_OS_20_SUBSET_HEADER_CONFIGURATION, 0x00, 0x00, 0x00, 0x24, 0x00,
-    /* Function subset header for ITF 0 (8 B) */
-    0x08, 0x00, MS_OS_20_SUBSET_HEADER_FUNCTION, 0x00, SUF_ITF_GAMEPAD, 0x00, 0x1C, 0x00,
-    /* Compatible ID descriptor: WINUSB (20 B) */
-    0x14, 0x00, MS_OS_20_FEATURE_COMPATBLE_ID, 0x00,
-    'W', 'I', 'N', 'U', 'S', 'B', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
-};
-
-static const uint8_t k_bos_desc[] = {
-    TUD_BOS_DESCRIPTOR(TUD_BOS_DESC_LEN + TUD_BOS_MICROSOFT_OS_DESC_LEN, 1u),
-    TUD_BOS_MS_OS_20_DESCRIPTOR(sizeof(k_ms_os_20_desc_set), SUF_MS_OS_20_VENDOR_CODE)
-};
-
-static uint8_t poll_hz_to_interval(uint16_t hz) {
+uint8_t suf_usb_interval_ms(uint16_t hz) {
+    if (hz <= 125u) return 8u;
     if (hz <= 250u) return 4u;
     if (hz <= 500u) return 2u;
     return 1u;
@@ -193,32 +149,33 @@ void suf_usb_desc_configure(
     uint16_t poll_rate_hz,
     suf_jack_state_t jack,
     bool usb_audio_enable) {
-    if (profile >= SUF_PROFILE_COUNT) {
+    if ((unsigned)profile >= SUF_PROFILE_COUNT) {
         profile = SUF_PROFILE_UNIVERSAL_HID;
     }
     g_profile = profile;
     g_poll_hz = poll_rate_hz;
-    g_audio_exposed = usb_audio_enable && (jack != SUF_JACK_NONE);
+    (void)usb_audio_enable;
+    (void)jack;
 
     g_dev_desc = (tusb_desc_device_t){
         .bLength            = sizeof(tusb_desc_device_t),
         .bDescriptorType    = TUSB_DESC_DEVICE,
-        .bcdUSB             = 0x0210u, /* Enables BOS / MS OS 2.0 */
-        .bDeviceClass       = TUSB_CLASS_MISC,
-        .bDeviceSubClass    = MISC_SUBCLASS_COMMON,
-        .bDeviceProtocol    = MISC_PROTOCOL_IAD,
+        .bcdUSB             = 0x0200u,
+        .bDeviceClass       = 0u,
+        .bDeviceSubClass    = 0u,
+        .bDeviceProtocol    = 0u,
         .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
         .idVendor           = k_profile_usb[profile].vid,
         .idProduct          = k_profile_usb[profile].pid,
         .bcdDevice          = (uint16_t)((SUF_FW_VERSION_MAJOR << 8) | SUF_FW_VERSION_MINOR),
         .iManufacturer      = 1u,
         .iProduct           = 2u,
-        .iSerialNumber      = 3u,
+        .iSerialNumber      = 0u,
         .bNumConfigurations = 1u
     };
 
-    uint8_t interval = poll_hz_to_interval(poll_rate_hz);
-    uint8_t num_itfs = g_audio_exposed ? 5u : 2u;
+    uint8_t interval = suf_usb_interval_ms(poll_rate_hz);
+    uint8_t num_itfs = 2u;
     size_t off = TUD_CONFIG_DESC_LEN;
 
     if (profile == SUF_PROFILE_XINPUT) {
@@ -252,12 +209,8 @@ void suf_usb_desc_configure(
     };
     off = append_bytes(g_cfg_buf, off, vendor_itf, sizeof(vendor_itf));
 
-    if (g_audio_exposed) {
-        off = append_bytes(g_cfg_buf, off, k_uac2_headset_desc, sizeof(k_uac2_headset_desc));
-    }
-
     const uint8_t cfg_hdr[] = {
-        TUD_CONFIG_DESCRIPTOR(1u, num_itfs, 0u, (uint16_t)off, TUSB_DESC_CONFIG_ATT_REMOTE_WAKEUP, 500u)
+        TUD_CONFIG_DESCRIPTOR(1u, num_itfs, 0u, (uint16_t)off, 0u, 500u)
     };
     memcpy(g_cfg_buf, cfg_hdr, sizeof(cfg_hdr));
     g_cfg_len = (uint16_t)off;
@@ -268,7 +221,7 @@ bool suf_usb_desc_is_xinput(void) {
 }
 
 bool suf_usb_desc_audio_exposed(void) {
-    return g_audio_exposed;
+    return false;
 }
 
 const uint8_t *suf_usb_ms_os_10_compat_id(uint16_t *len_out) {
@@ -276,9 +229,9 @@ const uint8_t *suf_usb_ms_os_10_compat_id(uint16_t *len_out) {
     return k_ms_os_10_xusb;
 }
 
-const uint8_t *suf_usb_ms_os_20_desc_set(uint16_t *len_out) {
-    *len_out = (uint16_t)sizeof(k_ms_os_20_desc_set);
-    return k_ms_os_20_desc_set;
+uint8_t suf_usb_vendor_instance(void) {
+    /* TinyUSB numbers only HID functions, not USB interface numbers. */
+    return suf_usb_desc_is_xinput() ? 0u : 1u;
 }
 
 /* -------- TinyUSB Descriptor Callbacks -------- */
@@ -290,20 +243,19 @@ const uint8_t *tud_descriptor_device_cb(void) {
 }
 
 const uint8_t *tud_descriptor_configuration_cb(uint8_t index) {
-    (void)index;
-    return g_cfg_buf;
+    return index == 0u ? g_cfg_buf : NULL;
 }
 
 const uint8_t *tud_descriptor_bos_cb(void) {
-    return k_bos_desc;
+    return NULL;
 }
 
 const uint8_t *tud_hid_descriptor_report_cb(uint8_t instance) {
     uint16_t len = 0u;
-    if (instance == 1u) {
+    if (instance == suf_usb_vendor_instance()) {
         return k_rdesc_suf_vendor;
     }
-    return gamepad_rdesc(&len);
+    return instance == 0u ? gamepad_rdesc(&len) : NULL;
 }
 
 static uint16_t g_str_desc[32];
@@ -316,7 +268,7 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
         g_str_desc[1] = 0x0409u;
         return g_str_desc;
     }
-    if (index == 0xEEu) {
+    if (index == 0xEEu && suf_usb_desc_is_xinput()) {
         /* Microsoft OS 1.0 String Descriptor ("MSFT100" + vendor code 0x20). */
         static const uint16_t k_msft[] = {
             (uint16_t)((TUSB_DESC_STRING << 8) | 18u),
@@ -325,9 +277,8 @@ const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid) {
         return k_msft;
     }
     switch (index) {
-    case 1u: str = (g_profile == SUF_PROFILE_XINPUT) ? "Microsoft" : "SUF Project"; break;
+    case 1u: str = "SUF Project"; break;
     case 2u: str = k_profile_usb[g_profile].product; break;
-    case 3u: str = "SUF-H2B-0001"; break;
     default: return NULL;
     }
     size_t len = 0u;
