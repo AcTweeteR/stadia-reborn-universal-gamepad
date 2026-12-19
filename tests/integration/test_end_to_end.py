@@ -1,0 +1,132 @@
+"""Phase 8 End-to-End Automated Certification & Cross-Layer Integration Tests."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tools.flasher.safety import SafetyError, inspect_firmware_image, validate_write_range
+from tools.flasher.usb_ids import APP_A_ADDR, DTCM_BASE, FACTORY_KVS_ADDR, FCB_ADDR
+
+import importlib.util
+
+def _load(name: str, rel: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+hygiene = _load("hygiene_check_int", "tools/firmware-builder/hygiene_check.py")
+manifest_mod = _load("manifest_int", "tools/firmware-builder/manifest.py")
+wifi_guard = _load("wifi_guard_int", "tools/wifi-companion/suf_wifi_guard.py")
+
+
+def test_compiled_xip_and_ram_binaries_pass_flasher_inspection():
+    xip_path = ROOT / "firmware/build/suf-xip.bin"
+    ram_path = ROOT / "firmware/build/suf-ram.bin"
+    assert xip_path.is_file(), "suf-xip.bin missing — run `make -C firmware xip`"
+    assert ram_path.is_file(), "suf-ram.bin missing — run `make -C firmware ram`"
+
+    xip_info = inspect_firmware_image(xip_path.read_bytes())
+    assert xip_info.target_slot == "app_a"
+    assert xip_info.size_ok is True
+    assert xip_info.errors == []
+    assert xip_info.ivt is not None and xip_info.ivt.offset == 0
+    assert xip_info.ivt.self_addr == APP_A_ADDR
+    assert xip_info.build_info is not None and xip_info.build_info.offset == 0x400
+    assert "SUF" in (xip_info.build_info.target_hint or "")
+
+    ram_info = inspect_firmware_image(ram_path.read_bytes())
+    assert ram_info.target_slot == "dtcm_ram"
+    assert ram_info.size_ok is True
+    assert ram_info.errors == []
+    assert ram_info.ivt is not None and ram_info.ivt.offset == 0x400
+    assert ram_info.ivt.self_addr == DTCM_BASE + 0x400
+    assert ram_info.reset_handler is not None and DTCM_BASE <= ram_info.reset_handler < DTCM_BASE + 0x20000
+
+
+def test_protected_nor_regions_blocked_by_default():
+    with pytest.raises(SafetyError):
+        validate_write_range(FCB_ADDR, 4096)
+    with pytest.raises(SafetyError):
+        validate_write_range(FACTORY_KVS_ADDR, 4096)
+    # App A target write is permitted
+    validate_write_range(APP_A_ADDR, 32768)
+
+
+def test_cli_dry_run_end_to_end_pipeline():
+    py = sys.executable
+    xip_path = ROOT / "firmware/build/suf-xip.bin"
+    r_inspect = subprocess.run(
+        [py, "-m", "tools.flasher.cli", "inspect", str(xip_path)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert r_inspect.returncode == 0, r_inspect.stderr
+    data = json.loads(r_inspect.stdout)
+    assert data["target_slot"] == "app_a"
+    assert data["size_ok"] is True
+
+    # Early DVT serial (92xxxx) MUST be rejected even in dry-run
+    r_dvt = subprocess.run(
+        [py, "-m", "tools.flasher.cli", "flash", str(xip_path), "--dry-run", "--mock", "--serial", "9200123456"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert r_dvt.returncode != 0
+
+    # PVT serial passes dry-run cleanly
+    r_flash = subprocess.run(
+        [py, "-m", "tools.flasher.cli", "flash", str(xip_path), "--dry-run", "--mock", "--serial", "9901000001"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert r_flash.returncode == 0, r_flash.stderr
+
+
+def test_hygiene_check_zero_proprietary_blobs():
+    assert hygiene.scan_repo(ROOT) == []
+
+
+def test_release_manifest_roundtrip_on_compiled_firmware(tmp_path: Path):
+    import shutil
+
+    xip_copy = tmp_path / "suf-xip.bin"
+    ram_copy = tmp_path / "suf-ram.bin"
+    shutil.copy2(ROOT / "firmware/build/suf-xip.bin", xip_copy)
+    shutil.copy2(ROOT / "firmware/build/suf-ram.bin", ram_copy)
+
+    m = manifest_mod.generate_manifest(
+        artifacts=[
+            {"file_path": str(xip_copy), "target_slot": "app_a"},
+            {"file_path": str(ram_copy), "target_slot": "dtcm_ram"},
+        ],
+        version="0.1.0-alpha",
+    )
+    m_path = tmp_path / "manifest.json"
+    manifest_mod.write_manifest(m_path, m)
+    res = manifest_mod.verify_manifest(m_path)
+    assert res["valid"] is True, res["errors"]
+    assert res["checked"] == 2
+
+
+def test_wifi_companion_hardening_defaults():
+    cfg = wifi_guard.WifiCompanionConfig()
+    assert wifi_guard.validate_config(cfg) == []
+    guard = wifi_guard.WifiSecurityGuard(cfg)
+    assert guard.mic_muted is True
+    assert guard.is_client_allowed("192.168.2.50") is True
+    assert guard.is_client_allowed("8.8.8.8") is False
+    assert guard.verify_dtls_fingerprint("a" * 64, "b" * 64) is False
+    assert guard.verify_dtls_fingerprint("a" * 64, "a" * 64) is True

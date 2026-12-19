@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: MIT */
+#include "audio_manager.h"
+
+static void sync_mic_active(suf_audio_manager_t *mgr) {
+    mgr->state.mic_active = (mgr->state.jack == SUF_JACK_HEADSET_4POLE) &&
+                            (!mgr->state.mic_muted);
+}
+
+int suf_audio_init(
+    suf_audio_manager_t *mgr,
+    const suf_i2c_bus_t *i2c_bus,
+    bool usb_audio_enable,
+    bool mic_default_muted) {
+    if (mgr == NULL || i2c_bus == NULL) {
+        return -1;
+    }
+    suf_memset(mgr, 0u, sizeof(*mgr));
+    mgr->mic_default_muted = mic_default_muted;
+    mgr->state.usb_uac_enabled = usb_audio_enable;
+    mgr->state.mic_muted = true; /* Enforce hardware mute on boot. */
+
+    suf_ts3a227e_init(&mgr->detector, i2c_bus);
+    int rc = suf_wm8904_init(&mgr->codec, i2c_bus);
+    mgr->state.volume = mgr->codec.volume;
+    mgr->state.mic_gain = mgr->codec.mic_gain;
+    if (!mic_default_muted) {
+        mgr->state.mic_muted = false;
+        (void)suf_wm8904_set_mic_mute(&mgr->codec, false);
+    }
+    sync_mic_active(mgr);
+    return rc;
+}
+
+bool suf_audio_poll(suf_audio_manager_t *mgr, uint32_t now_ms) {
+    if (mgr == NULL) {
+        return false;
+    }
+    bool changed = suf_ts3a227e_poll(&mgr->detector, now_ms);
+    mgr->state.inline_buttons = mgr->detector.inline_buttons;
+    if (changed) {
+        mgr->state.jack = mgr->detector.stable_jack;
+        (void)suf_wm8904_route_jack(&mgr->codec, mgr->state.jack);
+        if (mgr->state.jack != SUF_JACK_HEADSET_4POLE || mgr->mic_default_muted) {
+            /* Always re-mute mic on unplug or fresh plug when default-muted. */
+            mgr->state.mic_muted = true;
+            (void)suf_wm8904_set_mic_mute(&mgr->codec, true);
+        }
+        sync_mic_active(mgr);
+    }
+    return changed;
+}
+
+void suf_audio_set_mic_muted(suf_audio_manager_t *mgr, bool muted) {
+    if (mgr == NULL) {
+        return;
+    }
+    mgr->state.mic_muted = muted;
+    (void)suf_wm8904_set_mic_mute(&mgr->codec, muted);
+    sync_mic_active(mgr);
+}
+
+void suf_audio_toggle_mic_mute(suf_audio_manager_t *mgr) {
+    if (mgr == NULL) {
+        return;
+    }
+    suf_audio_set_mic_muted(mgr, !mgr->state.mic_muted);
+}
+
+void suf_audio_set_volume(suf_audio_manager_t *mgr, uint8_t vol_0_63) {
+    if (mgr == NULL) {
+        return;
+    }
+    if (vol_0_63 > 63u) {
+        vol_0_63 = 63u;
+    }
+    mgr->state.volume = vol_0_63;
+    (void)suf_wm8904_set_hp_volume(&mgr->codec, vol_0_63);
+}
+
+void suf_audio_step_volume(suf_audio_manager_t *mgr, int8_t delta) {
+    if (mgr == NULL) {
+        return;
+    }
+    int16_t next = (int16_t)mgr->state.volume + (int16_t)delta;
+    if (next < 0) next = 0;
+    if (next > 63) next = 63;
+    suf_audio_set_volume(mgr, (uint8_t)next);
+}
+
+bool suf_audio_is_mic_active(const suf_audio_manager_t *mgr) {
+    return (mgr != NULL) && mgr->state.mic_active;
+}

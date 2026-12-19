@@ -295,7 +295,7 @@ def inspect_firmware_image(data: bytes) -> ImageInfo:
             errors=["Firmware image is empty."],
         )
 
-    ivt = _parse_ivt_at(data, 0) or _parse_ivt_at(data, 0x1000)
+    ivt = _parse_ivt_at(data, 0) or _parse_ivt_at(data, 0x400) or _parse_ivt_at(data, 0x1000)
     build_info = _parse_build_info(data)
 
     initial_sp: int | None = None
