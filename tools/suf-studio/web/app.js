@@ -1,0 +1,891 @@
+"use strict";
+
+const I18N = {
+  es: {
+    mockMode: "Modo Demo",
+    checking: "Verificando…",
+    tabFlasher: "Asistente Flash",
+    tabConfig: "Configurador",
+    tabHw: "Audio, Háptica y LED",
+    tabDiag: "Diagnóstico",
+    step1Tag: "PASO 1",
+    step1Title: "Detección y Revisión",
+    step1Desc: "Comprueba el modo USB y la revisión PVT/DVT antes de escribir en NOR flash.",
+    btnScan: "Detectar",
+    step2Tag: "PASO 2",
+    step2Title: "Backup y Desbloqueo HAB",
+    backupRegion: "Región de respaldo",
+    serialLabel: "Serie (opcional)",
+    btnDryRun: "Simular Backup",
+    btnBackupRun: "Ejecutar Backup",
+    unlockWarnTitle: "Aviso irreversible — FIELD_RETURN",
+    unlockWarnText: "El desbloqueo permanente quema el eFuse FIELD_RETURN de forma irreversible. Si HAB ya está OPEN se omite automáticamente. Usa ROMC temporal si solo vas a probar.",
+    unlockPerm: "Modo permanente (eFuse)",
+    unlockSimOpen: "Simular ya abierto",
+    reopenLabel: "Escribe REOPEN para confirmar quema permanente",
+    btnUnlockDry: "Simular Unlock",
+    btnUnlockRun: "Desbloquear",
+    step3Tag: "PASO 3",
+    step3Title: "Inspección de Imagen (.bin)",
+    localPathLabel: "Ruta local del .bin",
+    btnPickFile: "Subir .bin",
+    btnInspect: "Inspeccionar",
+    step4Tag: "PASO 4",
+    step4Title: "Flash, Self-Check y Slot B",
+    slotLabel: "Slot destino",
+    selfcheckProfile: "Perfil Self-Check",
+    btnFlashDry: "Dry-Run Flash",
+    btnFlashRun: "Flashear",
+    btnSelfcheck: "Self-Check",
+    btnSlotBDry: "Simular Slot B",
+    btnSlotBRun: "Recuperar Slot B",
+    btnReload: "Recargar",
+    btnApply: "Aplicar",
+    btnSaveFlash: "Guardar en Flash",
+    btnExport: "Exportar JSON",
+    btnImport: "Importar JSON",
+    btnReset: "Factory Reset",
+    profileRateTitle: "Perfil y Frecuencia USB",
+    activeProfile: "Perfil activo",
+    pollRate: "Tasa de sondeo USB (Hz)",
+    sticksTitle: "Sticks y Gatillos",
+    dzMode: "Geometría Deadzone",
+    curveMode: "Curva de respuesta",
+    dzLeft: "Deadzone Stick I",
+    dzRight: "Deadzone Stick D",
+    sensLeft: "Sensibilidad I (%)",
+    sensRight: "Sensibilidad D (%)",
+    precScale: "Modo Precisión (%)",
+    tdzLeft: "Deadzone Gatillo L2",
+    tdzRight: "Deadzone Gatillo R2",
+    specialActionsTitle: "Acciones Assistant / Capture",
+    asstShort: "Assistant (corto)",
+    asstLong: "Assistant (largo)",
+    capShort: "Capture (corto)",
+    capLong: "Capture (largo)",
+    remapTitle: "Remapeo de Botones (17)",
+    audioTitle: "Audio 3.5 mm y Privacidad",
+    jackStatus: "Jack 3.5 mm",
+    batteryStatus: "Batería",
+    fwVersion: "Firmware",
+    micMuted: "Micrófono Silenciado",
+    micLive: "Micrófono Activo",
+    micPrivacyNote: "Por defecto siempre inicia silenciado.",
+    btnToggleMic: "Alternar",
+    micDefaultMuted: "Iniciar siempre con micro silenciado",
+    usbAudioEnable: "Audio USB compuesto (UAC)",
+    noBatMode: "Permitir uso sin batería (USB)",
+    autoSleep: "Auto-suspensión (min)",
+    hapticsTitle: "Háptica y Motores L/R",
+    hapIntensity: "Intensidad global (%)",
+    hapProfile: "Perfil háptico",
+    motorTestTitle: "Prueba independiente L / R",
+    motorLeft: "Motor Izq (pesado)",
+    motorRight: "Motor Der (ligero)",
+    motorDur: "Duración (ms)",
+    btnTestL: "Solo Izq",
+    btnTestR: "Solo Der",
+    btnTestBoth: "Ambos",
+    ledTitle: "Anillo LED LP5562",
+    ledHwNoteTitle: "Limitación física de hardware",
+    ledHwNoteText: "El controlador LP5562 del mando Stadia solo tiene LEDs Blanco, Naranja y Rojo (no es RGB completo).",
+    ledModeLabel: "Modo del anillo",
+    ledSolid: "Blanco sólido",
+    ledReactive: "Reactivo (Háptica/Gatillos)",
+    ledNight: "Nocturno tenue",
+    ledOff: "Apagado (Stealth)",
+    ledBright: "Brillo (%)",
+    btnApplyHw: "Aplicar Audio/Háptica/LED",
+    rateProbeTitle: "Benchmark RateProbe",
+    btnRunProbe: "Ejecutar",
+    expectedHz: "Hz esperado",
+    probeDur: "Duración (s)",
+    wifiAuditTitle: "Auditoría Wi-Fi Companion",
+    btnAudit: "Auditar",
+    wgMicOn: "Mic ON por defecto",
+    wgCaptures: "Capturas en claro",
+    historyTitle: "Registro de Operaciones",
+    btnRefresh: "Actualizar",
+    colTime: "Hora (UTC)",
+    colAction: "Acción",
+    colStatus: "Estado",
+    colDetails: "Detalles",
+    noDevices: "No se detectaron mandos compatibles. Activa Modo Demo para probar sin hardware.",
+    disabledBtn: "Desactivado (0xFF)",
+    savedOk: "Configuración guardada en flash.",
+    appliedOk: "Configuración aplicada.",
+    resetOk: "Valores de fábrica restaurados.",
+    connOnline: "LOCAL OK",
+    connMock: "MODO DEMO",
+    connErr: "ERROR API",
+    auditPass: "POLÍTICA SEGURA (PASS)",
+    auditFail: "BLOQUEADO (FAIL)",
+  },
+  en: {
+    mockMode: "Demo Mode",
+    checking: "Checking…",
+    tabFlasher: "Flasher Wizard",
+    tabConfig: "Configurator",
+    tabHw: "Audio, Haptics & LED",
+    tabDiag: "Diagnostics",
+    step1Tag: "STEP 1",
+    step1Title: "Detection & Revision",
+    step1Desc: "Verify USB mode and PVT/DVT serial revision before writing NOR flash.",
+    btnScan: "Scan",
+    step2Tag: "STEP 2",
+    step2Title: "Backup & HAB Unlock",
+    backupRegion: "Backup region",
+    serialLabel: "Serial (optional)",
+    btnDryRun: "Dry-Run Backup",
+    btnBackupRun: "Run Backup",
+    unlockWarnTitle: "Irreversible warning — FIELD_RETURN",
+    unlockWarnText: "Permanent unlock irreversibly burns the FIELD_RETURN eFuse. Automatically skipped if HAB is already OPEN. Use temporary ROMC when testing.",
+    unlockPerm: "Permanent mode (eFuse)",
+    unlockSimOpen: "Simulate already OPEN",
+    reopenLabel: "Type REOPEN to confirm permanent burn",
+    btnUnlockDry: "Dry-Run Unlock",
+    btnUnlockRun: "Unlock",
+    step3Tag: "STEP 3",
+    step3Title: "Image Inspection (.bin)",
+    localPathLabel: "Local .bin path",
+    btnPickFile: "Upload .bin",
+    btnInspect: "Inspect",
+    step4Tag: "STEP 4",
+    step4Title: "Flash, Self-Check & Slot B",
+    slotLabel: "Target slot",
+    selfcheckProfile: "Self-Check Profile",
+    btnFlashDry: "Dry-Run Flash",
+    btnFlashRun: "Flash",
+    btnSelfcheck: "Self-Check",
+    btnSlotBDry: "Dry-Run Slot B",
+    btnSlotBRun: "Recover Slot B",
+    btnReload: "Reload",
+    btnApply: "Apply",
+    btnSaveFlash: "Save to Flash",
+    btnExport: "Export JSON",
+    btnImport: "Import JSON",
+    btnReset: "Factory Reset",
+    profileRateTitle: "Profile & USB Polling Rate",
+    activeProfile: "Active profile",
+    pollRate: "USB polling rate (Hz)",
+    sticksTitle: "Sticks & Triggers",
+    dzMode: "Deadzone Geometry",
+    curveMode: "Response curve",
+    dzLeft: "Left Stick Deadzone",
+    dzRight: "Right Stick Deadzone",
+    sensLeft: "Left Sensitivity (%)",
+    sensRight: "Right Sensitivity (%)",
+    precScale: "Precision Mode (%)",
+    tdzLeft: "L2 Trigger Deadzone",
+    tdzRight: "R2 Trigger Deadzone",
+    specialActionsTitle: "Assistant / Capture Actions",
+    asstShort: "Assistant (short)",
+    asstLong: "Assistant (long)",
+    capShort: "Capture (short)",
+    capLong: "Capture (long)",
+    remapTitle: "Button Remapping (17)",
+    audioTitle: "3.5 mm Audio & Privacy",
+    jackStatus: "3.5 mm Jack",
+    batteryStatus: "Battery",
+    fwVersion: "Firmware",
+    micMuted: "Microphone Muted",
+    micLive: "Microphone Live",
+    micPrivacyNote: "Always boots muted by default.",
+    btnToggleMic: "Toggle",
+    micDefaultMuted: "Always boot with mic muted",
+    usbAudioEnable: "Composite USB Audio (UAC)",
+    noBatMode: "Allow batteryless USB operation",
+    autoSleep: "Auto-sleep (min)",
+    hapticsTitle: "Haptics & L/R Motors",
+    hapIntensity: "Global intensity (%)",
+    hapProfile: "Haptics profile",
+    motorTestTitle: "Independent L / R test",
+    motorLeft: "Left motor (heavy)",
+    motorRight: "Right motor (light)",
+    motorDur: "Duration (ms)",
+    btnTestL: "Left only",
+    btnTestR: "Right only",
+    btnTestBoth: "Both",
+    ledTitle: "LP5562 Ring LED",
+    ledHwNoteTitle: "Physical hardware limit",
+    ledHwNoteText: "The Stadia controller LP5562 driver only supports White, Orange, and Red LEDs (no full RGB).",
+    ledModeLabel: "Ring mode",
+    ledSolid: "Solid White",
+    ledReactive: "Reactive (Rumble/Triggers)",
+    ledNight: "Night dim",
+    ledOff: "Stealth OFF",
+    ledBright: "Brightness (%)",
+    btnApplyHw: "Apply Audio/Haptics/LED",
+    rateProbeTitle: "RateProbe Benchmark",
+    btnRunProbe: "Run",
+    expectedHz: "Expected Hz",
+    probeDur: "Duration (s)",
+    wifiAuditTitle: "Wi-Fi Companion Audit",
+    btnAudit: "Audit",
+    wgMicOn: "Mic ON by default",
+    wgCaptures: "Cleartext captures",
+    historyTitle: "Operation History",
+    btnRefresh: "Refresh",
+    colTime: "Time (UTC)",
+    colAction: "Action",
+    colStatus: "Status",
+    colDetails: "Details",
+    noDevices: "No supported controllers detected. Enable Demo Mode to test offline.",
+    disabledBtn: "Disabled (0xFF)",
+    savedOk: "Configuration saved to flash.",
+    appliedOk: "Configuration applied.",
+    resetOk: "Factory defaults restored.",
+    connOnline: "LOCAL OK",
+    connMock: "DEMO MODE",
+    connErr: "API ERROR",
+    auditPass: "HARDENED POLICY (PASS)",
+    auditFail: "BLOCKED (FAIL)",
+  },
+};
+
+const BUTTONS = [
+  "A", "B", "X", "Y", "L1", "R1", "L3", "R3",
+  "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT",
+  "MENU", "OPTIONS", "STADIA", "ASSISTANT", "CAPTURE",
+];
+const SPECIAL_ACTIONS = ["NONE", "MIC_MUTE", "LED_CYCLE", "PROFILE_CYCLE", "VOL_UP", "VOL_DOWN", "PRECISION"];
+
+const state = {
+  lang: "es",
+  mock: false,
+  config: null,
+  telemetry: null,
+  uploadedB64: null,
+  uploadedName: null,
+};
+
+const $ = (id) => document.getElementById(id);
+const t = (k) => (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k;
+
+let toastTimer = null;
+function toast(msg, kind = "ok") {
+  const el = $("toast");
+  el.textContent = msg;
+  el.className = `toast ${kind}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({ detail: res.statusText }));
+  if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function el(tag, attrs = {}, text = "") {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else node.setAttribute(k, v);
+  }
+  if (text !== "") node.textContent = text;
+  return node;
+}
+
+function setLang(lang) {
+  state.lang = lang;
+  document.documentElement.lang = lang;
+  document.querySelectorAll(".lang-btn").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  updateMicBadge();
+  updateStatusPill();
+  if (state.config) populateConfigUI(state.config);
+}
+
+function updateStatusPill() {
+  const pill = $("conn-pill");
+  if (state.mock) {
+    pill.textContent = t("connMock");
+    pill.className = "status-pill mock";
+  } else {
+    pill.textContent = t("connOnline");
+    pill.className = "status-pill ok";
+  }
+}
+
+function initStaticDropdowns() {
+  ["cfg-asst-short", "cfg-asst-long", "cfg-cap-short", "cfg-cap-long"].forEach((id) => {
+    const sel = $(id);
+    sel.innerHTML = "";
+    SPECIAL_ACTIONS.forEach((act) => sel.appendChild(el("option", { value: act }, act)));
+  });
+
+  const grid = $("remap-grid");
+  grid.innerHTML = "";
+  BUTTONS.forEach((btn, idx) => {
+    const row = el("label", { class: "remap-row" });
+    row.appendChild(el("span", {}, btn));
+    const sel = el("select", { id: `remap-${idx}` });
+    BUTTONS.forEach((dst, di) => sel.appendChild(el("option", { value: String(di) }, dst)));
+    sel.appendChild(el("option", { value: "255" }, t("disabledBtn")));
+    row.appendChild(sel);
+    grid.appendChild(row);
+  });
+}
+
+function bindSlider(inputId, outputId, suffix = "") {
+  const inp = $(inputId);
+  const out = $(outputId);
+  const sync = () => { out.textContent = `${inp.value}${suffix}`; };
+  inp.addEventListener("input", sync);
+  sync();
+}
+
+function updateLedPreview() {
+  const mode = $("cfg-led-mode").value;
+  const pct = Number($("cfg-led-pct").value);
+  const ring = $("led-ring");
+  ring.className = "led-ring";
+  if (mode === "REACTIVE") ring.classList.add("reactive");
+  else if (mode === "NIGHT") ring.classList.add("night");
+  else if (mode === "OFF") ring.classList.add("off");
+  ring.style.opacity = mode === "OFF" ? "1" : String(Math.max(0.18, pct / 100));
+  $("led-preview-label").textContent = `${mode} · ${pct}%`;
+}
+
+function updateMicBadge() {
+  const muted = state.config ? Boolean(state.config.mic_muted) : true;
+  $("mic-led-dot").className = muted ? "led-dot amber" : "led-dot live";
+  $("mic-state-label").textContent = muted ? t("micMuted") : t("micLive");
+}
+
+function populateConfigUI(cfg, tel = state.telemetry) {
+  state.config = cfg;
+  if (tel) state.telemetry = tel;
+  $("cfg-profile").value = cfg.active_profile;
+  document.querySelectorAll("#poll-rate-group .seg-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.rate) === cfg.poll_rate_hz);
+  });
+  $("cfg-dz-mode").value = cfg.stick_dz_mode;
+  $("cfg-curve").value = cfg.stick_curve;
+  const mapVals = [
+    ["cfg-dz-l", "out-dz-l", cfg.stick_dz_left, ""],
+    ["cfg-dz-r", "out-dz-r", cfg.stick_dz_right, ""],
+    ["cfg-sens-l", "out-sens-l", cfg.stick_sens_left, "%"],
+    ["cfg-sens-r", "out-sens-r", cfg.stick_sens_right, "%"],
+    ["cfg-prec", "out-prec", cfg.precision_scale_pct, "%"],
+    ["cfg-tdz-l", "out-tdz-l", cfg.trig_dz_left, ""],
+    ["cfg-tdz-r", "out-tdz-r", cfg.trig_dz_right, ""],
+    ["cfg-sleep", "out-sleep", cfg.auto_sleep_min, "m"],
+    ["cfg-hap-pct", "out-hap-pct", cfg.haptics_intensity_pct, "%"],
+    ["cfg-led-pct", "out-led-pct", cfg.led_brightness_pct, "%"],
+  ];
+  mapVals.forEach(([iid, oid, val, sfx]) => {
+    $(iid).value = String(val);
+    $(oid).textContent = `${val}${sfx}`;
+  });
+  $("cfg-asst-short").value = cfg.assistant_short_action;
+  $("cfg-asst-long").value = cfg.assistant_long_action;
+  $("cfg-cap-short").value = cfg.capture_short_action;
+  $("cfg-cap-long").value = cfg.capture_long_action;
+  cfg.remap.forEach((v, i) => {
+    const sel = $(`remap-${i}`);
+    if (sel) sel.value = String(v);
+  });
+  $("cfg-mic-default").checked = Boolean(cfg.mic_default_muted);
+  $("cfg-usb-audio").checked = Boolean(cfg.usb_audio_enable);
+  $("cfg-no-bat").checked = Boolean(cfg.support_no_bat);
+  $("cfg-hap-prof").value = cfg.haptics_profile;
+  $("cfg-led-mode").value = cfg.led_mode;
+  updateMicBadge();
+  updateLedPreview();
+
+  if (state.telemetry) {
+    $("tel-jack").textContent = state.telemetry.jack;
+    $("tel-bat").textContent = `${state.telemetry.battery_pct}% (${state.telemetry.voltage_mv} mV)`;
+    $("tel-fw").textContent = `${state.telemetry.fw_major}.${state.telemetry.fw_minor}.${state.telemetry.fw_patch}`;
+  }
+}
+
+function collectConfigUI() {
+  const base = state.config ? { ...state.config } : {};
+  const activeRateBtn = document.querySelector("#poll-rate-group .seg-btn.active");
+  const remap = BUTTONS.map((_, i) => Number($(`remap-${i}`).value));
+  return {
+    ...base,
+    active_profile: $("cfg-profile").value,
+    poll_rate_hz: activeRateBtn ? Number(activeRateBtn.dataset.rate) : 1000,
+    stick_dz_left: Number($("cfg-dz-l").value),
+    stick_dz_right: Number($("cfg-dz-r").value),
+    stick_dz_mode: $("cfg-dz-mode").value,
+    stick_curve: $("cfg-curve").value,
+    stick_sens_left: Number($("cfg-sens-l").value),
+    stick_sens_right: Number($("cfg-sens-r").value),
+    precision_scale_pct: Number($("cfg-prec").value),
+    trig_dz_left: Number($("cfg-tdz-l").value),
+    trig_dz_right: Number($("cfg-tdz-r").value),
+    remap,
+    assistant_short_action: $("cfg-asst-short").value,
+    assistant_long_action: $("cfg-asst-long").value,
+    capture_short_action: $("cfg-cap-short").value,
+    capture_long_action: $("cfg-cap-long").value,
+    haptics_intensity_pct: Number($("cfg-hap-pct").value),
+    haptics_profile: $("cfg-hap-prof").value,
+    led_mode: $("cfg-led-mode").value,
+    led_brightness_pct: Number($("cfg-led-pct").value),
+    auto_sleep_min: Number($("cfg-sleep").value),
+    support_no_bat: $("cfg-no-bat").checked,
+    mic_default_muted: $("cfg-mic-default").checked,
+    usb_audio_enable: $("cfg-usb-audio").checked,
+    mic_muted: state.config ? Boolean(state.config.mic_muted) : true,
+  };
+}
+
+async function loadHealth() {
+  try {
+    const h = await api("/api/health");
+    state.mock = Boolean(h.mock_mode);
+    $("mock-toggle").checked = state.mock;
+    const arch = h.is_macos_arm64 ? "macOS arm64" : `${h.platform} ${h.machine}`;
+    $("env-badge").textContent = `v${h.version} · ${arch} · 127.0.0.1 · OFFLINE`;
+    updateStatusPill();
+  } catch (e) {
+    $("conn-pill").textContent = t("connErr");
+    $("conn-pill").className = "status-pill err";
+  }
+}
+
+async function scanDevices() {
+  const list = $("device-list");
+  list.innerHTML = "";
+  try {
+    const data = await api(`/api/devices?mock=${state.mock}`);
+    if (!data.devices.length) {
+      list.appendChild(el("p", { class: "muted" }, t("noDevices")));
+      return;
+    }
+    data.devices.forEach((d) => {
+      const rev = (d.serial_check && d.serial_check.revision) || "UNKNOWN";
+      const cls = rev === "PVT" ? "ok" : rev === "EARLY_DVT" ? "bad" : "warn";
+      const item = el("div", { class: "dev-item" });
+      const left = el("div");
+      left.appendChild(el("div", { class: "dev-title" }, d.product || d.vid_pid));
+      const meta = [d.vid_pid, `mode=${d.mode}`];
+      if (d.fw_build) meta.push(`fw=${d.fw_build}`);
+      if (d.battery_pct !== null && d.battery_pct !== undefined) meta.push(`bat=${d.battery_pct}%`);
+      if (d.hab_status) meta.push(`HAB=${d.hab_status}`);
+      left.appendChild(el("div", { class: "dev-meta" }, meta.join(" · ")));
+      item.appendChild(left);
+      item.appendChild(el("span", { class: `badge ${cls}` }, rev));
+      list.appendChild(item);
+    });
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+function showOut(id, obj) {
+  const pre = $(id);
+  pre.textContent = JSON.stringify(obj, null, 2);
+  pre.classList.remove("hidden");
+}
+
+async function runBackup(dryRun) {
+  try {
+    const data = await api("/api/backup", {
+      method: "POST",
+      body: JSON.stringify({
+        region: $("backup-region").value,
+        serial: $("backup-serial").value.trim() || null,
+        dry_run: dryRun,
+        mock: state.mock,
+      }),
+    });
+    showOut("step2-out", data);
+    toast(dryRun ? "Backup dry-run OK" : "Backup OK");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runUnlock(dryRun) {
+  try {
+    const data = await api("/api/unlock", {
+      method: "POST",
+      body: JSON.stringify({
+        permanent: $("unlock-permanent").checked,
+        confirm_token: $("unlock-confirm").value.trim() || null,
+        dry_run: dryRun,
+        mock: state.mock,
+        mock_unlocked: $("unlock-mock-open").checked,
+      }),
+    });
+    showOut("step2-out", data);
+    toast(`Unlock: ${data.status}`);
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function inspectImage() {
+  const box = $("inspect-result");
+  try {
+    let data;
+    if (state.uploadedB64) {
+      data = await api("/api/inspect", {
+        method: "POST",
+        body: JSON.stringify({ content_b64: state.uploadedB64 }),
+      });
+    } else {
+      const p = $("inspect-path").value.trim();
+      data = await api("/api/inspect", {
+        method: "POST",
+        body: JSON.stringify({ path: p }),
+      });
+    }
+    const i = data.info;
+    box.textContent = JSON.stringify({
+      source: state.uploadedName || data.source,
+      size: i.size,
+      target_slot: i.target_slot,
+      size_ok: i.size_ok,
+      is_signed: i.is_signed,
+      sha256: i.sha256,
+      reset_handler: i.reset_handler ? `0x${i.reset_handler.toString(16).toUpperCase()}` : null,
+      errors: i.errors,
+    }, null, 2);
+    box.classList.remove("hidden");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runFlash(dryRun) {
+  try {
+    const payload = {
+      path: state.uploadedB64 ? null : ($("inspect-path").value.trim() || null),
+      content_b64: state.uploadedB64 || null,
+      slot: $("flash-slot").value,
+      serial: $("backup-serial").value.trim() || null,
+      dry_run: dryRun,
+      mock: state.mock,
+    };
+    const data = await api("/api/flash", { method: "POST", body: JSON.stringify(payload) });
+    showOut("step4-out", data);
+    toast(`Flash: ${data.status}`);
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runSelfCheck() {
+  try {
+    const data = await api("/api/test/selfcheck", {
+      method: "POST",
+      body: JSON.stringify({ profile: $("selfcheck-profile").value, mock: state.mock }),
+    });
+    showOut("step4-out", data);
+    toast(data.result.ok ? "Self-Check OK" : "Self-Check FAIL", data.result.ok ? "ok" : "err");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runRecoverSlotB(dryRun) {
+  try {
+    const data = await api("/api/recover-slot-b", {
+      method: "POST",
+      body: JSON.stringify({ dry_run: dryRun, mock: state.mock }),
+    });
+    showOut("step4-out", data);
+    toast(`Slot B: ${data.status}`);
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function loadConfig() {
+  try {
+    const data = await api(`/api/config?mock=${state.mock}`);
+    populateConfigUI(data.config, data.telemetry);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function saveConfig(saveToFlash) {
+  try {
+    const cfg = collectConfigUI();
+    const data = await api("/api/config", {
+      method: "PUT",
+      body: JSON.stringify({ config: cfg, save: saveToFlash, mock: state.mock }),
+    });
+    populateConfigUI(data.config, data.telemetry);
+    toast(saveToFlash ? t("savedOk") : t("appliedOk"));
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function exportConfig() {
+  try {
+    const cfg = collectConfigUI();
+    const data = await api("/api/config/export", {
+      method: "POST",
+      body: JSON.stringify({ name: `suf-${cfg.active_profile.toLowerCase()}`, config: cfg }),
+    });
+    const blob = new Blob([data.json_text], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = data.filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast(data.filename);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function importConfigFile(file) {
+  try {
+    const text = await file.text();
+    const data = await api("/api/config/import", {
+      method: "POST",
+      body: JSON.stringify({ json_text: text, apply: true, save: false, mock: state.mock }),
+    });
+    populateConfigUI(data.config);
+    toast(t("appliedOk"));
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function resetConfig() {
+  try {
+    const data = await api("/api/config/reset", {
+      method: "POST",
+      body: JSON.stringify({ mock: state.mock }),
+    });
+    populateConfigUI(data.config, data.telemetry);
+    toast(t("resetOk"));
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function testRumble(left, right) {
+  try {
+    const data = await api("/api/test/rumble", {
+      method: "POST",
+      body: JSON.stringify({
+        left,
+        right,
+        duration_ms: Number($("test-rumble-ms").value),
+        led_pattern: 0,
+        mock: state.mock,
+      }),
+    });
+    toast(data.accepted ? `Rumble L=${left} R=${right}` : "Rejected", data.accepted ? "ok" : "err");
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runRateProbe() {
+  try {
+    const data = await api("/api/test/rate-probe", {
+      method: "POST",
+      body: JSON.stringify({
+        expected_hz: Number($("probe-hz").value),
+        duration_s: Number($("probe-dur").value),
+        mock: state.mock,
+      }),
+    });
+    const s = data.stats;
+    const grid = $("probe-kpis");
+    grid.innerHTML = "";
+    [
+      ["Mean Hz", s.mean_hz.toFixed(1)],
+      ["Median ms", s.median_ms.toFixed(3)],
+      ["p95 ms", s.p95_ms.toFixed(3)],
+      ["p99 ms", s.p99_ms.toFixed(3)],
+      ["Jitter MAD ms", s.jitter_mad_ms.toFixed(3)],
+      ["Drops", String(s.dropped_count)],
+    ].forEach(([lbl, val]) => {
+      const k = el("div", { class: "kpi" });
+      k.appendChild(el("div", { class: "kpi-label" }, lbl));
+      k.appendChild(el("div", { class: "kpi-value" }, val));
+      grid.appendChild(k);
+    });
+    loadHistory();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runWifiAudit() {
+  const qs = new URLSearchParams({
+    bind_ip: $("wg-bind-ip").value.trim(),
+    allowed_cidr: $("wg-cidr").value.trim(),
+    control_bind_ip: $("wg-ctrl-ip").value.trim(),
+    enforce_dtls_fingerprint: String($("wg-dtls").checked),
+    mic_enabled_by_default: String($("wg-mic-on").checked),
+    allow_cleartext_captures: String($("wg-captures").checked),
+  });
+  try {
+    const data = await api(`/api/wifi-guard/audit?${qs.toString()}`);
+    const box = $("wifi-audit-out");
+    box.textContent = JSON.stringify({
+      verdict: data.valid ? t("auditPass") : t("auditFail"),
+      error: data.error,
+      warnings: data.warnings,
+      hardened_args: data.hardened_args,
+      protected_paths: data.protected_paths,
+      config_preview: data.config_preview,
+    }, null, 2);
+    box.classList.remove("hidden");
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function loadHistory() {
+  try {
+    const data = await api("/api/history?limit=40");
+    const tbody = $("history-body");
+    tbody.innerHTML = "";
+    data.entries.forEach((row) => {
+      const tr = el("tr");
+      tr.appendChild(el("td", { class: "mono" }, (row.timestamp || "").slice(11, 19)));
+      tr.appendChild(el("td", { class: "mono" }, row.action || ""));
+      tr.appendChild(el("td", {}, row.status || ""));
+      tr.appendChild(el("td", { class: "mono" }, JSON.stringify(row.details || {})));
+      tbody.appendChild(tr);
+    });
+  } catch (_) {}
+}
+
+function wireEvents() {
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-selected", String(b === btn));
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `panel-${btn.dataset.tab}`);
+      });
+    });
+  });
+
+  document.querySelectorAll(".lang-btn").forEach((b) => {
+    b.addEventListener("click", () => setLang(b.dataset.lang));
+  });
+
+  $("mock-toggle").addEventListener("change", (ev) => {
+    state.mock = ev.target.checked;
+    updateStatusPill();
+    scanDevices();
+    loadConfig();
+  });
+
+  document.querySelectorAll("#poll-rate-group .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.querySelectorAll("#poll-rate-group .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+    });
+  });
+
+  $("btn-detect").addEventListener("click", scanDevices);
+  $("btn-backup-dry").addEventListener("click", () => runBackup(true));
+  $("btn-backup-run").addEventListener("click", () => runBackup(false));
+  $("btn-unlock-dry").addEventListener("click", () => runUnlock(true));
+  $("btn-unlock-run").addEventListener("click", () => runUnlock(false));
+  $("btn-inspect").addEventListener("click", inspectImage);
+  $("inspect-file").addEventListener("change", async (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    state.uploadedB64 = btoa(bin);
+    state.uploadedName = file.name;
+    $("inspect-path").value = file.name;
+    inspectImage();
+  });
+  $("inspect-path").addEventListener("input", () => {
+    state.uploadedB64 = null;
+    state.uploadedName = null;
+  });
+
+  $("btn-flash-dry").addEventListener("click", () => runFlash(true));
+  $("btn-flash-run").addEventListener("click", () => runFlash(false));
+  $("btn-selfcheck").addEventListener("click", runSelfCheck);
+  $("btn-slot-b-dry").addEventListener("click", () => runRecoverSlotB(true));
+  $("btn-slot-b-run").addEventListener("click", () => runRecoverSlotB(false));
+
+  $("btn-cfg-reload").addEventListener("click", loadConfig);
+  $("btn-cfg-apply").addEventListener("click", () => saveConfig(false));
+  $("btn-cfg-save").addEventListener("click", () => saveConfig(true));
+  $("btn-cfg-export").addEventListener("click", exportConfig);
+  $("cfg-import-file").addEventListener("change", (ev) => {
+    if (ev.target.files[0]) importConfigFile(ev.target.files[0]);
+    ev.target.value = "";
+  });
+  $("btn-cfg-reset").addEventListener("click", resetConfig);
+  $("btn-hw-apply").addEventListener("click", () => saveConfig(false));
+
+  $("btn-mic-toggle").addEventListener("click", () => {
+    if (!state.config) return;
+    state.config.mic_muted = !state.config.mic_muted;
+    updateMicBadge();
+  });
+  $("cfg-led-mode").addEventListener("change", updateLedPreview);
+  $("cfg-led-pct").addEventListener("input", updateLedPreview);
+
+  $("btn-test-left").addEventListener("click", () => testRumble(Number($("test-rumble-l").value), 0));
+  $("btn-test-right").addEventListener("click", () => testRumble(0, Number($("test-rumble-r").value)));
+  $("btn-test-both").addEventListener("click", () => testRumble(Number($("test-rumble-l").value), Number($("test-rumble-r").value)));
+
+  $("btn-rate-probe").addEventListener("click", runRateProbe);
+  $("btn-wifi-audit").addEventListener("click", runWifiAudit);
+  $("btn-history-refresh").addEventListener("click", loadHistory);
+
+  [
+    ["cfg-dz-l", "out-dz-l", ""],
+    ["cfg-dz-r", "out-dz-r", ""],
+    ["cfg-sens-l", "out-sens-l", "%"],
+    ["cfg-sens-r", "out-sens-r", "%"],
+    ["cfg-prec", "out-prec", "%"],
+    ["cfg-tdz-l", "out-tdz-l", ""],
+    ["cfg-tdz-r", "out-tdz-r", ""],
+    ["cfg-sleep", "out-sleep", "m"],
+    ["cfg-hap-pct", "out-hap-pct", "%"],
+    ["cfg-led-pct", "out-led-pct", "%"],
+    ["test-rumble-l", "out-rumble-l", ""],
+    ["test-rumble-r", "out-rumble-r", ""],
+    ["test-rumble-ms", "out-rumble-ms", "ms"],
+  ].forEach(([a, b, s]) => bindSlider(a, b, s));
+}
+
+async function boot() {
+  initStaticDropdowns();
+  wireEvents();
+  await loadHealth();
+  await scanDevices();
+  await loadConfig();
+  await runWifiAudit();
+  await loadHistory();
+}
+
+boot();

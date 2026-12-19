@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SUF Studio — Stadia Universal Firmware</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2.5" opacity="0.28"/>
+        <path d="M8.5 14.5c4.2-3 10.8-3 15 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M10.5 19.5c3-2 8-2 11 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>SUF Studio</h1>
+        <span class="subtitle" id="env-badge">127.0.0.1 · OFFLINE</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <label class="toggle-chip" title="Simulator / Mock">
+        <input type="checkbox" id="mock-toggle">
+        <span data-i18n="mockMode">Modo Demo</span>
+      </label>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" data-lang="es">ES</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+      <span class="status-pill" id="conn-pill" data-i18n="checking">Verificando…</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="flasher" role="tab" aria-selected="true">
+      <span class="tab-num">01</span><span data-i18n="tabFlasher">Asistente Flash</span>
+    </button>
+    <button type="button" class="tab" data-tab="configurator" role="tab" aria-selected="false">
+      <span class="tab-num">02</span><span data-i18n="tabConfig">Configurador</span>
+    </button>
+    <button type="button" class="tab" data-tab="hw" role="tab" aria-selected="false">
+      <span class="tab-num">03</span><span data-i18n="tabHw">Audio, Háptica y LED</span>
+    </button>
+    <button type="button" class="tab" data-tab="diag" role="tab" aria-selected="false">
+      <span class="tab-num">04</span><span data-i18n="tabDiag">Diagnóstico</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <main class="container">
+    <!-- TAB 1: FLASHER WIZARD -->
+    <section id="panel-flasher" class="tab-panel active">
+      <div class="step-grid">
+        <!-- Step 1 -->
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <span class="step-tag" data-i18n="step1Tag">PASO 1</span>
+              <h2 data-i18n="step1Title">Detección y Revisión</h2>
+            </div>
+            <button type="button" class="btn secondary" id="btn-detect" data-i18n="btnScan">Detectar</button>
+          </div>
+          <p class="muted" data-i18n="step1Desc">Comprueba el modo USB y la revisión PVT/DVT antes de escribir en NOR flash.</p>
+          <div id="device-list" class="stack-list"></div>
+        </article>
+
+        <!-- Step 2 -->
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <span class="step-tag" data-i18n="step2Tag">PASO 2</span>
+              <h2 data-i18n="step2Title">Backup y Desbloqueo HAB</h2>
+            </div>
+          </div>
+          <div class="row-gap">
+            <label class="field">
+              <span data-i18n="backupRegion">Región de respaldo</span>
+              <select id="backup-region">
+                <option value="app_a">App A (7.75 MiB)</option>
+                <option value="app_b">App B (7.75 MiB)</option>
+                <option value="full">NOR Completa (16 MiB)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="serialLabel">Serie (opcional)</span>
+              <input type="text" id="backup-serial" placeholder="990101234567" autocomplete="off">
+            </label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn secondary" id="btn-backup-dry" data-i18n="btnDryRun">Simular Backup</button>
+            <button type="button" class="btn primary" id="btn-backup-run" data-i18n="btnBackupRun">Ejecutar Backup</button>
+          </div>
+          <div class="divider"></div>
+          <div class="callout warn">
+            <strong data-i18n="unlockWarnTitle">Aviso irreversible — FIELD_RETURN</strong>
+            <p data-i18n="unlockWarnText">El desbloqueo permanente quema el eFuse FIELD_RETURN de forma irreversible. Si HAB ya está OPEN se omite automáticamente. Usa ROMC temporal si solo vas a probar.</p>
+          </div>
+          <div class="row-gap">
+            <label class="check-line">
+              <input type="checkbox" id="unlock-permanent">
+              <span data-i18n="unlockPerm">Modo permanente (eFuse)</span>
+            </label>
+            <label class="check-line">
+              <input type="checkbox" id="unlock-mock-open">
+              <span data-i18n="unlockSimOpen">Simular ya abierto</span>
+            </label>
+          </div>
+          <label class="field" id="reopen-wrap">
+            <span data-i18n="reopenLabel">Escribe REOPEN para confirmar quema permanente</span>
+            <input type="text" id="unlock-confirm" placeholder="REOPEN" autocomplete="off">
+          </label>
+          <div class="btn-row">
+            <button type="button" class="btn secondary" id="btn-unlock-dry" data-i18n="btnUnlockDry">Simular Unlock</button>
+            <button type="button" class="btn danger" id="btn-unlock-run" data-i18n="btnUnlockRun">Desbloquear</button>
+          </div>
+          <pre id="step2-out" class="code-out hidden"></pre>
+        </article>
+
+        <!-- Step 3 -->
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <span class="step-tag" data-i18n="step3Tag">PASO 3</span>
+              <h2 data-i18n="step3Title">Inspección de Imagen (.bin)</h2>
+            </div>
+          </div>
+          <label class="field">
+            <span data-i18n="localPathLabel">Ruta local del .bin</span>
+            <input type="text" id="inspect-path" placeholder="/ruta/al/firmware.bin" autocomplete="off">
+          </label>
+          <div class="row-gap align-center">
+            <label class="file-btn secondary">
+              <span data-i18n="btnPickFile">Subir .bin</span>
+              <input type="file" id="inspect-file" accept=".bin,.img,application/octet-stream">
+            </label>
+            <button type="button" class="btn primary" id="btn-inspect" data-i18n="btnInspect">Inspeccionar</button>
+          </div>
+          <div id="inspect-result" class="kv-box hidden"></div>
+        </article>
+
+        <!-- Step 4 -->
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <span class="step-tag" data-i18n="step4Tag">PASO 4</span>
+              <h2 data-i18n="step4Title">Flash, Self-Check y Slot B</h2>
+            </div>
+          </div>
+          <div class="row-gap">
+            <label class="field">
+              <span data-i18n="slotLabel">Slot destino</span>
+              <select id="flash-slot">
+                <option value="auto">Auto</option>
+                <option value="app_a">App A (0x60040000)</option>
+                <option value="app_b">App B (0x60840000)</option>
+                <option value="dtcm_ram">DTCM RAM (0x20000000)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="selfcheckProfile">Perfil Self-Check</span>
+              <select id="selfcheck-profile">
+                <option value="oem">OEM (18D1:9400)</option>
+                <option value="suf">SUF HID (1209:945F)</option>
+                <option value="xbox">Xbox Audio (045E:02F0)</option>
+                <option value="switch_pro">Switch Pro</option>
+                <option value="ds4">DS4</option>
+              </select>
+            </label>
+          </div>
+          <div class="btn-row wrap">
+            <button type="button" class="btn secondary" id="btn-flash-dry" data-i18n="btnFlashDry">Dry-Run Flash</button>
+            <button type="button" class="btn primary" id="btn-flash-run" data-i18n="btnFlashRun">Flashear</button>
+            <button type="button" class="btn secondary" id="btn-selfcheck" data-i18n="btnSelfcheck">Self-Check</button>
+            <button type="button" class="btn secondary" id="btn-slot-b-dry" data-i18n="btnSlotBDry">Simular Slot B</button>
+            <button type="button" class="btn danger-soft" id="btn-slot-b-run" data-i18n="btnSlotBRun">Recuperar Slot B</button>
+          </div>
+          <pre id="step4-out" class="code-out hidden"></pre>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 2: CONFIGURATOR -->
+    <section id="panel-configurator" class="tab-panel">
+      <div class="toolbar card">
+        <div class="btn-row wrap">
+          <button type="button" class="btn secondary" id="btn-cfg-reload" data-i18n="btnReload">Recargar</button>
+          <button type="button" class="btn primary" id="btn-cfg-apply" data-i18n="btnApply">Aplicar</button>
+          <button type="button" class="btn accent" id="btn-cfg-save" data-i18n="btnSaveFlash">Guardar en Flash</button>
+        </div>
+        <div class="btn-row wrap">
+          <button type="button" class="btn secondary" id="btn-cfg-export" data-i18n="btnExport">Exportar JSON</button>
+          <label class="file-btn secondary">
+            <span data-i18n="btnImport">Importar JSON</span>
+            <input type="file" id="cfg-import-file" accept=".json,application/json">
+          </label>
+          <button type="button" class="btn danger-soft" id="btn-cfg-reset" data-i18n="btnReset">Factory Reset</button>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <article class="card">
+          <h2 data-i18n="profileRateTitle">Perfil y Frecuencia USB</h2>
+          <label class="field">
+            <span data-i18n="activeProfile">Perfil activo</span>
+            <select id="cfg-profile">
+              <option value="XINPUT">XInput (Xbox)</option>
+              <option value="UNIVERSAL_HID">Universal HID</option>
+              <option value="STADIA">Stadia</option>
+              <option value="SWITCH_PRO">Switch Pro</option>
+              <option value="DS4">DualShock 4</option>
+            </select>
+          </label>
+          <div class="field">
+            <span data-i18n="pollRate">Tasa de sondeo USB (Hz)</span>
+            <div class="seg-group" id="poll-rate-group">
+              <button type="button" class="seg-btn" data-rate="250">250 Hz</button>
+              <button type="button" class="seg-btn" data-rate="500">500 Hz</button>
+              <button type="button" class="seg-btn active" data-rate="1000">1000 Hz</button>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <h2 data-i18n="sticksTitle">Sticks y Gatillos</h2>
+          <div class="row-gap">
+            <label class="field">
+              <span data-i18n="dzMode">Geometría Deadzone</span>
+              <select id="cfg-dz-mode">
+                <option value="NONE">NONE</option>
+                <option value="CIRCULAR">CIRCULAR</option>
+                <option value="RADIAL">RADIAL</option>
+                <option value="SQUARE_IKUN">SQUARE_IKUN</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="curveMode">Curva de respuesta</span>
+              <select id="cfg-curve">
+                <option value="LINEAR">LINEAR</option>
+                <option value="EXPO">EXPO</option>
+                <option value="S_CURVE">S_CURVE</option>
+                <option value="AGGRESSIVE">AGGRESSIVE</option>
+              </select>
+            </label>
+          </div>
+          <div class="sliders">
+            <label class="slider-row"><span data-i18n="dzLeft">Deadzone Stick I</span><input type="range" id="cfg-dz-l" min="0" max="15000" step="100"><output id="out-dz-l"></output></label>
+            <label class="slider-row"><span data-i18n="dzRight">Deadzone Stick D</span><input type="range" id="cfg-dz-r" min="0" max="15000" step="100"><output id="out-dz-r"></output></label>
+            <label class="slider-row"><span data-i18n="sensLeft">Sensibilidad I (%)</span><input type="range" id="cfg-sens-l" min="50" max="200"><output id="out-sens-l"></output></label>
+            <label class="slider-row"><span data-i18n="sensRight">Sensibilidad D (%)</span><input type="range" id="cfg-sens-r" min="50" max="200"><output id="out-sens-r"></output></label>
+            <label class="slider-row"><span data-i18n="precScale">Modo Precisión (%)</span><input type="range" id="cfg-prec" min="10" max="100"><output id="out-prec"></output></label>
+            <label class="slider-row"><span data-i18n="tdzLeft">Deadzone Gatillo L2</span><input type="range" id="cfg-tdz-l" min="0" max="30000" step="128"><output id="out-tdz-l"></output></label>
+            <label class="slider-row"><span data-i18n="tdzRight">Deadzone Gatillo R2</span><input type="range" id="cfg-tdz-r" min="0" max="30000" step="128"><output id="out-tdz-r"></output></label>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2 data-i18n="specialActionsTitle">Acciones Assistant / Capture</h2>
+          <div class="row-gap">
+            <label class="field"><span data-i18n="asstShort">Assistant (corto)</span><select id="cfg-asst-short"></select></label>
+            <label class="field"><span data-i18n="asstLong">Assistant (largo)</span><select id="cfg-asst-long"></select></label>
+            <label class="field"><span data-i18n="capShort">Capture (corto)</span><select id="cfg-cap-short"></select></label>
+            <label class="field"><span data-i18n="capLong">Capture (largo)</span><select id="cfg-cap-long"></select></label>
+          </div>
+          <div class="divider"></div>
+          <h2 data-i18n="remapTitle">Remapeo de Botones (17)</h2>
+          <div id="remap-grid" class="remap-grid"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 3: AUDIO, HAPTICS & LED -->
+    <section id="panel-hw" class="tab-panel">
+      <div class="three-col">
+        <!-- Audio -->
+        <article class="card">
+          <h2 data-i18n="audioTitle">Audio 3.5 mm y Privacidad</h2>
+          <div class="status-block">
+            <div class="kv-inline"><span data-i18n="jackStatus">Jack 3.5 mm</span><strong id="tel-jack">—</strong></div>
+            <div class="kv-inline"><span data-i18n="batteryStatus">Batería</span><strong id="tel-bat">—</strong></div>
+            <div class="kv-inline"><span data-i18n="fwVersion">Firmware</span><strong id="tel-fw">—</strong></div>
+          </div>
+          <div class="mic-card" id="mic-card">
+            <span class="led-dot amber" id="mic-led-dot"></span>
+            <div>
+              <strong id="mic-state-label" data-i18n="micMuted">Micrófono Silenciado</strong>
+              <p class="muted small" data-i18n="micPrivacyNote">Por defecto siempre inicia silenciado.</p>
+            </div>
+            <button type="button" class="btn secondary" id="btn-mic-toggle" data-i18n="btnToggleMic">Alternar</button>
+          </div>
+          <label class="check-line">
+            <input type="checkbox" id="cfg-mic-default">
+            <span data-i18n="micDefaultMuted">Iniciar siempre con micro silenciado</span>
+          </label>
+          <label class="check-line">
+            <input type="checkbox" id="cfg-usb-audio">
+            <span data-i18n="usbAudioEnable">Audio USB compuesto (UAC)</span>
+          </label>
+          <label class="check-line">
+            <input type="checkbox" id="cfg-no-bat">
+            <span data-i18n="noBatMode">Permitir uso sin batería (USB)</span>
+          </label>
+          <label class="slider-row"><span data-i18n="autoSleep">Auto-suspensión (min)</span><input type="range" id="cfg-sleep" min="0" max="120"><output id="out-sleep"></output></label>
+        </article>
+
+        <!-- Haptics -->
+        <article class="card">
+          <h2 data-i18n="hapticsTitle">Háptica y Motores L/R</h2>
+          <label class="slider-row"><span data-i18n="hapIntensity">Intensidad global (%)</span><input type="range" id="cfg-hap-pct" min="0" max="100"><output id="out-hap-pct"></output></label>
+          <label class="field">
+            <span data-i18n="hapProfile">Perfil háptico</span>
+            <select id="cfg-hap-prof">
+              <option value="LINEAR">LINEAR</option>
+              <option value="SOFT">SOFT</option>
+              <option value="STRONG">STRONG</option>
+            </select>
+          </label>
+          <div class="divider"></div>
+          <h3 data-i18n="motorTestTitle">Prueba independiente L / R</h3>
+          <label class="slider-row"><span data-i18n="motorLeft">Motor Izq (pesado)</span><input type="range" id="test-rumble-l" min="0" max="65535" step="1024" value="40960"><output id="out-rumble-l"></output></label>
+          <label class="slider-row"><span data-i18n="motorRight">Motor Der (ligero)</span><input type="range" id="test-rumble-r" min="0" max="65535" step="1024" value="24576"><output id="out-rumble-r"></output></label>
+          <label class="slider-row"><span data-i18n="motorDur">Duración (ms)</span><input type="range" id="test-rumble-ms" min="50" max="2000" step="50" value="300"><output id="out-rumble-ms"></output></label>
+          <div class="btn-row">
+            <button type="button" class="btn secondary" id="btn-test-left" data-i18n="btnTestL">Solo Izq</button>
+            <button type="button" class="btn secondary" id="btn-test-right" data-i18n="btnTestR">Solo Der</button>
+            <button type="button" class="btn primary" id="btn-test-both" data-i18n="btnTestBoth">Ambos</button>
+          </div>
+        </article>
+
+        <!-- LED LP5562 -->
+        <article class="card">
+          <h2 data-i18n="ledTitle">Anillo LED LP5562</h2>
+          <div class="ring-preview-wrap">
+            <div class="led-ring" id="led-ring"></div>
+            <span class="muted small" id="led-preview-label">SOLID</span>
+          </div>
+          <div class="callout info">
+            <strong data-i18n="ledHwNoteTitle">Limitación física de hardware</strong>
+            <p data-i18n="ledHwNoteText">El controlador LP5562 del mando Stadia solo tiene LEDs Blanco, Naranja y Rojo (no es RGB completo).</p>
+          </div>
+          <label class="field">
+            <span data-i18n="ledModeLabel">Modo del anillo</span>
+            <select id="cfg-led-mode">
+              <option value="SOLID" data-i18n="ledSolid">Blanco sólido</option>
+              <option value="REACTIVE" data-i18n="ledReactive">Reactivo (Háptica/Gatillos)</option>
+              <option value="NIGHT" data-i18n="ledNight">Nocturno tenue</option>
+              <option value="OFF" data-i18n="ledOff">Apagado (Stealth)</option>
+            </select>
+          </label>
+          <label class="slider-row"><span data-i18n="ledBright">Brillo (%)</span><input type="range" id="cfg-led-pct" min="0" max="100"><output id="out-led-pct"></output></label>
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="btn-hw-apply" data-i18n="btnApplyHw">Aplicar Audio/Háptica/LED</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 4: DIAGNOSTICS & ADVANCED -->
+    <section id="panel-diag" class="tab-panel">
+      <div class="two-col">
+        <article class="card">
+          <div class="card-head">
+            <h2 data-i18n="rateProbeTitle">Benchmark RateProbe</h2>
+            <button type="button" class="btn primary" id="btn-rate-probe" data-i18n="btnRunProbe">Ejecutar</button>
+          </div>
+          <div class="row-gap">
+            <label class="field">
+              <span data-i18n="expectedHz">Hz esperado</span>
+              <select id="probe-hz">
+                <option value="250">250 Hz</option>
+                <option value="500">500 Hz</option>
+                <option value="1000" selected>1000 Hz</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="probeDur">Duración (s)</span>
+              <input type="number" id="probe-dur" min="0.5" max="10" step="0.5" value="1.5">
+            </label>
+          </div>
+          <div id="probe-kpis" class="kpi-grid"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 data-i18n="wifiAuditTitle">Auditoría Wi-Fi Companion</h2>
+            <button type="button" class="btn secondary" id="btn-wifi-audit" data-i18n="btnAudit">Auditar</button>
+          </div>
+          <div class="row-gap">
+            <label class="field"><span>bind_ip</span><input type="text" id="wg-bind-ip" value="192.168.2.1"></label>
+            <label class="field"><span>allowed_cidr</span><input type="text" id="wg-cidr" value="192.168.2.0/24"></label>
+            <label class="field"><span>control_bind_ip</span><input type="text" id="wg-ctrl-ip" value="127.0.0.1"></label>
+          </div>
+          <div class="row-gap">
+            <label class="check-line"><input type="checkbox" id="wg-dtls" checked><span>DTLS fail-closed</span></label>
+            <label class="check-line"><input type="checkbox" id="wg-mic-on"><span data-i18n="wgMicOn">Mic ON por defecto</span></label>
+            <label class="check-line"><input type="checkbox" id="wg-captures"><span data-i18n="wgCaptures">Capturas en claro</span></label>
+          </div>
+          <div id="wifi-audit-out" class="kv-box hidden"></div>
+        </article>
+      </div>
+
+      <article class="card mt">
+        <div class="card-head">
+          <h2 data-i18n="historyTitle">Registro de Operaciones</h2>
+          <button type="button" class="btn secondary" id="btn-history-refresh" data-i18n="btnRefresh">Actualizar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="colTime">Hora (UTC)</th>
+                <th data-i18n="colAction">Acción</th>
+                <th data-i18n="colStatus">Estado</th>
+                <th data-i18n="colDetails">Detalles</th>
+              </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
