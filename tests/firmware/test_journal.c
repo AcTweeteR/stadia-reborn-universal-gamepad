@@ -71,6 +71,15 @@ int main(void) {
         assert(suf_store_load(&io,&t) && t.poll_rate_hz==500);
         nor[0][j]^=1;
     }
+    /* Refuse to erase a committed record from a newer firmware. */
+    uint8_t legacy_snapshot[sizeof nor];
+    memcpy(legacy_snapshot, nor, sizeof nor);
+    suf_write_le16(nor[0]+8, SUF_SETTINGS_VERSION+1);
+    suf_write_le32(nor[0]+SUF_RECORD_BODY-4, suf_settings_crc32(nor[0], SUF_RECORD_BODY-4));
+    unsigned previous_erases=erases;
+    budget=10000;
+    assert(!suf_store_save(&io,&s) && erases==previous_erases);
+    memcpy(nor, legacy_snapshot, sizeof nor);
     uint32_t seed=42;
     for (unsigned i=0;i<50000;++i) {
         uint8_t req[66],resp[64];
