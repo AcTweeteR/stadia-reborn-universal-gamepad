@@ -193,7 +193,7 @@ uac-test:
 	$(HOST_CC) -std=c11 -O2 -ffunction-sections -fdata-sections -DSUF_HOST_TEST -DSUF_BUILD_INTEGRATION -Iusb -isystem $(TUSB_DIR) $(HOST_GC) $(CORE_SRCS) audio/audio_runtime.c hardware/sai_edma.c usb/usb_audio.c ../tests/firmware/test_usb_callbacks.c -o $(BUILD)/test_usb_callbacks
 	$(BUILD)/test_usb_callbacks
 
-audit-test: uac-test
+audit-test: uac-test trng-test
 	@mkdir -p $(BUILD)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_journal.c -o $(BUILD)/test_journal
 	$(BUILD)/test_journal
@@ -233,3 +233,10 @@ private-hcd-check: $(RAM_INTEG_OBJS)
 	$(CC) -mcpu=cortex-m7 -mthumb -nostdlib -Wl,--gc-sections -T linker/suf_ram.ld $(RAM_INTEG_OBJS) "$$tmp/provider.o" -lgcc -o "$$tmp/private.elf"; \
 	arm-none-eabi-nm "$$tmp/private.elf" | grep ' T hal_bt_get_hcd_weak$$'; \
 	$(SIZE) "$$tmp/private.elf"
+
+.PHONY: trng-test
+trng-test:
+	@mkdir -p $(BUILD)
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined ../tests/firmware/test_trng_read.c -o $(BUILD)/test_trng
+	$(BUILD)/test_trng
+	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BOARD_TRNG_PREINITIALIZED=1 -c hardware/hal_rt1061.c -o $(BUILD)/trng-compile-only.o

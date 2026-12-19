@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "hal_rt1061.h"
 #include "uart_h4_io.h"
+#include "trng_read.h"
 #include "fsl_device_registers.h"
 
 extern uint32_t __ocram_dma_start__;
@@ -765,6 +766,19 @@ static void hal_reboot_normal_shim(void *ctx) {
     hal_reboot_normal();
 }
 
+/* Reserved for a board with validated clock, initialization and health tests.
+ * No public build defines this board capability. */
+#if defined(SUF_BOARD_TRNG_PREINITIALIZED) && SUF_BOARD_TRNG_PREINITIALIZED
+static uint32_t hal_entropy_reg(void *ctx, unsigned off) {
+    (void)ctx;
+    return SUF_REG32(0x400CC000u + off);
+}
+static bool hal_entropy(void *ctx, uint8_t *dst, size_t len) {
+    bool clocked = (RT_CCM_CCGR6 & (3u << 12)) == (3u << 12);
+    return suf_trng_take(clocked ? hal_entropy_reg : NULL, ctx, dst, len);
+}
+#endif
+
 static const suf_board_ops_t g_hal_board_ops = {
     .ctx = NULL,
     .init_clocks = hal_init_clocks_shim,
@@ -782,7 +796,11 @@ static const suf_board_ops_t g_hal_board_ops = {
         .reset_radio = hal_bt_reset_shim,
         .power_off_radio = hal_bt_power_off_shim,
         .get_hcd = hal_bt_get_hcd_weak,
+#if defined(SUF_BOARD_TRNG_PREINITIALIZED) && SUF_BOARD_TRNG_PREINITIALIZED
+        .get_entropy = hal_entropy
+#else
         .get_entropy = NULL /* Fail-closed until board TRNG is verified. */
+#endif
     },
 #if defined(SUF_BUILD_INTEGRATION) && !defined(SUF_BUILD_MINIMAL_USB)
     .sai_ops = &g_hal_sai1_edma_ops,
