@@ -69,6 +69,7 @@ typedef struct {
     suf_bt_host_slot_t bt_slots[SUF_BT_SLOT_COUNT];
     uint8_t active_bt_slot;        /* 0..3 */
 
+    uint8_t axis_invert_mask;     /* LX, LY, RX, RY in bits 0..3. */
     uint32_t crc32;                /* IEEE CRC-32 over all bytes prior to crc32. */
 } suf_settings_t;
 

@@ -18,15 +18,28 @@ static bool decode(record_t *r, suf_settings_t *s) {
 
 /* -1 means blank, -2 means unsafe to modify. Never erase on read error. */
 static int inspect(const suf_store_t *io, record_t r[2]) {
-    bool blank = true;
+    bool blank[2] = {true, true};
     suf_settings_t temp;
     for (unsigned i = 0; i < 2; ++i) {
         if (!io || !io->read || !io->read(io->ctx, i, r[i].data)) return -2;
         r[i].valid = decode(&r[i], &temp);
+        if (!r[i].valid &&
+            suf_read_le32(r[i].data + SUF_RECORD_BODY) == COMMIT &&
+            suf_read_le32(r[i].data + SUF_RECORD_BODY - 4u) ==
+                suf_settings_crc32(r[i].data, SUF_RECORD_BODY - 4u) &&
+            suf_read_le32(r[i].data + 4u) == SUF_SETTINGS_MAGIC &&
+            suf_read_le16(r[i].data + 8u) > SUF_SETTINGS_VERSION) return -2;
+
         for (size_t j = 0; j < SUF_RECORD_SIZE; ++j)
-            if (r[i].data[j] != 0xff) blank = false;
+            if (r[i].data[j] != 0xff) blank[i] = false;
     }
-    if (!r[0].valid && !r[1].valid) return blank ? -1 : -2;
+    if (!r[0].valid && !r[1].valid) {
+        /* Recover a first save interrupted before commit. Unknown committed
+         * formats and damage to both slots require explicit maintenance. */
+        for (unsigned i = 0; i < 2; ++i)
+            if (suf_read_le32(r[i].data + SUF_RECORD_BODY) == COMMIT) return -2;
+        return blank[0] || blank[1] ? -1 : -2;
+    }
     if (!r[0].valid) return 1;
     if (!r[1].valid) return 0;
     uint32_t delta = r[1].seq - r[0].seq;

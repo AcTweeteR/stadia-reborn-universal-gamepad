@@ -280,10 +280,10 @@ void suf_input_process(
         ry = (ry * (int32_t)cfg->precision_scale_pct) / 100;
     }
 
-    out->lx = (int16_t)lx;
-    out->ly = (int16_t)ly;
-    out->rx = (int16_t)rx;
-    out->ry = (int16_t)ry;
+    out->lx = (int16_t)((cfg->axis_invert_mask & 1u) ? -lx : lx);
+    out->ly = (int16_t)((cfg->axis_invert_mask & 2u) ? -ly : ly);
+    out->rx = (int16_t)((cfg->axis_invert_mask & 4u) ? -rx : rx);
+    out->ry = (int16_t)((cfg->axis_invert_mask & 8u) ? -ry : ry);
 
     out->lt = normalize_trigger(raw->trig_adc[0], cfg->trig_idle_adc[0],
                                 cfg->trig_full_adc[0], cfg->trig_dz_left);

@@ -36,6 +36,17 @@ int main(void) {
     suf_store_t io={NULL,read_slot,erase,program};
     suf_settings_t s,t;
     memset(nor,255,sizeof nor);
+    for (unsigned cut=0; cut<2*SUF_RECORD_SIZE; ++cut) {
+        memset(nor,255,sizeof nor);
+        assert(!suf_store_load(&io,&s));
+        budget=cut;
+        assert(!suf_store_save(&io,&s));
+        budget=10000;
+        assert(suf_store_save(&io,&s));
+        assert(suf_store_load(&io,&t) && t.poll_rate_hz==1000);
+    }
+    memset(nor,255,sizeof nor);
+    erases=0;
     assert(!suf_store_load(&io,&s));
     budget=10000;
     assert(suf_store_save(&io,&s));

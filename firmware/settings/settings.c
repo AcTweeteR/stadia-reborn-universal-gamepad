@@ -76,6 +76,7 @@ static void encode_settings_body(const suf_settings_t *s, uint8_t *out) {
         out[o++] = s->bt_slots[i].reserved;
     }
     out[o++] = s->active_bt_slot;
+    out[o++] = s->axis_invert_mask;
     /* Pad unused tail bytes deterministically to (SUF_SETTINGS_WIRE_SIZE - 4). */
     while (o < (SUF_SETTINGS_WIRE_SIZE - 4u)) {
         out[o++] = 0u;
@@ -176,7 +177,7 @@ bool suf_settings_validate(const suf_settings_t *s) {
         s->stick_dz_right >= s->stick_outer_right) {
         return false;
     }
-    if (s->stick_dz_mode > SUF_DZ_SQUARE_IKUN || s->stick_curve > SUF_CURVE_AGGRESSIVE) {
+    if (s->axis_invert_mask > 15u || s->stick_dz_mode > SUF_DZ_SQUARE_IKUN || s->stick_curve > SUF_CURVE_AGGRESSIVE) {
         return false;
     }
     if (s->stick_sens_left < 50u || s->stick_sens_left > 200u ||
@@ -317,7 +318,17 @@ bool suf_settings_deserialize(suf_settings_t *out, const uint8_t *buf, size_t le
         tmp.bt_slots[i].reserved = buf[o++];
     }
     tmp.active_bt_slot = buf[o++];
+    tmp.axis_invert_mask = buf[o];
     tmp.crc32 = stored_crc;
+    /* Version 1 reserved the mask byte and required canonical zero padding. */
+    if (tmp.version == 1u && tmp.axis_invert_mask == 0u) {
+        uint8_t canonical[SUF_SETTINGS_WIRE_SIZE];
+        encode_settings_body(&tmp, canonical);
+        if (suf_settings_crc32(canonical, SUF_SETTINGS_WIRE_SIZE - 4u) == stored_crc) {
+            tmp.version = SUF_SETTINGS_VERSION;
+            suf_settings_refresh_crc(&tmp);
+        }
+    }
 
     if (!suf_settings_validate(&tmp)) {
         suf_settings_defaults(out);
