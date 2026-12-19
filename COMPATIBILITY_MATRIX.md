@@ -1,3 +1,5 @@
+[Resultado de 0.5.0-alpha](VALIDACION_050.md) · [Adaptadores experimentales de escritorio](PUENTE_ES.md)
+
 Los candidatos de prueba se amplían en [validación USB](USB_PROFILE_VALIDATION.md).
 
 # Compatibilidad pendiente por plataforma

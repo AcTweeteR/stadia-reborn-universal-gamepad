@@ -1,4 +1,4 @@
-> **0.4.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_040.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
+> **0.5.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_050.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
 
 # SUF 0.3.0-alpha · avance funcional frente a 0.2.0-alpha (`0433e0a`) y audit1
 

@@ -1,4 +1,4 @@
-> **0.4.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_040.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
+> **0.5.0-alpha.** [Resultado vigente, pruebas y pendientes](VALIDACION_050.md). La instalación física sigue bloqueada. El contenido siguiente corresponde a revisiones anteriores.
 
 Para 0.2.0-alpha se mantiene la instalación deshabilitada. Consulta [resultado de software](SOFTWARE_COMPLETION_REPORT.md).
 

@@ -1,12 +1,12 @@
-# Stadia Universal Firmware · 0.4.0-alpha
+# Stadia Universal Firmware · 0.5.0-alpha
 
-**Solo simulación y análisis. Instalación bloqueada.** [Resultado actual y limitaciones](VALIDACION_040.md) · [Informe ARM](releases/v0.4.0-alpha/ARM_LINKAGE.md) · [Manifiesto](releases/v0.4.0-alpha/manifest.json)
+**Solo simulación y análisis. Instalación bloqueada.** [Resultado actual y limitaciones](VALIDACION_050.md) · [Informe ARM](releases/v0.5.0-alpha/ARM_LINKAGE.md) · [Manifiesto](releases/v0.5.0-alpha/manifest.json)
 
-En el Mac, abre `dist/SUF-0.4.0-alpha/SUF-Studio/SUF-Studio.app` y elige **Simular sin mando**. En **Entradas**, pulsa **Iniciar monitor**. Sal de la aplicación para cambiar de modo. El modo de diagnóstico permite consultas. Ninguna imagen está autorizada para instalación.
+En el Mac, abre `dist/SUF-0.5.0-alpha/SUF-Studio/SUF-Studio.app` y elige **Simular sin mando**. En **Entradas**, pulsa **Simular prueba** y **Simular audio**. Para probar el mando original, consulta la [guía del puente y del diagnóstico USB](PUENTE_ES.md). Sal de la aplicación para cambiar de modo. El modo de diagnóstico permite consultas. Ninguna imagen está autorizada para instalación.
 
 ## Documentación por área
 
-Los documentos históricos reflejan la revisión que indica su título. Prevalecen las pruebas y pendientes de [0.4.0-alpha](VALIDACION_040.md).
+Los documentos históricos reflejan la revisión que indica su título. Prevalecen las pruebas y pendientes de [0.5.0-alpha](VALIDACION_050.md).
 
 - [Primera conexión y diagnóstico](HARDWARE_VALIDATION_ES.md)
 - [Dictamen](PRE_HARDWARE_CERTIFICATION.md) y [auditoría](INDEPENDENT_AUDIT.md)

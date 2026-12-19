@@ -1,3 +1,10 @@
+# 0.5.0-alpha
+
+- Consulta de audio macOS y prueba del gamepad por USB en Studio sin cambiar el firmware.
+- [Puente opcional](PUENTE_ES.md) para USB o eventos de Stadiacast, con adaptadores de macOS, Linux y Windows.
+- Relojes, protección de motores y correcciones del WM8904 y del informe USB de Stadia.
+- Seis imágenes de análisis. La instalación continúa bloqueada. [Pruebas y limitaciones](VALIDACION_050.md).
+
 # 0.4.0-alpha
 
 - SUF Studio para Apple Silicon con ventana Swift y WebKit, modo de simulación y diagnóstico de lectura.
