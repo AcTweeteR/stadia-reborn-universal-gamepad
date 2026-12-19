@@ -118,6 +118,8 @@ void suf_runtime_sync_vendor(suf_runtime_t *rt) {
     rt->vendor.bt_slot_valid_mask = slots_valid_mask(rt->settings.bt_slots);
 
 #if !defined(SUF_BUILD_MINIMAL_USB)
+    rt->bt_profile.battery_pct = rt->battery.soc_pct;
+    rt->bt_profile.charging = rt->battery.charging;
     rt->vendor.audio = rt->audio_rt.mgr.state;
     rt->vendor.audio_rt_state = (uint8_t)rt->audio_rt.rt_state;
     rt->vendor.audio_fault_count = clamp_u8(rt->audio_rt.fault_count);
@@ -286,8 +288,8 @@ bool suf_runtime_init(suf_runtime_t *rt, const suf_board_ops_t *board) {
             (suf_profile_id_t)rt->settings.active_profile,
             rt->settings.bt_slots,
             &rt->settings.active_bt_slot,
-            &rt->profile_rt,
-            &rt->haptics);
+            &rt->bt_profile,
+            &rt->bt_haptics);
         (void)suf_bt_runtime_start(&rt->bt_rt, now_ms);
         if (rt->bt_rt.state == SUF_BT_STATE_FAULT) {
             rt->fault_mask |= SUF_FAULT_BT;
@@ -341,7 +343,6 @@ void suf_runtime_tick(suf_runtime_t *rt) {
     const suf_board_ops_t *board = rt->board;
     uint32_t now_ms = (board->millis != NULL) ? board->millis(board->ctx) : rt->tick_count;
     rt->tick_count++;
-    rt->last_1ms = now_ms;
     rt->vendor.uptime_ms = now_ms;
 
 #if !defined(SUF_BUILD_MINIMAL_USB)
@@ -355,6 +356,16 @@ void suf_runtime_tick(suf_runtime_t *rt) {
     if (board->usb_task != NULL) {
         board->usb_task(board->ctx, &rt->usb, now_ms);
     }
+
+    /* Poll USB and DMA continuously. ADC, filtering and HID are per ms.
+     * Drain HCI between samples as UART FIFO capacity is much less than 1 ms. */
+    if (now_ms == rt->last_1ms) {
+#if !defined(SUF_BUILD_MINIMAL_USB)
+        if (board->bt_enabled) suf_bt_runtime_tick(&rt->bt_rt, now_ms);
+#endif
+        return;
+    }
+    rt->last_1ms = now_ms;
 
     suf_raw_input_t raw;
     suf_memset(&raw, 0u, sizeof(raw));
@@ -381,7 +392,11 @@ void suf_runtime_tick(suf_runtime_t *rt) {
     }
 
     suf_input_process(&rt->input_ctx, &raw, &rt->settings, now_ms, &rt->input_state);
-    if (rt->input_state.buttons != rt->prev_buttons) {
+    const suf_input_state_t *in = &rt->input_state;
+    if (in->buttons != rt->prev_buttons || in->buttons ||
+        in->lx > 4096 || in->lx < -4096 || in->ly > 4096 || in->ly < -4096 ||
+        in->rx > 4096 || in->rx < -4096 || in->ry > 4096 || in->ry < -4096 ||
+        in->lt > 4096 || in->rt > 4096) {
         rt->prev_buttons = rt->input_state.buttons;
         suf_power_note_activity(&rt->power, now_ms);
     }
@@ -446,8 +461,21 @@ void suf_runtime_tick(suf_runtime_t *rt) {
             rt->settings.haptics_intensity_pct,
             (suf_haptics_profile_t)rt->settings.haptics_profile,
             now_ms);
-        if (board->haptics_hw_verified && board->set_haptics_pwm != NULL) {
-            board->set_haptics_pwm(board->ctx, rt->haptics.pwm_left, rt->haptics.pwm_right);
+        uint16_t left = rt->haptics.pwm_left, right = rt->haptics.pwm_right;
+#if !defined(SUF_BUILD_MINIMAL_USB)
+        /* Never let USB loss reset the radio's profile state or vice versa. */
+        suf_haptics_update(&rt->bt_haptics, rt->settings.haptics_intensity_pct,
+                           (suf_haptics_profile_t)rt->settings.haptics_profile, now_ms);
+        if (!rt->haptics.test_override && board->bt_enabled &&
+            rt->bt_rt.state == SUF_BT_STATE_CONNECTED) {
+            if (rt->bt_haptics.pwm_left > left) left = rt->bt_haptics.pwm_left;
+            if (rt->bt_haptics.pwm_right > right) right = rt->bt_haptics.pwm_right;
+        }
+#endif
+        if (board->haptics_hw_verified) {
+            if (rt->fault_mask & (SUF_FAULT_MOTOR | SUF_FAULT_POWER)) left = right = 0;
+            if (!board->set_haptics_pwm || !board->set_haptics_pwm(board->ctx, left, right))
+                rt->fault_mask |= SUF_FAULT_MOTOR;
         }
     }
 
@@ -494,10 +522,19 @@ void suf_runtime_tick(suf_runtime_t *rt) {
         if (suf_power_check_auto_sleep(
                 &rt->power, rt->settings.auto_sleep_min, rt->battery.usb_power, now_ms)) {
 #if !defined(SUF_BUILD_MINIMAL_USB)
+            if (rt->audio_rt.hw_verified) suf_audio_runtime_usb_disconnect(&rt->audio_rt);
+            suf_haptics_init(&rt->bt_haptics);
             if (board->bt_enabled) {
                 suf_bt_runtime_prepare_sleep(&rt->bt_rt, now_ms);
             }
 #endif
+            suf_haptics_init(&rt->haptics);
+            if (board->haptics_hw_verified && board->set_haptics_pwm &&
+                !board->set_haptics_pwm(board->ctx, 0, 0)) {
+                rt->fault_mask |= SUF_FAULT_MOTOR;
+                rt->power.sleeping = false;
+                return;
+            }
             if (board->enter_stop_sleep != NULL) {
                 board->enter_stop_sleep(board->ctx);
             }

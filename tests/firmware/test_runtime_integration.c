@@ -529,11 +529,12 @@ static bool sb_read_adc(void *ctx, suf_raw_input_t *raw) {
     return true;
 }
 
-static void sb_set_haptics_pwm(void *ctx, uint16_t l, uint16_t r) {
+static bool sb_set_haptics_pwm(void *ctx, uint16_t l, uint16_t r) {
     sim_board_t *b = (sim_board_t *)ctx;
     b->last_pwm_left = l;
     b->last_pwm_right = r;
     b->pwm_calls++;
+    return true;
 }
 
 static void sb_usb_task(void *ctx, suf_usb_ctx_t *usb, uint32_t now_ms) {
@@ -839,6 +840,11 @@ static void test_scenario_b_classic_switch_pro(void) {
     }
     assert(saw_input_30);
     assert(b.pwm_calls > 0u && (b.last_pwm_left > 0u || b.last_pwm_right > 0u));
+    assert(rt.bt_profile.rumble_enabled && !rt.profile_rt.rumble_enabled);
+    assert(rt.bt_haptics.active && !rt.haptics.active);
+    suf_haptics_init(&rt.haptics); /* USB task lost its host */
+    step_ms(&rt, &b, 10u);
+    assert(b.last_pwm_left || b.last_pwm_right);
     printf("[PASS] Scenario B: BT Classic Switch Pro + HD rumble\n");
 }
 
@@ -1174,7 +1180,7 @@ static void test_scenario_i_reconnect_cycles(void) {
         drain_tx_nocp(&rtc, &bc, 0x0040u);
         emit_disconnect(&rtc, &bc, 0x0040u);
         assert(rtc.bt_rt.acl_tx.count == 0u && rtc.bt_rt.acl_tx.outstanding == 0u);
-        assert(!rtc.haptics.active && rtc.bt_rt.state == SUF_BT_STATE_READY);
+        assert(!rtc.bt_haptics.active && rtc.bt_rt.state == SUF_BT_STATE_READY);
     }
     assert(rtc.bt_rt.fault_count == 0u && rtc.fault_mask == 0u);
 
@@ -1322,7 +1328,46 @@ static void test_soak_10000_ticks(void) {
            b.usb_input_calls - hid_start, b.radio.tx_acl_total - acl_start);
 }
 
+static bool reject_motor(void *ctx, uint16_t l, uint16_t r) {
+    sb_set_haptics_pwm(ctx,l,r);
+    return false;
+}
+
+static void test_sleep_and_timing(void) {
+    sim_board_t b;
+    sim_board_init(&b,false,false);
+    b.ops.bt_enabled = false;
+    b.ops.haptics_hw_verified = true;
+    b.bq_chg_status = 0u;
+    suf_runtime_t rt;
+    assert(suf_runtime_init(&rt,&b.ops));
+    rt.settings.auto_sleep_min = 1;
+    step_ms(&rt,&b,1);
+    uint32_t seq=rt.vendor.raw_sequence, calls=b.usb_task_calls;
+    for (int i=0; i<100; i++) suf_runtime_tick(&rt);
+    assert(rt.vendor.raw_sequence == seq && b.usb_task_calls == calls+100);
+    b.now_ms += 60000;
+    b.stick_adc[0]=3400;
+    step_ms(&rt,&b,1);
+    assert(!b.sleep_calls);
+    b.stick_adc[0]=rt.settings.stick_center[0];
+    step_ms(&rt,&b,100);
+    b.now_ms += 61000;
+    suf_haptics_set_test_override(&rt.haptics,65535,65535,300,b.now_ms);
+    step_ms(&rt,&b,1);
+    assert(b.sleep_calls==1 && !b.last_pwm_left && !b.last_pwm_right && !rt.haptics.test_override);
+    b.ops.set_haptics_pwm=reject_motor;
+    step_ms(&rt,&b,10);
+    assert(rt.fault_mask & SUF_FAULT_MOTOR);
+    b.ops.set_haptics_pwm=sb_set_haptics_pwm;
+    suf_haptics_set_test_override(&rt.haptics,65535,65535,300,b.now_ms);
+    step_ms(&rt,&b,10);
+    assert(!b.last_pwm_left && !b.last_pwm_right);
+    puts("[PASS] Clock cadence, analog activity, sleep shutdown and motor fault isolation");
+}
+
 int main(void) {
+    test_sleep_and_timing();
     test_scenario_a_usb_controls_battery_led();
     test_scenario_b_classic_switch_pro();
     test_scenario_c_ble_xbox_bond_reconnect();

@@ -51,6 +51,8 @@ RUNTIME_SRCS := \
 FULL_SRCS := $(CORE_SRCS) $(RUNTIME_SRCS)
 
 MCU_BASE_SRCS := \
+	hardware/rt_clock.c \
+	hardware/rt_pwm.c \
 	hardware/uart_h4_io.c \
 	hardware/hal_rt1061.c \
 	usb/tud_xinput.c \
@@ -193,7 +195,7 @@ uac-test:
 	$(HOST_CC) -std=c11 -O2 -ffunction-sections -fdata-sections -DSUF_HOST_TEST -DSUF_BUILD_INTEGRATION -Iusb -isystem $(TUSB_DIR) $(HOST_GC) $(CORE_SRCS) audio/audio_runtime.c hardware/sai_edma.c usb/usb_audio.c ../tests/firmware/test_usb_callbacks.c -o $(BUILD)/test_usb_callbacks
 	$(BUILD)/test_usb_callbacks
 
-audit-test: uac-test trng-test dma-test
+audit-test: uac-test trng-test dma-test motor-test
 
 .PHONY: dma-test
 dma-test:
@@ -248,3 +250,9 @@ trng-test:
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined ../tests/firmware/test_trng_read.c -o $(BUILD)/test_trng
 	$(BUILD)/test_trng
 	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BOARD_TRNG_VERIFIED=1 -c hardware/hal_rt1061.c -o $(BUILD)/trng-compile-only.o
+
+.PHONY: motor-test
+motor-test:
+	@mkdir -p $(BUILD)
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all hardware/rt_clock.c hardware/rt_pwm.c ../tests/firmware/test_clock_pwm.c -o $(BUILD)/test_clock_pwm
+	$(BUILD)/test_clock_pwm

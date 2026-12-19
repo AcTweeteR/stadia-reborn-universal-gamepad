@@ -26,6 +26,7 @@ extern "C" {
 #define SUF_FAULT_ADC   (1u << 2)
 #define SUF_FAULT_POWER (1u << 3)
 #define SUF_FAULT_NOR   (1u << 4)
+#define SUF_FAULT_MOTOR (1u << 5)
 
 typedef struct {
     void *ctx;
@@ -41,7 +42,7 @@ typedef struct {
     bool (*poll_audio)(void *ctx, suf_audio_runtime_t *audio, uint32_t now_ms);
     const suf_nor_ops_t *nor_ops;
     const suf_nor_policy_t *nor_policy;
-    void (*set_haptics_pwm)(void *ctx, uint16_t left_permille, uint16_t right_permille);
+    bool (*set_haptics_pwm)(void *ctx, uint16_t left_permille, uint16_t right_permille);
     void (*usb_init)(
         void *ctx,
         suf_usb_ctx_t *usb,
@@ -80,6 +81,8 @@ typedef struct {
 #if !defined(SUF_BUILD_MINIMAL_USB)
     suf_audio_runtime_t audio_rt;
     suf_bt_runtime_t bt_rt;
+    suf_profile_runtime_t bt_profile;
+    suf_haptics_ctx_t bt_haptics;
 #else
     suf_audio_manager_t audio_stub;
 #endif

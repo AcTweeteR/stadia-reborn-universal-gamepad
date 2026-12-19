@@ -3,6 +3,13 @@
 #include "uart_h4_io.h"
 #include "trng_init.h"
 #include "rt_audio_dma.h"
+#include "rt_clock.h"
+#include "rt_pwm.h"
+
+static suf_rt_clocks_t clocks;
+#if defined(SUF_BUILD_INTEGRATION)
+static suf_pwm_t motors;
+#endif
 #include "fsl_device_registers.h"
 
 extern uint32_t __ocram_dma_start__;
@@ -86,10 +93,15 @@ bool hal_init_clocks_and_usb_phy(void) {
     RT_CCM_CCGR1 |= (3u << 26) | (3u << 16);    /* GPIO1, ADC1 */
     RT_CCM_CCGR2 |= (3u << 6) | (3u << 8) | (3u << 22) | (3u << 26); /* LPI2C1, LPI2C2, XBARA1, GPIO3 */
     RT_CCM_CCGR3 |= (3u << 12);                 /* GPIO4 */
-    RT_CCM_CCGR4 |= (3u << 2);                  /* IOMUXC */
+    RT_CCM_CCGR4 |= (3u << 2) | (3u << 4);     /* IOMUXC + GPR */
     RT_CCM_CCGR5 |= (3u << 18);                 /* SAI1 */
     RT_CCM_CCGR6 |= (3u << 0);                  /* USBOH3 */
 
+    /* Refuse the 528 MHz USB PLL selection. Switching an active core clock
+     * source out of bypass would also change execution speed mid-boot. */
+    if ((RT_CCM_ANALOG_PLL_USB1 & 2u) ||
+        ((RT_CCM_CBCDR & (1u << 25)) && !(RT_CCM_CBCMR & (3u << 12)) &&
+         (RT_CCM_ANALOG_PLL_USB1 & (1u << 16)))) return false;
     /* Enable 480 MHz USB1 PLL and wait briefly for lock (bounded timeout). */
     RT_CCM_ANALOG_PLL_USB1 |= (1u << 12) | (1u << 13) | (1u << 6);
     for (uint32_t i = 0; i < 100000u; i++) {
@@ -107,21 +119,32 @@ bool hal_init_clocks_and_usb_phy(void) {
     RT_USBPHY1_CTRL_CLR = (1u << 31) | (1u << 30); /* Clear SFTRST & CLKGATE */
     RT_USBPHY1_PWD = 0u;
     RT_USBPHY1_CTRL_SET = (1u << 14) | (1u << 15); /* ENUTMILEVEL2/3 */
-    return true;
+    const suf_rt_clock_regs_t snapshot = {
+        .cbcdr = RT_CCM_CBCDR, .cbcmr = RT_CCM_CBCMR,
+        .cacrr = SUF_REG32(RT_CCM_BASE + 0x10u),
+        .arm = SUF_REG32(RT_USB_ANALOG_BASE),
+        .sys = SUF_REG32(RT_USB_ANALOG_BASE + 0x30u),
+        .usb = RT_CCM_ANALOG_PLL_USB1,
+        .num = SUF_REG32(RT_USB_ANALOG_BASE + 0x50u),
+        .denom = SUF_REG32(RT_USB_ANALOG_BASE + 0x60u),
+        .pfd = SUF_REG32(RT_USB_ANALOG_BASE + 0x100u),
+    };
+    return suf_rt_clock_decode(&snapshot, &clocks);
 }
 
 void SysTick_Handler(void) {
     g_ms_ticks++;
+#if defined(SUF_BUILD_INTEGRATION)
+    suf_pwm_watchdog(&motors, g_ms_ticks);
+#endif
 }
 
 void hal_systick_init(uint32_t hz) {
-    /* BootROM leaves IPG/core at ~396-528 MHz; default nominal 528 MHz until PLL tuning. */
-    uint32_t core_hz = 528000000u;
-    if (hz == 0u) {
-        hz = 1000u;
-    }
     RT_SYSTICK_CSR = 0u;
-    RT_SYSTICK_RVR = (core_hz / hz) - 1u;
+    if (hz == 0u || hz > clocks.core) return;
+    uint32_t ticks = (clocks.core + hz/2u) / hz;
+    if (ticks > 0x1000000u) return;
+    RT_SYSTICK_RVR = ticks - 1u;
     RT_SYSTICK_CVR = 0u;
     RT_SYSTICK_CSR = 0x07u; /* CLKSOURCE=core, TICKINT=1, ENABLE=1 */
 }
@@ -393,9 +416,36 @@ void hal_haptics_init(void) {
     const uint32_t mask = (1u << 16) | (1u << 17);
     RT_GPIO_DR_SET(RT_GPIO2_BASE) = mask;
     RT_GPIO_GDIR(RT_GPIO2_BASE) |= mask;
+    /* GPR27 switches GPIO2 lines between normal and fast GPIO. */
+    SUF_REG32(0x400ac06cu) &= ~mask;
     iomux_cfg(RT_MUX_GPIO_B1_00, 5u, RT_PAD_OUT_STD);
     iomux_cfg(RT_MUX_GPIO_B1_01, 5u, RT_PAD_OUT_STD);
 }
+
+#if defined(SUF_BUILD_INTEGRATION)
+static void motor_gate(unsigned side, bool enabled) {
+    uint32_t mask = 1u << (16u + side);
+    if (enabled) RT_GPIO_DR_CLEAR(RT_GPIO2_BASE) = mask;
+    else RT_GPIO_DR_SET(RT_GPIO2_BASE) = mask;
+    __DSB();
+}
+
+static bool hal_motor_update(void *ctx, uint16_t left, uint16_t right) {
+    (void)ctx;
+    if (!motors.configured) {
+        if (!left && !right) return !motors.failed;
+        RT_CCM_CCGR4 |= 3u << 22;
+        __DSB();
+        if (!suf_pwm_init(&motors, (volatile uint16_t *)RT_PWM4_BASE, motor_gate, clocks.ipg))
+            return false;
+        SUF_REG32(RT_SEL_PWM4_PWMA2) = 1u;
+        SUF_REG32(RT_SEL_PWM4_PWMA3) = 1u;
+        iomux_cfg(RT_MUX_GPIO_B1_14, 1u, RT_PAD_OUT_STD);
+        iomux_cfg(RT_MUX_GPIO_B1_15, 1u, RT_PAD_OUT_STD);
+    }
+    return suf_pwm_apply(&motors, left, right, hal_millis());
+}
+#endif
 
 /* -------- LPUART3 + BCM43458F CTS-strap reset -------- */
 #define UART3_OSC_HZ 24000000u
@@ -570,12 +620,15 @@ void hal_enter_stop_sleep(void) {
     RT_GPIO_IMR(RT_GPIO2_BASE) |= (1u << 11);
     NVIC_EnableIRQ((IRQn_Type)RT_IRQ_GPIO2_0_15);
 
-    RT_CCM_CLPCR = (RT_CCM_CLPCR & ~3u) | 2u; /* STOP mode */
+    uint32_t old_clpcr = RT_CCM_CLPCR;
+    uint32_t old_scr = RT_SCB_SCR;
+    RT_CCM_CLPCR = (old_clpcr & ~3u) | 2u; /* STOP mode */
     RT_SCB_SCR |= RT_SCB_SCR_SLEEPDEEP;
     __DSB();
     __WFI();
     __ISB();
-    RT_SCB_SCR &= ~RT_SCB_SCR_SLEEPDEEP;
+    RT_SCB_SCR = old_scr;
+    RT_CCM_CLPCR = old_clpcr;
     RT_GPIO_IMR(RT_GPIO2_BASE) &= ~(1u << 11);
 }
 
@@ -901,7 +954,11 @@ static const suf_board_ops_t g_hal_board_ops = {
 #endif
     .nor_ops = NULL,
     .nor_policy = NULL,
+#if defined(SUF_BUILD_INTEGRATION)
+    .set_haptics_pwm = hal_motor_update,
+#else
     .set_haptics_pwm = NULL,
+#endif
     .usb_init = hal_usb_init_shim,
     .usb_task = hal_usb_task_shim,
     .usb_send_input = hal_usb_send_input_shim,
