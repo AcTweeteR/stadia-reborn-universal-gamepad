@@ -1,3 +1,5 @@
+> **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.
+
 # Auditoría Exhaustiva de Licencias y Propiedad Intelectual (`LICENSE_AUDIT.md`)
 
 Este documento clasifica bajo identificadores **SPDX** verificados en repositorio todos los proyectos, firmwares binarios, herramientas, blobs y dependencias auditados en la Fase 0, y define la **arquitectura de separación en 4 zonas** de **Stadia Universal Firmware (SUF)** para garantizar que el núcleo de SUF permanezca limpio bajo licencia **MIT**.

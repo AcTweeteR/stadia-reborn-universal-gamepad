@@ -1,3 +1,5 @@
+> **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.
+
 # Arquitectura Técnica — Stadia Universal Firmware (SUF)
 
 Documentación de arquitectura verificada directamente sobre el código fuente en `firmware/`, `tools/`, `third_party/` y `tests/`.

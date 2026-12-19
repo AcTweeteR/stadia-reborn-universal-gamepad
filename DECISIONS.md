@@ -1,3 +1,5 @@
+> **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.
+
 # Registro de Decisiones de Arquitectura (`DECISIONS.md`)
 
 Este documento registra las decisiones arquitectónicas fundamentales (**ADR-001** a **ADR-005**) que gobiernan el diseño de **Stadia Universal Firmware (SUF)**, derivadas directamente de la auditoría técnica ([AUDIT.md](./AUDIT.md)), la auditoría de licencias ([LICENSE_AUDIT.md](./LICENSE_AUDIT.md)) y la matriz de reutilización ([REUSE_MATRIX.md](./REUSE_MATRIX.md)).

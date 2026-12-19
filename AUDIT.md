@@ -1,3 +1,5 @@
+> **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.
+
 # Auditoría Técnica de Fase 0 — Ecosistema Google Stadia Controller (`AUDIT.md`)
 
 **Fecha de auditoría:** 2026-12-18 / 2026-12-19  

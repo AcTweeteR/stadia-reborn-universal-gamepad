@@ -1,3 +1,5 @@
+> **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.
+
 # Matriz de Reutilización Subsistema por Subsistema (`REUSE_MATRIX.md`)
 
 Evaluación técnica y legal de cada módulo candidato extraído de la auditoría de Fase 0 para **Stadia Universal Firmware (SUF)** (Track 1 bare-metal MIT en `i.MX RT1061`, Track 2 local-only y suite `SUF Studio` / `suf-cli` multiplataforma).

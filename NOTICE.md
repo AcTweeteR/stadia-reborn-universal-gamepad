@@ -1,3 +1,5 @@
+> **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.
+
 # Avisos Legales, Atribuciones y Política de No Redistribución (`NOTICE.md`)
 
 Este proyecto (**Stadia Universal Firmware — SUF**) se distribuye bajo la licencia **MIT** ([LICENSE](./LICENSE)) para todo su código original y componentes de Zona 1 y Zona 2. A continuación se detallan las atribuciones SPDX de terceros, los límites estrictos de proceso y la política de no redistribución de binarios propietarios.
