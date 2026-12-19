@@ -101,8 +101,8 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate {
     private func checkPage() {
         let probe = """
             document.getElementById('mock-toggle')?.checked &&
-            document.getElementById('env-badge')?.textContent.includes('0.4.0-alpha') &&
-            document.getElementById('tel-fw')?.textContent === '0.4.0' &&
+            document.getElementById('env-badge')?.textContent.includes('0.5.0-alpha') &&
+            document.getElementById('tel-fw')?.textContent === '0.5.0' &&
             document.getElementById('panel-inputs')?.classList.contains('active') &&
             !document.getElementById('input-toggle')?.disabled
             """

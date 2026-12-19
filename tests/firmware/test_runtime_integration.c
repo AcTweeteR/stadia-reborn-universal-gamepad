@@ -796,7 +796,7 @@ static void test_scenario_a_usb_controls_battery_led(void) {
 
     uint8_t req[2] = { SUF_VENDOR_INFO_TELEMETRY, 0x00u }, resp[64];
     assert(suf_vendor_handle_packet(&rt.vendor, req, 2u, resp, sizeof(resp)) == 64u);
-    assert(resp[1] == 0u && resp[2] == 0u && resp[3] == 4u && resp[8] == 73u);
+    assert(resp[1] == 0u && resp[2] == 0u && resp[3] == 5u && resp[8] == 73u);
     assert(resp[40] == SUF_BT_STATE_NO_HCD && resp[46] == 0u && resp[47] == 0u);
     printf("[PASS] Scenario A: USB HID + controls + battery + LP5562\n");
 }

@@ -88,7 +88,7 @@ def test_vendor_packets_round_trip_all_ids() -> None:
 
     # 0xF0 info telemetry
     info = decode_info_response(dev.handle_packet(encode_info_get()))
-    assert info.fw_version == "0.4.0"
+    assert info.fw_version == "0.5.0"
     assert info.active_profile == "XINPUT"
     assert info.poll_rate_hz == 1000
     assert info.mic_muted is True

@@ -72,7 +72,7 @@ def main(destination):
     info = {
         "CFBundlePackageType": "APPL", "CFBundleIdentifier": "local.suf.studio",
         "CFBundleName": NAME, "CFBundleExecutable": "Studio",
-        "CFBundleShortVersionString": "0.4.0", "CFBundleVersion": "400",
+        "CFBundleShortVersionString": "0.5.0", "CFBundleVersion": "500",
         "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "13.0",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
     }
