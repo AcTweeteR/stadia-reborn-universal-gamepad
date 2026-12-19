@@ -715,7 +715,7 @@ class MockConfigDevice:
             payload = bytearray(struct.pack(
                 "<BBBBHBHhBBBB I",
                 0,
-                1,
+                4,
                 0,
                 PROFILE_NAMES.index(c.active_profile),
                 c.poll_rate_hz,

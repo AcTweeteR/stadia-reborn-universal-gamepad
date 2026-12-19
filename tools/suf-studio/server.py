@@ -104,7 +104,7 @@ _sp_mod = importlib.util.module_from_spec(_sp_spec)
 sys.modules["stadiacast_proto"] = _sp_mod
 _sp_spec.loader.exec_module(_sp_mod)
 
-APP_VERSION = "0.3.0-alpha"
+APP_VERSION = "0.4.0-alpha"
 MAX_IMAGE_BYTES = FLASH_SIZE
 
 BACKUP_REGIONS: dict[str, tuple[int, int]] = {

@@ -482,3 +482,12 @@ td.mono { font-family: var(--mono); font-size: 11px; word-break: break-word; }
   .input-sample { grid-template-columns: 1fr; }
   .input-monitor .card-head { flex-wrap: wrap; }
 }
+
+#mode-note {
+  margin: 0 0 1rem;
+  padding: .7rem 1rem;
+  border-left: 3px solid currentColor;
+  background: rgba(125, 137, 163, .12);
+  font-size: .92rem;
+}
+#panel-flasher article[hidden] { display: none; }

@@ -38,7 +38,7 @@
       <span data-i18n="tabInputs">Entradas</span>
     </button>
     <button type="button" class="tab active" data-tab="flasher" role="tab" aria-selected="true">
-      <span class="tab-num">01</span><span data-i18n="tabFlasher">Asistente Flash</span>
+      <span class="tab-num">01</span><span data-i18n="tabFlasher">Dispositivo e imágenes</span>
     </button>
     <button type="button" class="tab" data-tab="configurator" role="tab" aria-selected="false">
       <span class="tab-num">02</span><span data-i18n="tabConfig">Configurador</span>
@@ -54,6 +54,7 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <main class="container">
+    <p id="mode-note" role="status">Instalación desactivada.</p>
     <section id="panel-inputs" class="tab-panel" role="tabpanel">
       <article class="card input-monitor">
         <div class="card-head">
@@ -94,7 +95,7 @@
             </div>
             <button type="button" class="btn secondary" id="btn-detect" data-i18n="btnScan">Detectar</button>
           </div>
-          <p class="muted" data-i18n="step1Desc">Comprueba el modo USB y la revisión PVT/DVT antes de escribir en NOR flash.</p>
+          <p class="muted" data-i18n="step1Desc">Consulta el modo USB y la revisión de placa. La instalación está desactivada.</p>
           <div id="device-list" class="stack-list"></div>
         </article>
 
@@ -103,7 +104,7 @@
           <div class="card-head">
             <div>
               <span class="step-tag" data-i18n="step2Tag">PASO 2</span>
-              <h2 data-i18n="step2Title">Backup y Desbloqueo HAB</h2>
+              <h2 data-i18n="step2Title">Simulación de respaldo y desbloqueo</h2>
             </div>
           </div>
           <div class="row-gap">
@@ -126,8 +127,8 @@
           </div>
           <div class="divider"></div>
           <div class="callout warn">
-            <strong data-i18n="unlockWarnTitle">Aviso irreversible — FIELD_RETURN</strong>
-            <p data-i18n="unlockWarnText">El desbloqueo permanente quema el eFuse FIELD_RETURN de forma irreversible. Si HAB ya está OPEN se omite automáticamente. Usa ROMC temporal si solo vas a probar.</p>
+            <strong data-i18n="unlockWarnTitle">Solo simulación</strong>
+            <p data-i18n="unlockWarnText">La opción permanente sería irreversible en un mando real. En esta versión solo modifica un dispositivo simulado.</p>
           </div>
           <div class="row-gap">
             <label class="check-line">
@@ -140,7 +141,7 @@
             </label>
           </div>
           <label class="field" id="reopen-wrap">
-            <span data-i18n="reopenLabel">Escribe REOPEN para confirmar quema permanente</span>
+            <span data-i18n="reopenLabel">Escribe REOPEN para ensayar la confirmación</span>
             <input type="text" id="unlock-confirm" placeholder="REOPEN" autocomplete="off">
           </label>
           <div class="btn-row">
@@ -177,7 +178,7 @@
           <div class="card-head">
             <div>
               <span class="step-tag" data-i18n="step4Tag">PASO 4</span>
-              <h2 data-i18n="step4Title">Flash, Self-Check y Slot B</h2>
+              <h2 data-i18n="step4Title">Pruebas de imagen y recuperación</h2>
             </div>
           </div>
           <div class="row-gap">
@@ -203,7 +204,7 @@
           </div>
           <div class="btn-row wrap">
             <button type="button" class="btn secondary" id="btn-flash-dry" data-i18n="btnFlashDry">Dry-Run Flash</button>
-            <button type="button" class="btn primary" id="btn-flash-run" data-i18n="btnFlashRun">Flashear</button>
+            <button type="button" class="btn primary" id="btn-flash-run" data-i18n="btnFlashRun">Simular instalación</button>
             <button type="button" class="btn secondary" id="btn-selfcheck" data-i18n="btnSelfcheck">Self-Check</button>
             <button type="button" class="btn secondary" id="btn-slot-b-dry" data-i18n="btnSlotBDry">Simular Slot B</button>
             <button type="button" class="btn danger-soft" id="btn-slot-b-run" data-i18n="btnSlotBRun">Recuperar Slot B</button>

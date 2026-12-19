@@ -3,9 +3,13 @@ from importlib import metadata
 import os
 from pathlib import Path
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
+import tempfile
+
+from smoke_macos import check_engine
 
 
 STUDIO = Path(__file__).resolve().parent
@@ -57,18 +61,37 @@ def main(destination):
         "--add-data", f"{STUDIO.parent / 'wifi-companion/STADIACAST-LICENSE.txt'}:wifi-companion",
         str(STUDIO / "app.py"),
     ], env=build_env, check=True)
-    bundle = dist / NAME
+    bundle = destination / NAME
+    app = bundle / (NAME + ".app")
+    contents = app / "Contents"
+    resources = contents / "Resources"
+    binaries = contents / "MacOS"
+    binaries.mkdir(parents=True)
+    resources.mkdir()
+    (dist / NAME).rename(resources / "engine")
+    info = {
+        "CFBundlePackageType": "APPL", "CFBundleIdentifier": "local.suf.studio",
+        "CFBundleName": NAME, "CFBundleExecutable": "Studio",
+        "CFBundleShortVersionString": "0.4.0", "CFBundleVersion": "400",
+        "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "13.0",
+        "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
+    }
+    (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+    subprocess.run([
+        "/usr/bin/xcrun", "swiftc", "-O", "-parse-as-library", "-target", "arm64-apple-macosx13.0",
+        str(STUDIO / "Studio.swift"), "-o", str(binaries / "Studio")
+    ], check=True)
     shutil.copyfile(PROJECT / "LICENSE", bundle / "LICENSE-SUF")
     collect_licenses(bundle / "Third-party licenses")
-    for launcher, flag in (("Abrir SUF Studio", ""), ("Simulación SUF Studio", " --mock")):
-        path = bundle / (launcher + ".command")
-        path.write_text(
-            '#!/bin/bash\nset -euo pipefail\ncd -- "$(dirname "$0")"\n'
-            f'exec "./{NAME}"{flag} "$@"\n', encoding="utf-8",
-        )
-        path.chmod(0o755)
     shutil.copyfile(STUDIO / "PORTABLE_ES.md", bundle / "LEEME.md")
-    subprocess.run(["/usr/bin/codesign", "--verify", "--strict", str(bundle / NAME)], check=True)
+    shutil.copyfile(STUDIO.parent / "wifi-companion/STADIACAST-LICENSE.txt", bundle / "LICENSE-StadiaCast")
+    subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(app)], check=True)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+    for mock in (True, False):
+        check_engine(resources / "engine" / NAME, mock)
+    with tempfile.TemporaryDirectory() as home:
+        subprocess.run([str(binaries / "Studio"), "--smoke"], check=True, timeout=40,
+                       env={**os.environ, "HOME": home})
     subprocess.run([
         "/usr/bin/ditto", "-c", "-k", "--keepParent", str(bundle),
         str(destination / "SUF-Studio-macOS-arm64.zip"),

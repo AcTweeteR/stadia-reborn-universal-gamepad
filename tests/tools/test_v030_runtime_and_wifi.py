@@ -218,7 +218,7 @@ def test_studio_v030_bt_audio_and_wifi_frame_endpoints(tmp_path: Path) -> None:
     client = TestClient(app, base_url="http://127.0.0.1", headers={"X-SUF-Studio": "1"})
 
     health = client.get("/api/health").json()
-    assert health["version"] == "0.3.0-alpha"
+    assert health["version"] == "0.4.0-alpha"
     assert health["installation_allowed"] is False
 
     bt = client.get("/api/bt/status").json()

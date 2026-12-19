@@ -20,26 +20,28 @@ const I18N = {
     inputChoose: "Seleccionar…",
     invertAxes: "Invertir ejes",
     mockMode: "Modo Demo",
+    modeSim: "Simulación sin mando · Los cambios solo afectan al dispositivo virtual.",
+    modeDiag: "Diagnóstico USB · Solo lectura. La instalación y el desbloqueo están desactivados.",
     checking: "Verificando…",
-    tabFlasher: "Asistente Flash",
+    tabFlasher: "Dispositivo e imágenes",
     tabConfig: "Configurador",
     tabHw: "Audio, Háptica y LED",
     tabDiag: "Diagnóstico",
     step1Tag: "PASO 1",
     step1Title: "Detección y Revisión",
-    step1Desc: "Comprueba el modo USB y la revisión PVT/DVT antes de escribir en NOR flash.",
+    step1Desc: "Consulta el modo USB y la revisión de placa. La instalación está desactivada.",
     btnScan: "Detectar",
     step2Tag: "PASO 2",
-    step2Title: "Backup y Desbloqueo HAB",
+    step2Title: "Simulación de respaldo y desbloqueo",
     backupRegion: "Región de respaldo",
     serialLabel: "Serie (opcional)",
     btnDryRun: "Simular Backup",
     btnBackupRun: "Ejecutar Backup",
-    unlockWarnTitle: "Aviso irreversible — FIELD_RETURN",
-    unlockWarnText: "El desbloqueo permanente quema el eFuse FIELD_RETURN de forma irreversible. Si HAB ya está OPEN se omite automáticamente. Usa ROMC temporal si solo vas a probar.",
+    unlockWarnTitle: "Solo simulación",
+    unlockWarnText: "La opción permanente sería irreversible en un mando real. En esta versión solo modifica un dispositivo simulado.",
     unlockPerm: "Modo permanente (eFuse)",
     unlockSimOpen: "Simular ya abierto",
-    reopenLabel: "Escribe REOPEN para confirmar quema permanente",
+    reopenLabel: "Escribe REOPEN para ensayar la confirmación",
     btnUnlockDry: "Simular Unlock",
     btnUnlockRun: "Desbloquear",
     step3Tag: "PASO 3",
@@ -48,11 +50,11 @@ const I18N = {
     btnPickFile: "Subir .bin",
     btnInspect: "Inspeccionar",
     step4Tag: "PASO 4",
-    step4Title: "Flash, Self-Check y Slot B",
+    step4Title: "Pruebas de imagen y recuperación",
     slotLabel: "Slot destino",
     selfcheckProfile: "Perfil Self-Check",
     btnFlashDry: "Dry-Run Flash",
-    btnFlashRun: "Flashear",
+    btnFlashRun: "Simular instalación",
     btnSelfcheck: "Self-Check",
     btnSlotBDry: "Simular Slot B",
     btnSlotBRun: "Recuperar Slot B",
@@ -184,26 +186,28 @@ const I18N = {
     inputChoose: "Select…",
     invertAxes: "Invert axes",
     mockMode: "Demo Mode",
+    modeSim: "Simulation · Changes only affect the virtual controller.",
+    modeDiag: "USB diagnostics · Read only. Installation and unlocking are disabled.",
     checking: "Checking…",
-    tabFlasher: "Flasher Wizard",
+    tabFlasher: "Device & images",
     tabConfig: "Configurator",
     tabHw: "Audio, Haptics & LED",
     tabDiag: "Diagnostics",
     step1Tag: "STEP 1",
     step1Title: "Detection & Revision",
-    step1Desc: "Verify USB mode and PVT/DVT serial revision before writing NOR flash.",
+    step1Desc: "Check the USB mode and board revision. Installation is disabled.",
     btnScan: "Scan",
     step2Tag: "STEP 2",
-    step2Title: "Backup & HAB Unlock",
+    step2Title: "Backup and unlock simulation",
     backupRegion: "Backup region",
     serialLabel: "Serial (optional)",
     btnDryRun: "Dry-Run Backup",
     btnBackupRun: "Run Backup",
-    unlockWarnTitle: "Irreversible warning — FIELD_RETURN",
-    unlockWarnText: "Permanent unlock irreversibly burns the FIELD_RETURN eFuse. Automatically skipped if HAB is already OPEN. Use temporary ROMC when testing.",
+    unlockWarnTitle: "Simulation only",
+    unlockWarnText: "A permanent unlock would be irreversible on a real controller. This build only changes a simulated device.",
     unlockPerm: "Permanent mode (eFuse)",
     unlockSimOpen: "Simulate already OPEN",
-    reopenLabel: "Type REOPEN to confirm permanent burn",
+    reopenLabel: "Type REOPEN to rehearse confirmation",
     btnUnlockDry: "Dry-Run Unlock",
     btnUnlockRun: "Unlock",
     step3Tag: "STEP 3",
@@ -212,11 +216,11 @@ const I18N = {
     btnPickFile: "Upload .bin",
     btnInspect: "Inspect",
     step4Tag: "STEP 4",
-    step4Title: "Flash, Self-Check & Slot B",
+    step4Title: "Image and recovery checks",
     slotLabel: "Target slot",
     selfcheckProfile: "Self-Check Profile",
     btnFlashDry: "Dry-Run Flash",
-    btnFlashRun: "Flash",
+    btnFlashRun: "Simulate install",
     btnSelfcheck: "Self-Check",
     btnSlotBDry: "Dry-Run Slot B",
     btnSlotBRun: "Recover Slot B",
@@ -400,6 +404,7 @@ function setLang(lang) {
 
 function updateStatusPill() {
   const pill = $("conn-pill");
+  $("mode-note").textContent = t(state.mock ? "modeSim" : "modeDiag");
   if (state.mock) {
     pill.textContent = t("connMock");
     pill.className = "status-pill mock";
@@ -548,7 +553,10 @@ async function loadHealth() {
     state.mock = Boolean(h.mock_mode);
     $("mock-toggle").checked = state.mock;
     $("mock-toggle").disabled = true;
-    if (!state.mock) {
+    if (state.mock) {
+      document.querySelector('[data-tab="inputs"]').click();
+    } else {
+      $("btn-unlock-run").closest("article").hidden = true;
       document.querySelectorAll('button[id^="btn-"]').forEach(btn => {
         if (!/detect|inspect|selfcheck|history|wifi/.test(btn.id)) btn.disabled = true;
       });
