@@ -132,19 +132,28 @@ class HidTransport:
 class UsbTransport:
     """PyUSB vendor control transport for OEM 18D1:9400 serial/FW/battery queries."""
 
-    def __init__(self, vid: int = VID_GOOGLE, pid: int = PID_STADIA_OEM) -> None:
+    def __init__(self, vid: int = VID_GOOGLE, pid: int = PID_STADIA_OEM, *, serial: str | None = None) -> None:
         self.vid = vid
         self.pid = pid
+        self.serial = serial
         self._dev = None
 
     def open(self) -> None:
         usb_core = _import_usb()
         try:
-            dev = usb_core.find(idVendor=self.vid, idProduct=self.pid)
+            candidates = usb_core.find(find_all=True, idVendor=self.vid, idProduct=self.pid)
+            matches = []
+            for candidate in candidates:
+                try:
+                    if self.serial is None or str(candidate.serial_number or "") == self.serial:
+                        matches.append(candidate)
+                except (OSError, ValueError):
+                    continue
+            if len(matches) != 1:
+                raise TransportError("PyUSB device identity is missing or ambiguous.")
+            dev = matches[0]
         except Exception as exc:
             raise TransportError(f"PyUSB backend error: {exc}") from exc
-        if dev is None:
-            raise TransportError(f"USB device {self.vid:04X}:{self.pid:04X} not found.")
         self._dev = dev
 
     def close(self) -> None:
@@ -222,10 +231,11 @@ class DeviceDetector:
 
     @staticmethod
     def _enrich_oem(dev: DetectedDevice) -> None:
+        # A VID/PID shared by several controllers cannot join two backends.
+        if not dev.serial:
+            return
         try:
-            with UsbTransport(dev.vid, dev.pid) as usb:
-                if not dev.serial:
-                    dev.serial = usb.read_serial()
+            with UsbTransport(dev.vid, dev.pid, serial=dev.serial) as usb:
                 dev.fw_build = usb.read_fw_build()
                 dev.battery_pct = usb.read_battery_pct()
         except Exception:
