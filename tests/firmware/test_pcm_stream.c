@@ -174,4 +174,3 @@ int main(void) {
     test_uac_bridge();
     return 0;
 }
-

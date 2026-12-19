@@ -134,4 +134,3 @@ size_t suf_uac_feedback(const suf_uac_bridge_t *bridge, bool uac2, uint8_t *dst,
     }
     return bytes;
 }
-
