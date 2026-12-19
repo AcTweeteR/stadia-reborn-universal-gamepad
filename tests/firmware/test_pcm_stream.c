@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <string.h>
 
-#include "../../firmware/audio/pcm_stream.h"
+#include "../../firmware/audio/uac_bridge.h"
 #include "../../firmware/audio/ts3a227e.h"
 
 static void test_playback(suf_pcm_stream_t *stream) {
@@ -101,12 +101,77 @@ static void test_reference_vectors(void) {
     }
 }
 
+static void test_uac_bridge(void) {
+    suf_uac_bridge_t bridge;
+    uint8_t in[98];
+    const uint8_t out[] = {0x11, 0x11, 0xff, 0xff};
+    const int16_t samples[256] = {0x1234, -1};
+    suf_pcm_stereo_t speaker[1];
+    suf_uac_init(&bridge);
+    assert(!suf_uac_set_alt(&bridge, false, 2));
+    assert(suf_uac_submit_out(&bridge, out, sizeof out) == 0);
+    assert(suf_uac_set_alt(&bridge, false, 1));
+    assert(suf_uac_submit_out(&bridge, out, sizeof out) == sizeof out);
+    assert(suf_uac_playback(&bridge, speaker, 1) == 1);
+    assert(speaker[0].left == 0x1111 && speaker[0].right == -1);
+
+    assert(!suf_uac_allow_capture(&bridge, true));
+    assert(suf_uac_set_alt(&bridge, true, 1));
+    assert(suf_uac_capture_token(&bridge) == 0);
+    assert(suf_uac_submit_capture(&bridge, 0, samples, 2) == 0);
+    assert(suf_uac_allow_capture(&bridge, true));
+    uint32_t first = suf_uac_capture_token(&bridge);
+    assert(first != 0);
+
+    /* SOF and board frame totals wrap independently. The device clock
+     * completes 48.5 samples/USB-frame over the measurement window. */
+    suf_uac_measure(&bridge, UINT32_MAX - 127u, UINT32_MAX, UINT32_MAX - 3u);
+    assert(suf_uac_feedback(&bridge, false, in, sizeof in) == 0);
+    suf_uac_measure(&bridge, 0, 6207, 6204);
+    const uint8_t feedback1[] = {0, 0x20, 0x0c};
+    const uint8_t feedback2[] = {0, 0x80, 0x30, 0};
+    assert(suf_uac_feedback(&bridge, true, in, 3) == 0);
+    assert(suf_uac_feedback(&bridge, false, in, sizeof in) == sizeof feedback1);
+    assert(!memcmp(feedback1, in, sizeof feedback1));
+    assert(suf_uac_feedback(&bridge, true, in, sizeof in) == sizeof feedback2);
+    assert(!memcmp(feedback2, in, sizeof feedback2));
+
+    assert(suf_uac_submit_capture(&bridge, first, samples, 256) == 256);
+    assert(suf_uac_capture_in(&bridge, 1, in, sizeof in) == 96);
+    assert(in[0] == 0x34 && in[1] == 0x12 && in[2] == 0xff && in[3] == 0xff);
+    assert(suf_uac_capture_in(&bridge, 1, in, sizeof in) == 0);
+    assert(suf_uac_capture_in(&bridge, 2, in, sizeof in) == 98);
+    assert(suf_uac_capture_in(&bridge, 5, in, sizeof in) == 96);
+    assert(suf_uac_capture_in(&bridge, 6, in, sizeof in) == 98);
+    assert(suf_uac_capture_in(&bridge, 5, in, sizeof in) == 0);
+    assert(suf_uac_allow_capture(&bridge, false));
+    assert(suf_uac_capture_in(&bridge, 7, in, sizeof in) == 0);
+    assert(suf_uac_allow_capture(&bridge, true));
+    assert(suf_uac_capture_token(&bridge) != first);
+    assert(suf_uac_submit_capture(&bridge, first, samples, 2) == 0);
+    assert(suf_uac_capture_in(&bridge, 8, in, sizeof in) == 0);
+
+    /* Capture alternate setting or permission must not touch playback. */
+    assert(suf_uac_submit_out(&bridge, out, sizeof out) == sizeof out);
+    assert(suf_uac_set_alt(&bridge, true, 0));
+    assert(suf_uac_playback(&bridge, speaker, 1) == 1);
+    assert(suf_uac_capture_token(&bridge) == 0);
+    suf_uac_measure(&bridge, 128, 6207, 6204);
+    assert(suf_uac_feedback(&bridge, false, in, sizeof in) == 0);
+    assert(suf_uac_submit_out(&bridge, out, sizeof out) == sizeof out);
+    suf_uac_disconnect(&bridge);
+    assert(suf_uac_playback(&bridge, speaker, 1) == 0);
+    assert(suf_uac_set_alt(&bridge, false, 1));
+    assert(suf_uac_playback(&bridge, speaker, 1) == 0);
+}
+
 int main(void) {
     suf_pcm_stream_t stream;
     suf_pcm_init(&stream);
     test_playback(&stream);
     test_capture(&stream);
     test_reference_vectors();
+    test_uac_bridge();
     return 0;
 }
 
