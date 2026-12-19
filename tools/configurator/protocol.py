@@ -6,6 +6,7 @@ Matches firmware/profiles/profile_suf_vendor.c and firmware/core/suf_types.h byt
 from __future__ import annotations
 
 import json
+import dataclasses
 import struct
 from dataclasses import asdict, dataclass, field
 from enum import IntEnum
@@ -152,6 +153,8 @@ class DeviceTelemetry:
     usb_uac_enabled: bool
     volume: int
     uptime_ms: int
+    gauge_valid: bool | None = None
+    charger_valid: bool | None = None
 
     @property
     def fw_version(self) -> str:
@@ -162,6 +165,7 @@ class DeviceTelemetry:
 class SufConfig:
     active_profile: str = "XINPUT"
     poll_rate_hz: int = 1000
+    axis_invert_mask: int = 0
     stick_dz_left: int = 1600
     stick_dz_right: int = 1600
     stick_dz_mode: str = "CIRCULAR"
@@ -194,6 +198,7 @@ class SufConfig:
         _check_enum("active_profile", self.active_profile, PROFILE_NAMES)
         if not _is_strict_int(self.poll_rate_hz) or self.poll_rate_hz not in POLL_RATES:
             raise ProtocolError(f"poll_rate_hz must be one of {POLL_RATES}, got {self.poll_rate_hz!r}.")
+        _check_int("axis_invert_mask", self.axis_invert_mask, 0, 15)
         _check_int("stick_dz_left", self.stick_dz_left, 0, 15000)
         _check_int("stick_dz_right", self.stick_dz_right, 0, 15000)
         _check_enum("stick_dz_mode", self.stick_dz_mode, DZ_MODE_NAMES)
@@ -318,6 +323,8 @@ def decode_info_response(packet: bytes) -> DeviceTelemetry:
         usb_uac_enabled=bool(audio_flags & 0x04),
         volume=volume,
         uptime_ms=uptime_ms,
+        gauge_valid=bool(bat_flags & 0x08) if (fw_major, fw_minor) >= (0, 2) else None,
+        charger_valid=bool(bat_flags & 0x10) if (fw_major, fw_minor) >= (0, 2) else None,
     )
 
 
@@ -368,7 +375,7 @@ def encode_stick_config_set(cfg: SufConfig) -> bytes:
         *cfg.trig_idle_adc,
         *cfg.trig_full_adc,
     )
-    return _pad(body)
+    return _pad(body + bytes((0x80 | cfg.axis_invert_mask,)))
 
 
 def decode_stick_config_response(packet: bytes) -> dict[str, Any]:
@@ -380,6 +387,7 @@ def decode_stick_config_response(packet: bytes) -> dict[str, Any]:
     if curve >= len(CURVE_NAMES):
         raise ProtocolError(f"Invalid stick_curve index {curve}.")
     return {
+        "axis_invert_mask": _check_int("axis_invert_mask", packet[39], 0, 15),
         "stick_dz_left": vals[0],
         "stick_dz_right": vals[1],
         "stick_dz_mode": DZ_MODE_NAMES[dz_mode],
@@ -607,23 +615,24 @@ class MockConfigDevice:
                     or not (10 <= prec <= 100) or tdz_l > 30000 or tdz_r > 30000
                 ):
                     return self._resp(rid, VENDOR_ERR_ARG)
-                c.stick_dz_left, c.stick_dz_right = dz_l, dz_r
-                c.stick_dz_mode = DZ_MODE_NAMES[dz_m]
-                c.stick_curve = CURVE_NAMES[curve]
-                c.stick_sens_left, c.stick_sens_right = sens_l, sens_r
-                c.precision_scale_pct = prec
-                c.trig_dz_left, c.trig_dz_right = tdz_l, tdz_r
-                centers = list(vals[9:13])
-                spans = list(vals[13:17])
-                for i in range(4):
-                    if centers[i] <= 4095 and 100 <= spans[i] <= 4095:
-                        c.stick_center[i] = centers[i]
-                        c.stick_halfspan[i] = spans[i]
-                tidle, tfull = list(vals[17:19]), list(vals[19:21])
-                for i in range(2):
-                    if tidle[i] <= 4095 and tfull[i] <= 4095 and tidle[i] != tfull[i]:
-                        c.trig_idle_adc[i] = tidle[i]
-                        c.trig_full_adc[i] = tfull[i]
+                centers, spans = vals[9:13], vals[13:17]
+                tidle, tfull = vals[17:19], vals[19:21]
+                extension = req[39] if len(req) >= 40 else 0
+                if extension and extension & 0xf0 != 0x80:
+                    return self._resp(rid, VENDOR_ERR_ARG)
+                mask = extension & 0xf if extension else c.axis_invert_mask
+                try:
+                    candidate = dataclasses.replace(
+                        c, stick_dz_left=dz_l, stick_dz_right=dz_r,
+                        stick_dz_mode=DZ_MODE_NAMES[dz_m], stick_curve=CURVE_NAMES[curve],
+                        stick_sens_left=sens_l, stick_sens_right=sens_r,
+                        precision_scale_pct=prec, trig_dz_left=tdz_l, trig_dz_right=tdz_r,
+                        axis_invert_mask=mask, stick_center=list(centers),
+                        stick_halfspan=list(spans), trig_idle_adc=list(tidle), trig_full_adc=list(tfull),
+                    ).validate()
+                except ProtocolError:
+                    return self._resp(rid, VENDOR_ERR_ARG)
+                self.config = c = candidate
             payload = struct.pack(
                 "<HHBBBBBHH4H4H2H2H",
                 c.stick_dz_left,
@@ -640,7 +649,7 @@ class MockConfigDevice:
                 *c.trig_idle_adc,
                 *c.trig_full_adc,
             )
-            return self._resp(rid, payload=payload)
+            return self._resp(rid, payload=payload + bytes((c.axis_invert_mask,)))
 
         if rid == ReportId.REMAP:
             if op == VENDOR_OP_SET:
@@ -753,13 +762,19 @@ class SufConfigClient:
 
     def write_config(self, cfg: SufConfig, *, save: bool = False) -> SufConfig:
         cfg.validate()
-        decode_profile_rate_response(self._transact(encode_profile_rate_set(cfg.active_profile, cfg.poll_rate_hz)))
-        decode_stick_config_response(self._transact(encode_stick_config_set(cfg)))
-        decode_remap_response(self._transact(encode_remap_set(cfg)))
-        decode_hw_options_response(self._transact(encode_hw_options_set(cfg)))
+        stick = decode_stick_config_response(self._transact(encode_stick_config_set(cfg)))
+        if stick["axis_invert_mask"] != cfg.axis_invert_mask:
+            raise ProtocolError("The controller did not apply the requested axis inversion.")
+        remap = decode_remap_response(self._transact(encode_remap_set(cfg)))
+        hw = decode_hw_options_response(self._transact(encode_hw_options_set(cfg)))
+        # A profile/rate change can disconnect this HID path after its ACK.
+        profile, rate = decode_profile_rate_response(
+            self._transact(encode_profile_rate_set(cfg.active_profile, cfg.poll_rate_hz))
+        )
+        applied = SufConfig(active_profile=profile, poll_rate_hz=rate, **stick, **remap, **hw).validate()
         if save:
             self.save()
-        return self.read_config()
+        return applied
 
     def self_test(self, left: int, right: int, duration_ms: int = 300, led_pattern: int = 0) -> bool:
         return decode_self_test_response(self._transact(encode_self_test(left, right, duration_ms, led_pattern)))

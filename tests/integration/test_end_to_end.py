@@ -151,3 +151,11 @@ def test_campaign_read_only():
     assert not report["installation_allowed"] and not report["identity_verified"]
     assert report["interfaces"][0]["vid_pid"] == "18D1:9400"
     assert "990101234567" not in json.dumps(report)
+
+
+@pytest.mark.parametrize(("name", "vector"), [("suf-ram.bin", 0), ("suf-xip.bin", 0x800)])
+def test_suf_images_reject_modified_vectors(name, vector):
+    image = bytearray((ROOT / "firmware/build" / name).read_bytes())
+    # XIP alpha.audit1 and later place their vector table at 0x800.
+    image[vector + 4] ^= 1
+    assert inspect_firmware_image(image).errors

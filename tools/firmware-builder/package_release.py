@@ -35,8 +35,8 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def build_release(version: str = "0.1.0-alpha.audit1") -> Path:
-    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+-alpha[.]audit[0-9]+", version):
+def build_release(version: str = "0.2.0-alpha") -> Path:
+    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+-alpha(?:[.]audit[0-9]+)?", version):
         raise ValueError("Use an experimental audit identifier")
 
     subprocess.run(
@@ -92,5 +92,5 @@ def build_release(version: str = "0.1.0-alpha.audit1") -> Path:
 
 
 if __name__ == "__main__":
-    ver = sys.argv[1] if len(sys.argv) > 1 else "0.1.0-alpha.audit1"
+    ver = sys.argv[1] if len(sys.argv) > 1 else "0.2.0-alpha"
     build_release(ver)

@@ -321,6 +321,23 @@ def inspect_firmware_image(data: bytes) -> ImageInfo:
     if ivt is None and build_info is None and target_slot == "unknown":
         errors.append("No valid NXP IVT, Google BuildInfo, or recognized target slot Reset_Handler found.")
 
+    is_suf_xip = bool(build_info and (build_info.target_hint or "").startswith("SUF-"))
+    is_suf_ram = bool(ivt and ivt.offset == 0x400 and ivt.self_addr == DTCM_BASE + 0x400
+                      and not any((ivt.boot_data, ivt.dcd, ivt.csf)))
+    if is_suf_xip or is_suf_ram:
+        base, vec, ivt_offset = (APP_A_ADDR, 0x800, 0) if is_suf_xip else (DTCM_BASE, 0, 0x400)
+        if len(data) >= vec + 174 * 4:
+            initial_sp, reset_handler = struct.unpack_from("<2I", data, vec)
+            vector_ok = (initial_sp == DTCM_BASE + DTCM_SIZE
+                         and reset_handler % 2 == 1
+                         and base + vec + 174 * 4 <= reset_handler - 1 < base + size)
+        else:
+            vector_ok = False
+        if not (vector_ok and ivt and ivt.offset == ivt_offset
+                and ivt.self_addr == base + ivt_offset and ivt.entry == reset_handler
+                and not any((ivt.boot_data, ivt.dcd, ivt.csf))):
+            errors.append("Experimental SUF image has inconsistent IVT or vectors.")
+
     return ImageInfo(
         size=size,
         sha256=digest,
