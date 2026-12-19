@@ -110,6 +110,40 @@ static void test_failures(void) {
     assert(boot.error == SUF_HCI_ERROR_TX);
 }
 
+static void test_reset_response_validation(void) {
+    radio_t radio = {0};
+    suf_hci_boot_t boot;
+    const uint8_t extra_reset_byte[] = {4, 0x0e, 5, 1, 3, 0x0c, 0, 0x55};
+    assert(suf_hci_boot_begin(&boot, tx, &radio, hcd, sizeof(hcd), 0));
+    suf_hci_boot_tick(&boot, 0);
+    suf_hci_boot_receive(&boot, extra_reset_byte, sizeof extra_reset_byte, 1);
+    assert(boot.state == SUF_HCI_BOOT_FAILED && boot.error == SUF_HCI_ERROR_RESPONSE);
+    suf_hci_boot_tick(&boot, 1000);
+    assert(radio.writes == 1);
+
+    const uint8_t final_batch[] = {4, 0x0e, 4, 1, 3, 0x0c, 0,
+                                  4, 0x10, 1, 0x42};
+    for (size_t split = 0; split < 7; ++split) {
+        radio = (radio_t){0};
+        assert(suf_hci_boot_begin(&boot, tx, &radio, hcd, sizeof(hcd), 0));
+        /* Drive the complete synthetic bootstrap up to its final Reset. */
+        suf_hci_boot_tick(&boot, 0);
+        reply(&boot, 0x0c03, 1, 0, 1, 0);
+        suf_hci_boot_tick(&boot, 2);
+        reply(&boot, 0xfc2e, 1, 0, 3, 0);
+        suf_hci_boot_tick(&boot, 54);
+        reply(&boot, 0xfc4c, 1, 0, 55, 0);
+        suf_hci_boot_tick(&boot, 56);
+        reply(&boot, 0xfc4e, 1, 0, 57, 0);
+        suf_hci_boot_tick(&boot, 308);
+        assert(boot.state == SUF_HCI_BOOT_RESET_PATCHED && radio.writes == 5);
+        suf_hci_boot_receive(&boot, final_batch, split, 309);
+        suf_hci_boot_receive(&boot, final_batch + split, sizeof final_batch - split, 310);
+        assert(boot.state == SUF_HCI_BOOT_FAILED);
+        assert(boot.error == SUF_HCI_ERROR_CONTROLLER && boot.status == 0x42);
+    }
+}
+
 static void on_packet(void *ctx, uint8_t type, const uint8_t *p, size_t len) {
     unsigned *count = ctx;
     switch ((*count)++) {
@@ -183,6 +217,7 @@ static void test_acl(void) {
 int main(void) {
     test_bootstrap();
     test_failures();
+    test_reset_response_validation();
     test_framing();
     test_acl();
     puts("Synthetic H4, PatchRAM and ACL tests passed");

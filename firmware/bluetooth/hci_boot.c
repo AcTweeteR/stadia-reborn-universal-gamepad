@@ -117,13 +117,14 @@ static void complete(suf_hci_boot_t *boot) {
 
 static void receive_packet(void *arg, uint8_t type, const uint8_t *event, size_t len) {
     suf_hci_boot_t *boot = arg;
-    if (type != SUF_H4_EVENT || boot->state >= SUF_HCI_BOOT_READY) return;
+    if (type != SUF_H4_EVENT || boot->state == SUF_HCI_BOOT_FAILED) return;
     if (event[0] == HCI_EVT_HARDWARE_ERROR) {
         if (len == 3u) boot->status = event[2];
         fail(boot, len == 3u ? SUF_HCI_ERROR_CONTROLLER : SUF_HCI_ERROR_RESPONSE);
         return;
     }
-    if (event[0] != HCI_EVT_COMPLETE && event[0] != HCI_EVT_STATUS) return;
+    if (boot->state == SUF_HCI_BOOT_READY ||
+        (event[0] != HCI_EVT_COMPLETE && event[0] != HCI_EVT_STATUS)) return;
 
     bool is_complete = event[0] == HCI_EVT_COMPLETE;
     if ((is_complete && len < 5u) || (!is_complete && len != 6u)) {
@@ -144,7 +145,9 @@ static void receive_packet(void *arg, uint8_t type, const uint8_t *event, size_t
         fail(boot, SUF_HCI_ERROR_RESPONSE);
         return;
     }
-    if (is_complete && len < 6u) {
+    /* Core HCI_Reset returns one octet of Status. Vendor commands can
+     * have extra return parameters, but must at least return Status. */
+    if (is_complete && (len < 6u || (opcode == HCI_OP_RESET && len != 6u))) {
         fail(boot, SUF_HCI_ERROR_RESPONSE);
         return;
     }
@@ -158,6 +161,11 @@ static void receive_packet(void *arg, uint8_t type, const uint8_t *event, size_t
     if (is_complete) complete(boot);
 }
 
+/* After this call returns READY, the runtime then owns boot->rx, including
+ * any partial H4 frame at the end of the batch. Do not reset the parser or
+ * keep using this bootstrap entry point. Complete non-error packets in the
+ * last bootstrap batch are ignored; start runtime HCI traffic only after
+ * taking ownership. A complete Hardware Error still invalidates READY. */
 void suf_hci_boot_receive(suf_hci_boot_t *boot, const uint8_t *data,
                           size_t size, uint32_t now_ms) {
     if (!boot || boot->state == SUF_HCI_BOOT_IDLE ||
