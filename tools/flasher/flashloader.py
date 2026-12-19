@@ -6,7 +6,7 @@ import struct
 import threading
 from typing import Callable
 
-from .safety import validate_write_range
+from .safety import SafetyError, validate_write_range
 from .transport import HidLike, TransportError, MockTransport
 from .usb_ids import (
     FIELD_RETURN_MASK,
@@ -139,6 +139,12 @@ class FlashloaderClient:
         for off in range(0, len(data), chunk_size):
             self._send_data(data[off : off + chunk_size])
         self._expect_ok("WriteMemory(data)")
+
+    def verify_memory(self, addr: int, expected: bytes) -> None:
+        for offset in range(0, len(expected), 4096):
+            chunk = expected[offset:offset + 4096]
+            if self.read_memory(addr + offset, len(chunk)) != chunk:
+                raise SafetyError(f"Readback mismatch at 0x{addr + offset:08X}.")
 
     def read_memory(self, addr: int, length: int, memory_id: int = 0) -> bytes:
         if length <= 0:

@@ -15,6 +15,7 @@ from .usb_ids import (
     EXPECTED_DIGPROG_VALUE,
     FIELD_RETURN_MASK,
     FLASH_BASE,
+    DTCM_BASE, DTCM_SIZE,
     FLEXSPI_INTR,
     FLEXSPI_IPCR0,
     FLEXSPI_IPCR1,
@@ -263,6 +264,7 @@ class MockTransport:
         # Sparse flash backing store defaulting to 0xFF (erased NOR).
         self.flash_pages: dict[int, bytearray] = {}
         self.flash_size = flash_size
+        self.dtcm = bytearray(DTCM_SIZE)
         self.reset_called = False
         self.jumped_to: int | None = None
         self.erased_regions: list[tuple[int, int]] = []
@@ -418,6 +420,8 @@ class MockTransport:
                 if op == "write":
                     if FLASH_BASE <= addr < FLASH_BASE + self.flash_size:
                         self.seed_flash(addr, blob)
+                    elif DTCM_BASE <= addr and addr + len(blob) <= DTCM_BASE + DTCM_SIZE:
+                        self.dtcm[addr - DTCM_BASE:addr - DTCM_BASE + len(blob)] = blob
                     elif len(blob) == 4:
                         val = struct.unpack("<I", blob)[0]
                         self.registers[addr] = val
@@ -466,6 +470,8 @@ class MockTransport:
             addr, length = params[0], params[1]
             if FLASH_BASE <= addr < FLASH_BASE + self.flash_size:
                 data = self.read_flash_bytes(addr, length)
+            elif DTCM_BASE <= addr and addr + length <= DTCM_BASE + DTCM_SIZE:
+                data = bytes(self.dtcm[addr - DTCM_BASE:addr - DTCM_BASE + length])
             else:
                 out = bytearray()
                 for off in range(0, length, 4):

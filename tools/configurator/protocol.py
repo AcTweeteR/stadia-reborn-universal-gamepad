@@ -481,7 +481,7 @@ def decode_hw_options_response(packet: bytes) -> dict[str, Any]:
 def encode_self_test(left: int, right: int, duration_ms: int = 300, led_pattern: int = 0) -> bytes:
     _check_int("left", left, 0, 65535)
     _check_int("right", right, 0, 65535)
-    _check_int("duration_ms", duration_ms, 0, 5000)
+    _check_int("duration_ms", duration_ms, 0, 2000)
     _check_int("led_pattern", led_pattern, 0, 255)
     return _pad(struct.pack("<BBHHHB", ReportId.SELF_TEST, VENDOR_OP_SET, left, right, duration_ms, led_pattern))
 
@@ -704,6 +704,8 @@ class MockConfigDevice:
             if len(req) < 9:
                 return self._resp(rid, VENDOR_ERR_ARG)
             left, right, dur_ms, led_pat = struct.unpack_from("<HHHB", req, 2)
+            if dur_ms > 2000 or op != VENDOR_OP_SET:
+                return self._resp(rid, VENDOR_ERR_ARG)
             self.last_self_test = {"left": left, "right": right, "duration_ms": dur_ms, "led_pattern": led_pat}
             return self._resp(rid, payload=b"\x01")
 

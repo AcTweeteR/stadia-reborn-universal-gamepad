@@ -110,7 +110,7 @@ def _cmd_detect(args: argparse.Namespace) -> int:
     else:
         devices = DeviceDetector().enumerate()
     if args.json:
-        _emit([to_jsonable(d) for d in devices], as_json=True)
+        _emit({"simulation": args.mock, "devices": [to_jsonable(d) for d in devices]}, as_json=True)
     elif not devices:
         print("No supported Stadia/NXP/gamepad devices found.")
     else:
@@ -129,6 +129,7 @@ def _cmd_diagnose(args: argparse.Namespace) -> int:
         serial_check = classify_serial(dev.serial) if dev.serial else classify_serial("")
         sc = run_selfcheck(dev.mode if dev.mode in {"oem", "sdp", "flashloader"} else "oem", mock=True)
         payload = {
+            "simulation": True,
             "device": to_jsonable(dev),
             "hab_status": hab,
             "serial_check": to_jsonable(serial_check),
@@ -190,7 +191,7 @@ def _cmd_backup(args: argparse.Namespace) -> int:
         return EXIT_CANCELLED
     finally:
         tx.close()
-    _emit({"bin": str(bin_path), "manifest": str(man_path)})
+    _emit({"simulation": args.mock, "bin": str(bin_path), "manifest": str(man_path)})
     return EXIT_OK
 
 
@@ -213,7 +214,7 @@ def _cmd_unlock(args: argparse.Namespace) -> int:
         return EXIT_ERROR
     finally:
         tx.close()
-    _emit(to_jsonable(res))
+    _emit({"simulation": args.mock, **to_jsonable(res)})
     return EXIT_OK if (res.returncode in (0, None)) else EXIT_ERROR
 
 
@@ -269,6 +270,8 @@ def _cmd_flash(args: argparse.Namespace) -> int:
             if not args.dry_run:
                 client.write_memory(addr, data, guard_nor=False)
 
+        if not args.dry_run:
+            client.verify_memory(addr, data)
         status = "dry_run" if args.dry_run else "ok"
         if oplog:
             oplog.record(
@@ -282,6 +285,7 @@ def _cmd_flash(args: argparse.Namespace) -> int:
             )
         _emit(
             {
+                "simulation": args.mock,
                 "status": status,
                 "slot": target_slot,
                 "addr": f"0x{addr:08X}",
@@ -302,14 +306,14 @@ def _cmd_flash(args: argparse.Namespace) -> int:
 
 def _cmd_recover_slot_b(args: argparse.Namespace) -> int:
     if args.dry_run:
-        _emit({"status": "dry_run", "action": "write SRC_GPR7 (0x400F8038) = 2 and Reset"})
+        _emit({"simulation": args.mock, "status": "dry_run", "action": "write SRC_GPR7 (0x400F8038) = 2 and Reset"})
         return EXIT_OK
     client, tx = _open_flashloader(args.mock)
     try:
         client.switch_to_slot_b()
     finally:
         tx.close()
-    _emit({"status": "ok", "action": "switched_to_slot_b"})
+    _emit({"simulation": args.mock, "status": "ok", "action": "switched_to_slot_b"})
     return EXIT_OK
 
 
@@ -327,7 +331,7 @@ def _cmd_rate_probe(args: argparse.Namespace) -> int:
         stats = compute_rate_stats(ts, expected_hz=args.expected_hz)
     else:
         stats = probe_hid_device(args.vid, args.pid, duration_s=args.duration, expected_hz=args.expected_hz)
-    _emit(to_jsonable(stats), as_json=args.json)
+    _emit({"simulation": args.mock, **to_jsonable(stats)}, as_json=args.json)
     return EXIT_OK
 
 

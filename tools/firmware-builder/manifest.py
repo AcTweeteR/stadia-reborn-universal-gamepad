@@ -82,21 +82,28 @@ def verify_manifest(
         if not isinstance(data, dict) or type(data.get("schema_version")) is not int or data["schema_version"] != MANIFEST_SCHEMA_VERSION:
             raise ValueError("Unsupported manifest schema.")
         backup = "artifacts" not in data
-        artifacts = [data] if backup else data["artifacts"]
+        if backup:
+            from flasher.backup import verify_backup
+            name = data["file"]
+            if not isinstance(name, str) or Path(name).name != name:
+                raise ValueError("Invalid backup filename.")
+            result = verify_backup(target_path if target_path is not None else mpath.parent / name, mpath)
+            return {**result, "checked": int("sha256" in result)}
+        artifacts = data["artifacts"]
         if not isinstance(artifacts, list) or not artifacts or (target_path is not None and len(artifacts) != 1):
             raise ValueError("Missing or ambiguous target.")
         seen = set()
         for item in artifacts:
             if not isinstance(item, dict):
                 raise ValueError("Invalid artifact.")
-            name = item["file" if backup else "path"]
-            length = item["length" if backup else "size"]
+            name = item["path"]
+            length = item["size"]
             if not isinstance(name, str) or not name or Path(name).name != name or name in seen or name in {".", ".."}:
                 raise ValueError("Unsafe or duplicate artifact path.")
             seen.add(name)
             if type(length) is not int or length <= 0:
                 raise ValueError("Invalid artifact size.")
-            if not backup and item["target_slot"] not in ("app_a", "app_b", "dtcm_ram"):
+            if item["target_slot"] not in ("app_a", "app_b", "dtcm_ram"):
                 raise ValueError("Unknown target slot.")
             fpath = Path(target_path) if target_path is not None else mpath.parent / name
             if fpath.is_symlink() or not fpath.is_file():

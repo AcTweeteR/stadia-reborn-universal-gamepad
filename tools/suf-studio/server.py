@@ -170,7 +170,7 @@ class ConfigImportRequest(BaseModel):
 class RumbleTestRequest(BaseModel):
     left: int = Field(ge=0, le=65535, default=32768)
     right: int = Field(ge=0, le=65535, default=16384)
-    duration_ms: int = Field(ge=0, le=5000, default=300)
+    duration_ms: int = Field(ge=0, le=2000, default=300)
     led_pattern: int = Field(ge=0, le=255, default=0)
     mock: bool | None = None
 
@@ -401,12 +401,10 @@ def create_app(
 
         client, tx = open_flashloader(is_mock, serial=req.serial or "990101234567")
         try:
-            # Cap mock backup read length to 4 KiB unless small region so offline UI stays snappy.
-            eff_len = min(length, 4096) if is_mock else length
             bin_path, man_path = run_backup(
                 client,
                 offset,
-                eff_len,
+                length,
                 out_dir,
                 region_name=req.region,
                 serial=req.serial,
@@ -419,7 +417,7 @@ def create_app(
             "region": req.region,
             "bin": str(bin_path),
             "manifest": str(man_path),
-            "length": eff_len,
+            "length": length,
             "mock": is_mock,
         }
 
@@ -501,6 +499,8 @@ def create_app(
                 addr = DTCM_BASE
                 if not req.dry_run:
                     client.write_memory(addr, data, guard_nor=False)
+            if not req.dry_run:
+                client.verify_memory(addr, data)
         except SafetyError as exc:
             oplog.record("flash", "safety_error", error=str(exc), serial=serial or "")
             raise HTTPException(status_code=400, detail=str(exc)) from exc

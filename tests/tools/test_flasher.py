@@ -256,12 +256,19 @@ def test_backup_success_cancel_and_verify(tmp_path: Path) -> None:
             0x040000,
             32,
             tmp_path,
-            region_name="app_a",
+            region_name="custom",
             chunk_size=16,
             serial="990112345678",
         )
         assert bin_path.exists() and man_path.exists()
-        assert verify_backup(bin_path, man_path)["valid"] is True
+        result = verify_backup(bin_path, man_path)
+        assert result["valid"] and result["simulation"] is True
+        original = json.loads(man_path.read_text())
+        for field, value in [("schema_version", True), ("simulation", False), ("start_offset", "0xFFFFFF"),
+                             ("file", "other.bin"), ("region", "full"), ("length", 0)]:
+            man_path.write_text(json.dumps({**original, field: value}))
+            assert not verify_backup(bin_path, man_path)["valid"]
+        man_path.write_text(json.dumps(original))
         # Tamper detection.
         bin_path.write_bytes(b"\x00" * 32)
         assert verify_backup(bin_path, man_path)["valid"] is False
@@ -281,7 +288,7 @@ def test_backup_success_cancel_and_verify(tmp_path: Path) -> None:
                 0x040000,
                 32,
                 cancel_dir,
-                region_name="app_a",
+                region_name="custom",
                 chunk_size=16,
                 cancel_event=ev,
                 progress_cb=cancel_after_first,
@@ -351,3 +358,25 @@ def test_malformed_hid_lengths():
     tx.read.return_value = b""
     with pytest.raises(TransportError):
         client._read_packet()
+
+
+@pytest.mark.parametrize("command", ["detect", "diagnose", "rate-probe"])
+def test_json_labels_simulation(command, capsys):
+    assert cli.main([command, "--mock", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["simulation"] is True
+
+
+def test_partial_is_not_named_region(tmp_path):
+    with pytest.raises(ValueError):
+        run_backup(None, 0x040000, 32, tmp_path, region_name="app_a")
+
+
+def test_mock_ram_readback():
+    with MockTransport("flashloader") as tx:
+        client = FlashloaderClient(tx)
+        data = bytes(range(251)) * 18
+        client.write_memory(0x20000000, data, guard_nor=False)
+        client.verify_memory(0x20000000, data)
+        tx.dtcm[len(data)-1] ^= 1
+        with pytest.raises(SafetyError):
+            client.verify_memory(0x20000000, data)

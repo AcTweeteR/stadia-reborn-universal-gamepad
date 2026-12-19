@@ -1,17 +1,16 @@
-"""Cross-platform post-flash self-check (USB enumeration + macOS/Linux audio endpoint)."""
+"""USB enumeration only. Audio requires independent device-specific verification."""
 
 from __future__ import annotations
 
 import platform
-import subprocess
 from dataclasses import dataclass
 from typing import Iterable
 
 PROFILE_TARGETS: dict[str, tuple[int, int, bool, tuple[str, ...]]] = {
     # profile: (vid, pid, expects_audio, audio_match_tokens)
     "oem": (0x18D1, 0x9400, True, ("stadia",)),
-    "stadia": (0x18D1, 0x9400, True, ("stadia",)),
-    "xbox": (0x045E, 0x02F0, True, ("xbox", "stadia")),
+    "stadia": (0x18D1, 0x9400, False, ()),
+    "xbox": (0x045E, 0x02F0, False, ()),
     "xbox_audio": (0x045E, 0x02F0, True, ("xbox", "stadia")),
     "xusb": (0x045E, 0x028E, False, ()),
     "xbox_v23": (0x045E, 0x02B2, True, ("xbox", "stadia")),
@@ -33,28 +32,6 @@ class SelfCheckResult:
     audio_found: bool | None
     platform_name: str
     details: list[str]
-
-
-def _check_audio_endpoint(tokens: tuple[str, ...], system_name: str) -> tuple[bool | None, str]:
-    if system_name == "Darwin":
-        cmd = ["system_profiler", "SPAudioDataType"]
-    elif system_name == "Linux":
-        cmd = ["aplay", "-l"]
-    else:
-        return None, f"Audio endpoint probe skipped on unsupported OS: {system_name}"
-
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=False)
-    except FileNotFoundError:
-        return None, f"Audio probe command not available: {cmd[0]}"
-    except subprocess.TimeoutExpired:
-        return None, f"Audio probe timed out: {cmd[0]}"
-
-    if proc.returncode:
-        return None, f"{cmd[0]} rc={proc.returncode}"
-    haystack = proc.stdout.lower()
-    matched = any(tok.lower() in haystack for tok in tokens)
-    return matched, f"{cmd[0]} rc={proc.returncode} matched={matched}"
 
 
 def run_selfcheck(
@@ -103,8 +80,7 @@ def run_selfcheck(
 
     audio_found: bool | None = None
     if needs_audio:
-        audio_found, note = _check_audio_endpoint(tokens, sys_name)
-        details.append(note)
+        details.append("Audio unverified: endpoint cannot be bound to this USB device.")
 
     ok = usb_found and (not needs_audio or audio_found is True)
     return SelfCheckResult(

@@ -170,3 +170,12 @@ def test_manifest_rejects_traversal_and_invalid_schema(tmp_path):
     for malformed in ("null", "[]", "{", '{"schema_version":true,"artifacts":[null]}'):
         path.write_text(malformed)
         assert not manifest_mod.verify_manifest(path)["valid"]
+
+
+def test_audio_requires_device_identity():
+    from types import SimpleNamespace
+    for name, vid, pid in [("stadia", 0x18D1, 0x9400), ("xbox", 0x045E, 0x02F0)]:
+        result = run_selfcheck(name, devices=[SimpleNamespace(vid=vid, pid=pid)])
+        assert result.ok and not result.audio_required and result.audio_found is None
+    result = run_selfcheck("oem", devices=[SimpleNamespace(vid=0x18D1, pid=0x9400)])
+    assert result.usb_found and not result.ok and result.audio_found is None

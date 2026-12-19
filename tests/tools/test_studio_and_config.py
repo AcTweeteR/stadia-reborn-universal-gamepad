@@ -272,6 +272,7 @@ def test_studio_api_endpoints(tmp_path: Path) -> None:
     assert b_live.status_code == 200
     assert Path(b_live.json()["bin"]).is_file()
     assert Path(b_live.json()["manifest"]).is_file()
+    assert Path(b_live.json()["bin"]).stat().st_size == 0x7C0000
 
     # Unlock safety gates
     assert client.post("/api/unlock", json={"permanent": True, "dry_run": True}).status_code == 400
@@ -411,3 +412,20 @@ def test_studio_diagnostic_only(route, tmp_path):
     app = create_app(mock=False, log_path=tmp_path / "events.jsonl")
     client = TestClient(app, base_url="http://127.0.0.1", headers={"X-SUF-Studio": "1"})
     assert client.post("/api/" + route, json={"dry_run": False}).status_code == 403
+
+
+def test_corrupt_flash_readback_fails(tmp_path, monkeypatch):
+    app = create_app(mock=True, log_path=tmp_path / "events.jsonl")
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"X-SUF-Studio": "1"})
+    read = _srv_mod.FlashloaderClient.read_memory
+    def corrupt(self, addr, length):
+        data = read(self, addr, length)
+        return data[:-1] + bytes([data[-1] ^ 1]) if addr == 0x60041000 else data
+    monkeypatch.setattr(_srv_mod.FlashloaderClient, "read_memory", corrupt)
+    image = base64.b64encode(_make_fake_app_a_image(8192)).decode()
+    response = client.post("/api/flash", json={"content_b64": image, "dry_run": False})
+    assert response.status_code == 400
+    assert "Readback mismatch" in response.json()["detail"]
+    assert client.post("/api/test/rumble", json={"duration_ms": 2001}).status_code == 422
+    with pytest.raises(ProtocolError):
+        encode_self_test(1, 1, 2001)
