@@ -153,11 +153,27 @@ def _cmd_diagnose(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _read_image(path: Path) -> bytes:
+    with path.open("rb") as stream:
+        data = stream.read(FLASH_SIZE + 1)
+    if len(data) > FLASH_SIZE:
+        raise SafetyError("Image exceeds the maximum supported NOR capacity.")
+    return data
+
+
 def _cmd_inspect(args: argparse.Namespace) -> int:
-    data = Path(args.image).read_bytes()
-    info = inspect_firmware_image(data)
-    _emit(to_jsonable(info), as_json=args.json)
-    return EXIT_OK if info.size_ok and not info.errors else EXIT_SAFETY
+    path = Path(args.image)
+    info = inspect_firmware_image(_read_image(path))
+    report = to_jsonable(info)
+    report["installation_allowed"] = False
+    errors = list(info.errors)
+    if args.manifest is not None:
+        errors.extend(manifest_mod.check_inspected_artifact(
+            Path(args.manifest), path.name, info.target_slot, info.size, info.sha256
+        ))
+    report["errors"] = errors
+    _emit(report, as_json=args.json)
+    return EXIT_OK if info.size_ok and not errors else EXIT_SAFETY
 
 
 def _cmd_backup(args: argparse.Namespace) -> int:
@@ -219,7 +235,7 @@ def _cmd_unlock(args: argparse.Namespace) -> int:
 
 
 def _cmd_flash(args: argparse.Namespace) -> int:
-    data = Path(args.image).read_bytes()
+    data = _read_image(Path(args.image))
     info = inspect_firmware_image(data)
     if not info.size_ok or info.errors or args.allow_protected:
         print("; ".join(info.errors) or "Image size exceeds slot limit.", file=sys.stderr)
@@ -392,6 +408,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("inspect", help="Parse IVT, BuildInfo, slot target, and SHA-256 of a firmware image")
     p.add_argument("image")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--manifest", help="Check this image against its release metadata")
     p.set_defaults(func=_cmd_inspect)
 
     p = sub.add_parser("backup", help="Read NOR flash region to .bin + .manifest.json")

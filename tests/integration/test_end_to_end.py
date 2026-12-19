@@ -159,3 +159,22 @@ def test_suf_images_reject_modified_vectors(name, vector):
     # XIP alpha.audit1 and later place their vector table at 0x800.
     image[vector + 4] ^= 1
     assert inspect_firmware_image(image).errors
+
+
+def test_inspect_manifest_binds_verified_image_to_target(tmp_path):
+    import shutil
+    from tools.flasher import cli
+
+    image = tmp_path / "suf-ram.bin"
+    shutil.copyfile(ROOT / "firmware/build/suf-ram.bin", image)
+    manifest = manifest_mod.generate_manifest([{"file_path": str(image), "target_slot": "dtcm_ram"}])
+    path = tmp_path / "manifest.json"
+    manifest_mod.write_manifest(path, manifest)
+    args = ["inspect", str(image), "--manifest", str(path), "--json"]
+    assert cli.main(args) == 0
+    manifest["artifacts"][0]["target_slot"] = "app_a"
+    manifest_mod.write_manifest(path, manifest)
+    assert cli.main(args) == cli.EXIT_SAFETY
+    manifest["artifacts"].append(manifest["artifacts"][0])
+    manifest_mod.write_manifest(path, manifest)
+    assert cli.main(args) == cli.EXIT_SAFETY

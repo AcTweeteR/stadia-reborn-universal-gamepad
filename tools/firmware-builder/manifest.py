@@ -115,3 +115,35 @@ def verify_manifest(
     except (OSError, KeyError, ValueError, RecursionError) as exc:
         errors.append(str(exc))
     return {"valid": not errors, "checked": checked, "errors": errors}
+
+
+def check_inspected_artifact(
+    manifest_path: Path, name: str, target_slot: str, size: int, digest: str
+) -> list[str]:
+    """Bind the already-inspected bytes to exactly one release record."""
+    try:
+        with manifest_path.open("rb") as stream:
+            raw = stream.read(1024 * 1024 + 1)
+        if len(raw) > 1024 * 1024:
+            raise ValueError("Manifest exceeds the supported size.")
+        data = json.loads(raw)
+        if (not isinstance(data, dict)
+                or type(data.get("schema_version")) is not int
+                or data["schema_version"] != MANIFEST_SCHEMA_VERSION
+                or not isinstance(data.get("artifacts"), list)):
+            raise ValueError("Unsupported release manifest schema.")
+        matches = [item for item in data["artifacts"] if isinstance(item, dict) and item.get("path") == name]
+        if len(matches) != 1:
+            raise ValueError("Image must have exactly one record in the manifest.")
+        item = matches[0]
+        if (target_slot not in {"app_a", "app_b", "dtcm_ram"}
+                or item.get("target_slot") != target_slot):
+            raise ValueError("Manifest target slot disagrees with image.")
+        if type(item.get("size")) is not int or item["size"] != size:
+            raise ValueError("Manifest image size disagrees with image.")
+        sha = item.get("sha256")
+        if not isinstance(sha, str) or sha.lower() != digest:
+            raise ValueError("Manifest image SHA-256 disagrees with image.")
+    except (OSError, ValueError, RecursionError) as exc:
+        return [str(exc)]
+    return []
