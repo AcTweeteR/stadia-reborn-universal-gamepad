@@ -182,7 +182,18 @@ clean:
 verify-layout: all integ minimal
 	python3 linker/verify_layout.py $(BUILD)
 
-audit-test:
+comma := ,
+HOST_GC := $(if $(filter Darwin,$(shell uname -s)),-Wl$(comma)-dead_strip,-Wl$(comma)--gc-sections)
+.PHONY: uac-test
+uac-test:
+	@mkdir -p $(BUILD)
+	$(HOST_CC) -std=c11 -O2 -ffunction-sections -fdata-sections -DSUF_BUILD_INTEGRATION -Iusb -isystem $(TUSB_DIR) $(HOST_GC) ../tests/firmware/test_tinyusb_interfaces.c usb/usb_audio.c -o $(BUILD)/test_uac_lookup
+	$(BUILD)/test_uac_lookup
+
+	$(HOST_CC) -std=c11 -O2 -ffunction-sections -fdata-sections -DSUF_HOST_TEST -DSUF_BUILD_INTEGRATION -Iusb -isystem $(TUSB_DIR) $(HOST_GC) $(CORE_SRCS) audio/audio_runtime.c hardware/sai_edma.c usb/usb_audio.c ../tests/firmware/test_usb_callbacks.c -o $(BUILD)/test_usb_callbacks
+	$(BUILD)/test_usb_callbacks
+
+audit-test: uac-test
 	@mkdir -p $(BUILD)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_journal.c -o $(BUILD)/test_journal
 	$(BUILD)/test_journal
@@ -212,3 +223,13 @@ audit-test:
 	$(BUILD)/test_bt_session
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(FULL_SRCS) ../tests/firmware/test_runtime_integration.c -o $(BUILD)/test_runtime_integration
 	$(BUILD)/test_runtime_integration
+
+# Private RAM-only link check. Never overwrite or package release objects.
+.PHONY: private-hcd-check
+private-hcd-check: $(RAM_INTEG_OBJS)
+	@set -eu; umask 077; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	python3 ../tools/firmware-builder/private_hcd.py "$(LOCAL_HCD)" "$(LOCAL_HCD_SHA256)" > "$$tmp/provider.c"; \
+	$(CC) $(SUF_CFLAGS) -c "$$tmp/provider.c" -o "$$tmp/provider.o"; \
+	$(CC) -mcpu=cortex-m7 -mthumb -nostdlib -Wl,--gc-sections -T linker/suf_ram.ld $(RAM_INTEG_OBJS) "$$tmp/provider.o" -lgcc -o "$$tmp/private.elf"; \
+	arm-none-eabi-nm "$$tmp/private.elf" | grep ' T hal_bt_get_hcd_weak$$'; \
+	$(SIZE) "$$tmp/private.elf"

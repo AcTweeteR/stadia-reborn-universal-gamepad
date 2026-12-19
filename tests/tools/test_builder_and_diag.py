@@ -179,3 +179,18 @@ def test_audio_requires_device_identity():
         assert result.ok and not result.audio_required and result.audio_found is None
     result = run_selfcheck("oem", devices=[SimpleNamespace(vid=0x18D1, pid=0x9400)])
     assert result.usb_found and not result.ok and result.audio_found is None
+
+
+def test_private_hcd_provider_rejects_mismatches():
+    import hashlib
+    import private_hcd
+    import pytest
+    raw = (struct.pack("<HBI", 0xFC4C, 70, 0x220000) + b"BRCMcfgS" + bytes(58)
+           + struct.pack("<HBI", 0xFC4E, 4, 0x200000))
+    digest = hashlib.sha256(raw).hexdigest()
+    assert "hal_bt_get_hcd_weak" in private_hcd.provider(raw, digest)
+    for data in (raw[:-1], raw + b"x", b"x" + raw, raw * 2):
+        with pytest.raises(ValueError):
+            private_hcd.provider(data, hashlib.sha256(data).hexdigest())
+    with pytest.raises(ValueError):
+        private_hcd.provider(raw, "0" * 64)

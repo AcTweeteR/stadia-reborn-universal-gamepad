@@ -42,7 +42,11 @@ bool suf_sai_edma_start(suf_sai_edma_t *dma, bool tx, bool rx) {
     if (!start_tx && !start_rx) {
         return true;
     }
-    if (dma->ops->start == NULL) {
+    if (dma->ops->start == NULL || dma->ops->stop == NULL ||
+        (start_tx && dma->ops->submit_tx == NULL) ||
+        (start_rx && dma->ops->submit_rx == NULL) ||
+        (start_rx && ((dma->ops->clean_dcache == NULL) !=
+                      (dma->ops->invalidate_dcache == NULL)))) {
         return false;
     }
     if (!dma->ops->start(dma->ops->ctx, start_tx, start_rx)) {
@@ -129,7 +133,13 @@ bool suf_sai_edma_submit_rx(suf_sai_edma_t *dma, uint32_t token) {
     if (dma->rx_busy[idx]) {
         return false;
     }
-    /* Do not write rx_buf before DMA without cleaning D-cache; leave prior zeroed state. */
+    /* Initialization and privacy wipes can leave dirty lines over the RX slot.
+     * Clean the entire aligned slot before handing ownership to DMA. */
+    if (dma->ops->clean_dcache != NULL) {
+        dma->ops->clean_dcache(dma->ops->ctx, dma->bufs->rx_buf[idx],
+                               sizeof(dma->bufs->rx_buf[idx]));
+        dma->cache_cleans++;
+    }
     dma->rx_token[idx] = token;
     if (!dma->ops->submit_rx(dma->ops->ctx, idx, dma->bufs->rx_buf[idx], SUF_SAI_BLOCK_FRAMES)) {
         dma->rx_token[idx] = 0u;

@@ -114,6 +114,7 @@ static bool sim_dma_submit_tx(void *ctx, uint8_t buf_idx, const int16_t *stereo,
 
 static bool sim_dma_submit_rx(void *ctx, uint8_t buf_idx, int16_t *mono, size_t frames) {
     sim_dma_t *d = (sim_dma_t *)ctx;
+    assert(d->clean_calls > d->submit_rx_calls + d->submit_tx_calls);
     d->submit_rx_calls++;
     d->last_rx_buf = buf_idx;
     d->rx_slot_ptr[buf_idx] = mono;
@@ -235,7 +236,7 @@ static void test_02_deterministic_pattern_roundtrip(void) {
     }
     suf_audio_runtime_on_dma_tx_done(&h.rt, h.dma_state.last_tx_buf, 48u);
     assert(h.rt.dma.completed_tx_frames == 48u);
-    assert(h.rt.dma.cache_cleans == 1u);
+    assert(h.rt.dma.cache_cleans == 3u); /* two RX slots and one TX */
 
     memcpy(h.dma_state.rx_slot_ptr[0], rx_in, sizeof(rx_in));
     suf_audio_runtime_on_dma_rx_done(&h.rt, 0u, 48u);

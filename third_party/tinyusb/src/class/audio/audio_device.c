@@ -2667,10 +2667,13 @@ static bool audiod_verify_itf_exists(uint8_t itf, uint8_t *func_id)
       // Get pointer at beginning and end
       uint8_t const *p_desc = _audiod_fct[i].p_desc;
       uint8_t const *p_desc_end = _audiod_fct[i].p_desc + _audiod_fct[i].desc_length - TUD_AUDIO_DESC_IAD_LEN;
-      // Condition modified from p_desc < p_desc_end to prevent gcc>=12 strict-overflow warning
-      while (p_desc_end - p_desc > 0)
+      // SUF: inspect the current descriptor, including streaming interfaces.
+      while (p_desc_end - p_desc >= 2)
       {
-        if (tu_desc_type(p_desc) == TUSB_DESC_INTERFACE && ((tusb_desc_interface_t const *)_audiod_fct[i].p_desc)->bInterfaceNumber == itf)
+        if (p_desc[0] < 2 || p_desc[0] > p_desc_end - p_desc) return false;
+        if (tu_desc_type(p_desc) == TUSB_DESC_INTERFACE &&
+            p_desc[0] >= sizeof(tusb_desc_interface_t) &&
+            ((tusb_desc_interface_t const *)p_desc)->bInterfaceNumber == itf)
         {
           *func_id = i;
           return true;
