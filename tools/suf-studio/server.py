@@ -22,6 +22,8 @@ STUDIO_DIR = Path(__file__).resolve().parent
 TOOLS_DIR = STUDIO_DIR.parent
 REPO_ROOT = TOOLS_DIR.parent
 WEB_DIR = STUDIO_DIR / "web"
+FROZEN = bool(getattr(sys, "frozen", False))
+STATE_DIR = Path.home() / "Library" / "Application Support" / "SUF Studio" if FROZEN else REPO_ROOT
 
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
@@ -74,7 +76,7 @@ from flasher.usb_ids import (  # noqa: E402
 )
 
 # Import hyphenated wifi-companion/suf_wifi_guard.py without modifying its folder.
-_WIFI_GUARD_PATH = TOOLS_DIR / "wifi-companion" / "suf_wifi_guard.py"
+_WIFI_GUARD_PATH = (STUDIO_DIR if FROZEN else TOOLS_DIR) / "wifi-companion" / "suf_wifi_guard.py"
 _wg_spec = importlib.util.spec_from_file_location("suf_wifi_guard", _WIFI_GUARD_PATH)
 if _wg_spec is None or _wg_spec.loader is None:
     raise RuntimeError(f"Unable to load {_WIFI_GUARD_PATH}")
@@ -89,7 +91,7 @@ WifiCompanionConfig = _wg_mod.WifiCompanionConfig
 WifiSecurityGuard = _wg_mod.WifiSecurityGuard
 validate_wifi_config = _wg_mod.validate_config
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0-alpha"
 MAX_IMAGE_BYTES = FLASH_SIZE
 
 BACKUP_REGIONS: dict[str, tuple[int, int]] = {
@@ -236,8 +238,8 @@ def create_app(
 ) -> FastAPI:
     """Create the SUF Studio FastAPI application."""
     app = FastAPI(title="SUF Studio", version=APP_VERSION, docs_url=None, redoc_url=None)
-    audit_path = Path(log_path) if log_path is not None else (REPO_ROOT / "logs" / "suf_studio_history.jsonl")
-    default_backup_dir = Path(backup_dir) if backup_dir is not None else (REPO_ROOT / "backups")
+    audit_path = Path(log_path) if log_path is not None else (STATE_DIR / "logs" / "suf_studio_history.jsonl")
+    default_backup_dir = Path(backup_dir) if backup_dir is not None else (STATE_DIR / "backups")
     if mock:
         audit_path = audit_path.with_suffix(".simulation.jsonl")
     oplog = OperationLog(audit_path)
