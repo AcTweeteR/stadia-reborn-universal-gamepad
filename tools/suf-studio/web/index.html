@@ -34,6 +34,9 @@
   </header>
 
   <nav class="tabs" role="tablist">
+    <button type="button" class="tab" data-tab="inputs" role="tab" aria-selected="false" aria-controls="panel-inputs">
+      <span data-i18n="tabInputs">Entradas</span>
+    </button>
     <button type="button" class="tab active" data-tab="flasher" role="tab" aria-selected="true">
       <span class="tab-num">01</span><span data-i18n="tabFlasher">Asistente Flash</span>
     </button>
@@ -51,6 +54,34 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <main class="container">
+    <section id="panel-inputs" class="tab-panel" role="tabpanel">
+      <article class="card input-monitor">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="inputTitle">Monitor de entradas</h2>
+            <p class="muted" data-i18n="inputScope">Lecturas locales del navegador. La identificación del firmware requiere el diagnóstico USB.</p>
+          </div>
+          <button type="button" id="input-toggle" class="btn primary" disabled data-i18n="inputStart">Iniciar monitor</button>
+        </div>
+        <p id="input-status" role="status" data-i18n="inputIdle">Monitor detenido.</p>
+        <label id="input-select-label" class="field" hidden>
+          <span data-i18n="inputDevice">Mando del navegador</span>
+          <select id="input-device"></select>
+        </label>
+        <div id="input-sample" hidden class="input-sample">
+          <div id="input-model" hidden>
+            <canvas id="input-canvas" width="640" height="360" aria-hidden="true"></canvas>
+          </div>
+          <div class="input-values">
+            <h3 data-i18n="inputButtons">Botones y gatillos</h3>
+            <ul id="input-buttons" class="input-readings"></ul>
+            <h3 data-i18n="inputAxes">Ejes</h3>
+            <ul id="input-axes" class="input-readings"></ul>
+          </div>
+        </div>
+      </article>
+    </section>
+
     <!-- TAB 1: FLASHER WIZARD -->
     <section id="panel-flasher" class="tab-panel active">
       <div class="step-grid">
@@ -244,6 +275,13 @@
               </select>
             </label>
           </div>
+          <fieldset class="axis-inversion">
+            <legend data-i18n="invertAxes">Invertir ejes</legend>
+            <label><input id="cfg-invert-lx" type="checkbox"> LX</label>
+            <label><input id="cfg-invert-ly" type="checkbox"> LY</label>
+            <label><input id="cfg-invert-rx" type="checkbox"> RX</label>
+            <label><input id="cfg-invert-ry" type="checkbox"> RY</label>
+          </fieldset>
           <div class="sliders">
             <label class="slider-row"><span data-i18n="dzLeft">Deadzone Stick I</span><input type="range" id="cfg-dz-l" min="0" max="15000" step="100"><output id="out-dz-l"></output></label>
             <label class="slider-row"><span data-i18n="dzRight">Deadzone Stick D</span><input type="range" id="cfg-dz-r" min="0" max="15000" step="100"><output id="out-dz-r"></output></label>
@@ -423,6 +461,7 @@
     </section>
   </main>
 
+  <script src="/static/input-monitor.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

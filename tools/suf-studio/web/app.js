@@ -2,6 +2,23 @@
 
 const I18N = {
   es: {
+    tabInputs: "Entradas",
+    inputTitle: "Monitor de entradas",
+    inputScope: "Lecturas locales del navegador. La identificación del firmware requiere el diagnóstico USB.",
+    inputStart: "Iniciar monitor",
+    inputStop: "Detener monitor",
+    inputIdle: "Monitor detenido.",
+    inputDevice: "Mando del navegador",
+    inputButtons: "Botones y gatillos",
+    inputAxes: "Ejes",
+    inputWaiting: "Conecta un mando y pulsa un botón con esta página visible.",
+    inputPick: "Selecciona un mando de la lista.",
+    inputUnsupported: "Este navegador no permite consultar mandos. Abre Studio en otro navegador.",
+    inputLive: "Entradas del navegador · mapeo estándar",
+    inputRaw: "Entradas del navegador · índices sin mapear",
+    inputSim: "SIMULACIÓN · señal sintética, sin mando físico",
+    inputChoose: "Seleccionar…",
+    invertAxes: "Invertir ejes",
     mockMode: "Modo Demo",
     checking: "Verificando…",
     tabFlasher: "Asistente Flash",
@@ -122,6 +139,23 @@ const I18N = {
     auditFail: "BLOQUEADO (FAIL)",
   },
   en: {
+    tabInputs: "Inputs",
+    inputTitle: "Input monitor",
+    inputScope: "Local browser readings. Use USB diagnostics to identify the firmware.",
+    inputStart: "Start monitor",
+    inputStop: "Stop monitor",
+    inputIdle: "Monitor stopped.",
+    inputDevice: "Browser controller",
+    inputButtons: "Buttons and triggers",
+    inputAxes: "Axes",
+    inputWaiting: "Connect a controller and press a button while this page is visible.",
+    inputPick: "Select a controller from the list.",
+    inputUnsupported: "This browser does not allow access to gamepads. Open Studio in another browser.",
+    inputLive: "Browser input · standard mapping",
+    inputRaw: "Browser input · unmapped indices",
+    inputSim: "SIMULATION · synthetic input, no physical controller",
+    inputChoose: "Select…",
+    invertAxes: "Invert axes",
     mockMode: "Demo Mode",
     checking: "Checking…",
     tabFlasher: "Flasher Wizard",
@@ -250,6 +284,9 @@ const BUTTONS = [
 ];
 const SPECIAL_ACTIONS = ["NONE", "MIC_MUTE", "LED_CYCLE", "PROFILE_CYCLE", "VOL_UP", "VOL_DOWN", "PRECISION"];
 
+const AXIS_IDS = ["lx", "ly", "rx", "ry"];
+let inputMonitor;
+
 const state = {
   lang: "es",
   mock: false,
@@ -301,6 +338,7 @@ function setLang(lang) {
   });
   updateMicBadge();
   updateStatusPill();
+  inputMonitor?.translate();
   if (state.config) populateConfigUI(state.config);
 }
 
@@ -370,6 +408,9 @@ function populateConfigUI(cfg, tel = state.telemetry) {
   });
   $("cfg-dz-mode").value = cfg.stick_dz_mode;
   $("cfg-curve").value = cfg.stick_curve;
+  AXIS_IDS.forEach((axis, i) => {
+    $("cfg-invert-" + axis).checked = Boolean((cfg.axis_invert_mask ?? 0) & (1 << i));
+  });
   const mapVals = [
     ["cfg-dz-l", "out-dz-l", cfg.stick_dz_left, ""],
     ["cfg-dz-r", "out-dz-r", cfg.stick_dz_right, ""],
@@ -421,6 +462,7 @@ function collectConfigUI() {
     stick_dz_right: Number($("cfg-dz-r").value),
     stick_dz_mode: $("cfg-dz-mode").value,
     stick_curve: $("cfg-curve").value,
+    axis_invert_mask: AXIS_IDS.reduce((mask, axis, i) => mask | (Number($("cfg-invert-" + axis).checked) << i), 0),
     stick_sens_left: Number($("cfg-sens-l").value),
     stick_sens_right: Number($("cfg-sens-r").value),
     precision_scale_pct: Number($("cfg-prec").value),
@@ -446,6 +488,7 @@ function collectConfigUI() {
 async function loadHealth() {
   try {
     const h = await api("/api/health");
+    inputMonitor = createInputMonitor(t, Boolean(h.mock_mode));
     state.mock = Boolean(h.mock_mode);
     $("mock-toggle").checked = state.mock;
     $("mock-toggle").disabled = true;
@@ -785,6 +828,7 @@ function wireEvents() {
         b.classList.toggle("active", b === btn);
         b.setAttribute("aria-selected", String(b === btn));
       });
+      if (btn.dataset.tab !== "inputs") inputMonitor?.stop();
       document.querySelectorAll(".tab-panel").forEach((p) => {
         p.classList.toggle("active", p.id === `panel-${btn.dataset.tab}`);
       });
