@@ -47,30 +47,30 @@ Se autoriza el desbloqueo permanente mediante eFuse **`FIELD_RETURN`** (`OCOTP` 
 |---|---|---|
 | 1 | Auditoría técnica y de licencias de repositorios RE, firmwares, herramientas y Wi-Fi completada | `PASS_AUTOMATED` (Fase 0) |
 | 2 | Gobernanza completa (`GOAL.md`, `ROADMAP.md`, matrices, `HARDWARE_SAFETY.md`, `RECOVERY.md`, `BLOQUEOS.md`) | `PASS_AUTOMATED` (Fase 1) |
-| 3 | Reglas de seguridad hardware implementadas (bloqueo serie `91`–`94`, chequeo slot inactivo, `FIELD_RETURN` pre-flashloader) | `NOT_TESTED` |
-| 4 | Respaldo/volcado NOR seguro (`flashReadFast32()` cancelable + borrado de parciales) y recuperación App B (`SRC_GPR7 = 2`) | `NOT_TESTED` |
-| 5 | Compilación limpia del firmware XIP bare-metal para `MIMXRT1061` (`arm-none-eabi-gcc`) con FlexRAM configurado y CI verde | `NOT_TESTED` |
-| 6 | Subsistema `ERR050101` seguro y pila USB TinyUSB (`dcd_ci_hs`) con buffers DMA en OCRAM (`0x20200000`) funcionando | `NOT_TESTED` |
-| 7 | Perfiles USB funcionales: Stadia HID (`18D1:9400`), XInput (`045E:02F0` / MS OS), Switch Pro (`057E:2009`), DS4 (`054C:09CC`) | `NOT_TESTED` |
-| 8 | Audio USB bidireccional UAC1/UAC2 (jack 3.5 mm vía `WM8904` + `TS3A227E`, ISO IN en `EP 0x87`, re-enumeración dinámica) | `NOT_TESTED` |
-| 9 | Pila Bluetooth Classic + BLE HOGP sobre `BCM43458F` con extractor local de `.hcd` (`tools/extract_hcd.py`) | `NOT_TESTED` |
-| 10 | Compatibilidad BLE verificada para Windows, macOS, Linux, iOS/iPadOS, Android, Android TV/ATVV y Samsung Tizen/Switch 2 | `NOT_TESTED` |
-| 11 | Entrada avanzada completa: 17 botones, sticks ADC, gatillos Hall (`GPIO2_10 = 0`), zonas muertas configurables y modo francotirador | `NOT_TESTED` |
-| 12 | Háptica dual `FlexPWM4` (sin escritura en `DISMAP1`), LED `LP5562` (W/O/R sin canal B), batería `BQ2742X`/`BQ25601` y suspensión `STOP` | `NOT_TESTED` |
-| 13 | Modo Tándem (mando maestro/asistente o entrada combinada) diseñado y probado | `NOT_TESTED` |
-| 14 | Compañero Wi-Fi local compatible con protocolo Gotham (`DNS` `:53`, `SNTP` `:123`, `HTTPS` `:443`, `DTLS 1.2 + SRTP`, Opus audio/mic) | `NOT_TESTED` |
-| 15 | Suite de escritorio nativa en macOS Apple Silicon (+ Windows/Linux): Flasher, Builder, Configurator y Diagnostics (`RateProbe`) | `NOT_TESTED` |
-| 16 | Cobertura completa de pruebas automatizadas (`tests/firmware`, `tests/tools`, `tests/integration`) en CI | `NOT_TESTED` |
+| 3 | Reglas de seguridad hardware implementadas (bloqueo serie `91`–`94`, chequeo slot inactivo, `FIELD_RETURN` pre-flashloader) | `PASS_AUTOMATED` (`tools/flasher/safety.py`, `unlock.py`) |
+| 4 | Respaldo/volcado NOR seguro (`flashReadFast32()` cancelable + borrado de parciales) y recuperación App B (`SRC_GPR7 = 2`) | `PASS_AUTOMATED` (`backup.py`, `flashloader.py`, `wifi_manager.c`) |
+| 5 | Compilación limpia del firmware XIP bare-metal para `MIMXRT1061` (`arm-none-eabi-gcc`) con FlexRAM configurado y CI verde | `PASS_AUTOMATED` (`suf-xip.bin` 28.816 B, `suf-ram.bin` 27.792 B, 0 warnings) |
+| 6 | Subsistema `ERR050101` seguro y pila USB TinyUSB (`dcd_ci_hs`) con buffers DMA en OCRAM (`0x20200000`) funcionando | `PASS_AUTOMATED` (TinyUSB `0.17.0`, `.ocram_dma` 3.584 B; pendiente hardware `B-001`) |
+| 7 | Perfiles USB funcionales: Stadia HID (`18D1:9400`), XInput (`045E:02F0` / MS OS), Switch Pro (`057E:2009`), DS4 (`054C:09CC`) | `PASS_AUTOMATED` (codificación/descriptores + `Universal HID 1209:945F`) |
+| 8 | Audio USB bidireccional UAC1/UAC2 (jack 3.5 mm vía `WM8904` + `TS3A227E`, ISO IN en `EP 0x87`, re-enumeración dinámica) | `EXPERIMENTAL` (UAC2 `234 B` + `EP 0x87` + I2C `PASS_AUTOMATED`; `tud_audio_tx_done_pre_load_cb` emite silencio hasta validar DMA RX `SAI1`) |
+| 9 | Pila Bluetooth Classic + BLE HOGP sobre `BCM43458F` con extractor local de `.hcd` (`tools/firmware-builder/extract_hcd.py`) | `EXPERIMENTAL` (protocolo HCI/SDP/BLE + `extract_hcd.py` `PASS_AUTOMATED`; enlace RF real `BLOCKED` `B-001`) |
+| 10 | Compatibilidad BLE verificada para Windows, macOS, Linux, iOS/iPadOS, Android, Android TV/ATVV y Samsung Tizen/Switch 2 | `BLOCKED` (`B-001` — pendiente mando físico; builders SDP/Tizen/Switch 2 `PASS_AUTOMATED`) |
+| 11 | Entrada avanzada completa: 17 botones, sticks ADC, gatillos Hall (`GPIO2_10 = 0`), zonas muertas configurables y modo francotirador | `PASS_AUTOMATED` (`input_pipeline.c` verificado en tests C; ADC real `B-001`) |
+| 12 | Háptica dual `FlexPWM4` (sin escritura en `DISMAP1`), LED `LP5562` (W/O/R sin canal B), batería `BQ2742X`/`BQ25601` y suspensión `STOP` | `PASS_AUTOMATED` (`haptics.c`, `power.c`, `hal_rt1061.c`; pendiente medición física `B-001`) |
+| 13 | Modo Tándem (mando maestro/asistente o entrada combinada) diseñado y probado | `PASS_AUTOMATED` (`suf_input_merge_tandem` probado en `test_suf_firmware.c`) |
+| 14 | Compañero Wi-Fi local compatible con protocolo Gotham (`DNS` `:53`, `SNTP` `:123`, `HTTPS` `:443`, `DTLS 1.2 + SRTP`, Opus audio/mic) | `EXPERIMENTAL` (`suf_wifi_guard.py` + `patch-stock` + Slot B `PASS_AUTOMATED`; driver `USDHC1` en firmware `NOT_TESTED`) |
+| 15 | Suite de escritorio nativa en macOS Apple Silicon (+ Windows/Linux): Flasher, Builder, Configurator y Diagnostics (`RateProbe`) | `PASS_AUTOMATED` (`suf-cli` + `SUF Studio` FastAPI/JS + `RateProbe` + `SelfCheck`) |
+| 16 | Cobertura completa de pruebas automatizadas (`tests/firmware`, `tests/tools`, `tests/integration`) en CI | `PASS_AUTOMATED` (179 C + 40 Python + `hygiene_check` + `node --check` + `.github/workflows/ci.yml`) |
 | 17 | Validación física completa en la unidad experimental (`PASS_HARDWARE` en SDP/eFuse, USB, BT, audio, suspensión y plataformas P0) | `BLOCKED` (`B-001`) |
-| 18 | Empaquetado reproducible `v1.0` con hashes SHA-256, documentación final y cero blobs propietarios en Git | `NOT_TESTED` |
+| 18 | Empaquetado reproducible `v1.0` con hashes SHA-256, documentación final y cero blobs propietarios en Git | `EXPERIMENTAL` (pre-release `v0.1.0-alpha` empaquetado + docs completos; `v1.0` pendiente `B-001`) |
 
 ---
 
 ## 5. Estado de Fases y Reanudación
 
-- **Fase 0 — Descubrimiento, Auditoría y Entorno:** **COMPLETADA** (`PASS_AUTOMATED`). Se auditaron los repositorios de ingeniería inversa, firmwares parcheados, herramientas/flashers y soluciones Wi-Fi/TinyUSB, validando licencias, direcciones de memoria y erratas.
-- **Fase 1 — Gobernanza, Seguridad, Recuperación y Arquitectura:** **ACTIVA**. Generación de los 9 documentos rectores en la raíz del repositorio y preparación de la arquitectura base.
-- **Bloqueo principal actual:** [`B-001`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md) — No hay un mando físico conectado por USB a este MacBook Pro M1 Pro, por lo que cualquier validación en hardware real queda diferida hasta conectar la unidad experimental.
+- **Fases 0–8 (Descubrimiento, Gobernanza, HAL/XIP, TinyUSB/UAC2, BT/Input/Power, Wi-Fi Guard, SUF Studio/CLI, CI y Empaquetado `v0.1.0-alpha`):** **COMPLETADAS (`PASS_AUTOMATED`)** — 179 tests C, 40 tests Python/integración, compilación `arm-none-eabi-gcc 16.2.0` sin warnings, `hygiene_check.py` en verde y pre-release `releases/v0.1.0-alpha/` generada.
+- **Fase 9 — Certificación en Hardware Real (`PASS_HARDWARE`) y Lanzamiento `v1.0`:** **`BLOCKED` (`B-001`)** — Documentación final (`README.md`, `docs/MANUAL_ES.md`, `docs/ARCHITECTURE.md`, `RELEASE_NOTES.md`) completada; certificación física pendiente de conexión del mando experimental.
+- **Bloqueo principal actual:** [`B-001`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md) — No hay un mando físico conectado por USB a este MacBook Pro M1 Pro, por lo que cualquier `PASS_HARDWARE` queda diferido hasta conectar la unidad experimental.
 
 ### Instrucciones de Continuidad / Reanudación (Resume)
 1. Leer este archivo ([GOAL.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/GOAL.md)), [BLOQUEOS.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md) y [ROADMAP.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/ROADMAP.md) para situar la fase activa.

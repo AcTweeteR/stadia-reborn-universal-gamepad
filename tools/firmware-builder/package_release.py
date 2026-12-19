@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Reproducible release packager for Stadia Universal Firmware (SUF) (MIT).
+
+Packages only legally redistributable MIT open-source artifacts compiled from
+SUF sources + MIT TinyUSB (zero Google/Broadcom blobs, zero GPL-3.0 binaries).
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_manifest_mod():
+    spec = importlib.util.spec_from_file_location(
+        "suf_manifest", ROOT / "tools/firmware-builder/manifest.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def build_release(version: str = "0.1.0-alpha") -> Path:
+    # Ensure fresh reproducible build
+    subprocess.run(
+        ["make", "-C", str(ROOT / "firmware"), "xip", "ram"],
+        check=True,
+    )
+
+    rel_dir = ROOT / "releases" / f"v{version}"
+    rel_dir.mkdir(parents=True, exist_ok=True)
+
+    artifacts_src = [
+        (ROOT / "firmware/build/suf-xip.bin", "suf-xip.bin", "app_a"),
+        (ROOT / "firmware/build/suf-ram.bin", "suf-ram.bin", "dtcm_ram"),
+    ]
+
+    manifest_entries = []
+    sha_lines = []
+    for src, name, slot in artifacts_src:
+        dst = rel_dir / name
+        shutil.copy2(src, dst)
+        digest = sha256_file(dst)
+        sha_lines.append(f"{digest}  {name}")
+        manifest_entries.append({"file_path": str(dst), "target_slot": slot})
+
+    manifest_mod = _load_manifest_mod()
+    manifest = manifest_mod.generate_manifest(
+        artifacts=manifest_entries,
+        version=version,
+    )
+    manifest["release_channel"] = "alpha"
+    manifest["hardware_certified"] = False
+    manifest["license"] = "MIT"
+    manifest["proprietary_blobs_included"] = False
+    manifest_path = manifest_mod.write_manifest(rel_dir / "manifest.json", manifest)
+
+    # Also include manifest.json in SHA256SUMS.txt
+    sha_lines.append(f"{sha256_file(manifest_path)}  manifest.json")
+    (rel_dir / "SHA256SUMS.txt").write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
+
+    # Self-verify manifest
+    res = manifest_mod.verify_manifest(manifest_path)
+    if not res["valid"]:
+        raise RuntimeError(f"Release manifest self-verification failed: {res['errors']}")
+
+    print(f"Packaged SUF v{version} into {rel_dir} ({res['checked']} verified firmware artifacts):")
+    for line in sha_lines:
+        print(f"  {line}")
+    return rel_dir
+
+
+if __name__ == "__main__":
+    ver = sys.argv[1] if len(sys.argv) > 1 else "0.1.0-alpha"
+    build_release(ver)

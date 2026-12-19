@@ -6,22 +6,28 @@ El formato de este historial sigue [Keep a Changelog](https://keepachangelog.com
 
 ## [Unreleased]
 
-### Planificado
-- Fase 2: HAL base `MIMXRT1061`, arranque dual RAM/XIP, FlexRAM (`384 KiB DTCM + 128 KiB ITCM`) y consola CDC-ACM.
-- Fase 3–6: Pila USB TinyUSB (`ERR050101` `EP 0x87`), Audio 3,5 mm `WM8904`, Bluetooth `BCM43458F`, entrada avanzada, Modo Tándem y Wi-Fi Companion endurecido.
-- Fase 7–9: Suite nativa macOS Apple Silicon (`suf-core` + Tauri 2), CI completo y certificación en hardware real (`PASS_HARDWARE`).
+### Planificado (Fase 9 — bloqueado por `B-001`)
+- Certificación física en hardware real (`PASS_HARDWARE`) sobre mando Stadia experimental en macOS Apple Silicon, Windows y Linux.
+- Captura de micrófono en vivo vía anillo DMA RX `SAI1` (`tud_audio_tx_done_pre_load_cb`) y persistencia NOR dedicada para `SUF_VENDOR_PERSIST`.
+- Lanzamiento reproducible `v1.0` tras validación completa.
 
 ---
 
 ## [0.1.0-alpha] - 2026-12-19
 
-### Añadido (Fase 0 y Fase 1)
-- Estructura base del proyecto (`firmware/`, `tools/`, `tests/`, `evidence/`, `docs/`, `third_party/`, `releases/`) y `.gitignore` estricto anti-blobs y anti-backups.
-- Auditoría técnica y de licencias completada sobre repositorios RE/bare-metal (`stadia-controller-re`, `StadiaController`, `nxp-sdp-overrun`), firmwares (`stadia-xbox-v4-mod`, `wxl0055`, `Lodolala`, `rinkehorb`, `StadiaRemote`), flashers/configuradores (`Stadia-Flasher`, `Stadia-CFW-Studio`, `StadiaToolBox`, `stadia-pad-companion`) y ecosistema Wi-Fi/USB (`stadiacast`, `tinyusb`, `GP2040-CE`, `joypad-os`).
-- Documentación de gobernanza y seguridad inicial:
-  - [GOAL.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/GOAL.md): misión, taxonomía estricta de verificación, autorización `FIELD_RETURN` para unidad experimental y tracker DoD de 18 puntos.
-  - [ROADMAP.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/ROADMAP.md): hoja de ruta en 10 fases (0–9).
-  - [COMPATIBILITY_MATRIX.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/COMPATIBILITY_MATRIX.md) y [FEATURE_MATRIX.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/FEATURE_MATRIX.md).
-  - [HARDWARE_SAFETY.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/HARDWARE_SAFETY.md): especificación de bloqueo `91`–`94`, tabla NOR de 16 MiB, BEE Region 1, errata `ERR050101`, aviso `DISMAP1` y privacidad.
-  - [RECOVERY.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/RECOVERY.md): protocolo de volcado (`flashReadFast32()`), rollback `SRC_GPR7 = 2` y recuperación vía NXP BootROM SDP (`1FC9:0135`).
-  - [TEST_REPORT.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/TEST_REPORT.md) y [BLOQUEOS.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md).
+> **Pre-release `alpha` (NO ESTABLE — pendiente de certificación física en hardware [`B-001`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md)).**
+
+### Añadido (Fases 0–9 documental y automatizada)
+- **Firmware Bare-Metal `MIMXRT1061` (`firmware/`, 100% MIT):**
+  - Arranque dual XIP Slot A (`0x60040000`, `suf-xip.bin` `28.816 B`) y DTCM RAM (`0x20000000`, `suf-ram.bin` `27.792 B`) con DMA USB1 aislado en `.ocram_dma` (`3.584 B @ 0x20200000`).
+  - Integración limpia de `TinyUSB 0.17.0` (`MIT`, sin modificar, `OPT_MCU_MIMXRT1XXX` / `dcd_ci_hs`) con mitigación `ERR050101` (`EP 0x87` para micrófono ISO IN en descriptor UAC2 de `234 B`).
+  - 5 perfiles USB (`XInput 045E:02F0` con MS OS 1.0/2.0, `Universal HID 1209:945F`, `Stadia 18D1:9400`, `Switch Pro 057E:2009`, `DS4 054C:09CC`), canal `SUF Vendor HID` (`0xF0–0xF7`) y polling configurable `250 / 500 / 1000 Hz`.
+  - Pipeline de entrada (`17` botones, ADC1 sticks, gatillos Hall con `GPIO2_10 = 0`, zonas muertas `NONE/CIRCULAR/RADIAL/SQUARE_IKUN`, curvas, modo Precisión y modo Tándem), háptica `FlexPWM4` a 30 kHz (sin acceso a `DISMAP1`), LED `LP5562` (W/O/R), audio `TS3A227E` + `WM8904` + `SAI1`, protocolo BT `BCM43458F`, energía `BQ2742X`/`STOP`/`PMIC_KILL`, combos de arranque (`recovery.c`) y handoff `SRC_GPR7 = 2` a Slot B (`wifi_manager.c`).
+- **Suite de Herramientas y Escritorio (`tools/`, MIT):**
+  - `suf-cli` (`tools/flasher/cli.py`) con guardas de seguridad (`91`–`94`, `HAB 0x0505`, chequeo slot inactivo, `flashReadFast32()` cancelable, `unlock` aislado con `nxp-sdp-overrun` `GPL-3.0-only` externo, `recover-slot-b`, `extract-hcd`, `patch-stock`, `rate-probe`, `selfcheck`).
+  - `SUF Studio` (`tools/suf-studio/`): servidor FastAPI loopback (`127.0.0.1:8765`), launcher `launch_macos.sh` e interfaz web de 4 pestañas con modo `--mock`.
+  - `suf_wifi_guard.py` (`tools/wifi-companion/`): endurecimiento de seguridad para coexistencia Gotham Slot B / `stadiacast`.
+- **Empaquetado, CI y Documentación:**
+  - Artefactos `releases/v0.1.0-alpha/` (`suf-xip.bin`, `suf-ram.bin`, `manifest.json`, `SHA256SUMS.txt`, `RELEASE_NOTES.md`) sin blobs propietarios.
+  - Pipeline CI `.github/workflows/ci.yml` con `179` tests C en host, `40` tests Python/integración, compilación ARM `0` warnings, `node --check` y `hygiene_check.py`.
+  - Documentación completa: [README.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/README.md), [docs/MANUAL_ES.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/docs/MANUAL_ES.md), [docs/ARCHITECTURE.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/docs/ARCHITECTURE.md) y documentos rectores actualizados.

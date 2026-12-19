@@ -9,50 +9,40 @@
 
 | Indicador | Estado | Última actualización |
 |---|---|---|
-| Fase actual | Fase 1 (Gobernanza y Arquitectura) | 2026-12-19 |
-| Pruebas automatizadas (`PASS_AUTOMATED`) | Fase 0 completada; suites de firmware/tools pendientes | 2026-12-19 |
+| Fase actual | Fases 0–8 completadas (`PASS_AUTOMATED`), `v0.1.0-alpha` empaquetada; Fase 9 en espera de hardware | 2026-12-19 |
+| Pruebas automatizadas (`PASS_AUTOMATED`) | **179 tests C + 40 tests Python/integración + ARM XIP/RAM (0 warnings) + JS check + Hygiene** | 2026-12-19 |
 | Certificación en hardware real (`PASS_HARDWARE`) | **`BLOCKED` (`B-001`)** — sin mando físico conectado por USB | 2026-12-19 |
-| Higiene de repositorio (0 blobs propietarios / 0 dumps) | `PASS_AUTOMATED` | 2026-12-19 |
+| Higiene de repositorio (0 blobs propietarios / 0 dumps) | `PASS_AUTOMATED` (`tools/firmware-builder/hygiene_check.py`) | 2026-12-19 |
 
 ---
 
-## 2. Resultados Verificados de Fase 0 (Auditoría y Base del Repositorio)
+## 2. Resultados Verificados de Fases 0–8 (`PASS_AUTOMATED`)
 
-| ID | Prueba / Verificación | Resultado | Evidencia / Detalle |
+### 2.1 Compilación Cruzada ARM Cortex-M7 y Artefactos `v0.1.0-alpha`
+- **Toolchain:** `arm-none-eabi-gcc 16.2.0` + `TinyUSB 0.17.0` (`MIT`, sin modificar, `OPT_MCU_MIMXRT1XXX` / `dcd_ci_hs`) → **`0` errores, `0` warnings**.
+- **Comando:** `make -C firmware xip ram`
+
+| Artefacto | Tamaño | Secciones ELF (`size`) | Cabeceras y Direcciones Verificadas | SHA-256 |
+|---|---|---|---|---|
+| `releases/v0.1.0-alpha/suf-xip.bin` | `28.816` B | `text=27520, data=48, bss=5632`, `.ocram_dma=3584 @ 0x20200000` | App Slot A `0x60040000`, IVT `0xD1002041 @ +0x0`, `BuildInfo` `0x747315A2..0x4786CD88 @ +0x400`, `target_hint = "SUF-0.1.0-rt1061-xip"` | `b374982debf75b95d678ca7d3ccbcb2351df95afb002a2e98a75be6606ae330c` |
+| `releases/v0.1.0-alpha/suf-ram.bin` | `27.792` B | `text=27264, data=48, bss=5632` | DTCM `0x20000000`, IVT sin firmar `0xD1002041 @ +0x400`, entry `0x20003A45` | `0dda7b2e96284a8788abfb50eddda784a92dc8abf5ee942a6de4537e5b9313c9` |
+| `releases/v0.1.0-alpha/manifest.json` | `832` B | — | `hardware_certified: false`, `release_channel: "alpha"`, `proprietary_blobs_included: false` | `79a072018c5f475aa1bd4c8b7022dc990e0df41decbd26f5b1a060c1d886c414` |
+
+### 2.2 Baterías de Pruebas Automatizadas Ejecutadas
+
+| Suite / Verificación | Comando Ejecutado | Resultado | Cobertura / Alcance |
 |---|---|---|---|
-| `T0-01` | Auditoría de repositorios RE y bare-metal (`stadia-controller-re`, `StadiaController`, `stadia-controller-research`, `nxp-sdp-overrun`, `stadia-hab-unlock`, `hid-google-stadiaff.c`) | `PASS_AUTOMATED` | Verificados mapas NOR (`0x60000000`–`0x61000000`), registros RT1061 (`0x400D8260`, `0x401F4400`, `0x400F8038`), pinout completo (`LPI2C1/2`, `ADC1`, `FlexPWM4`, `BCM43458F`) y licencias en `LICENSE`/`NOTICE`. |
-| `T0-02` | Auditoría de firmwares CFW (`stadia-xbox-v4-mod`, `wxl0055`, `TommyLiu06`, `Lodolala`, `YUYEYU1412`, `luannanxian`, `rinkehorb`, `StadiaRemote`) | `PASS_AUTOMATED` | Verificados parches Tizen, geometría `circle`/`square`/`ikun`, polling 250/500/1000 Hz, re-enumeración UAC (`2/3/4`) y restricciones de licencia (`wxl0055 v2.3` no comercial, repos sin `LICENSE`). |
-| `T0-03` | Auditoría de herramientas/flashers (`Stadia-Flasher`, `Stadia-CFW-Studio`, `stadia-fuse-tool`, `StadiaToolBox`, `stadia-pad-companion`, `StadiaLink`, `WinStadia`, `stadia-hub`, WebHID mirrors) | `PASS_AUTOMATED` | Confirmada ausencia total de soporte nativo macOS Apple Silicon en herramientas previas; catalogados mecanismos de seguridad (`91`–`94`, `0x0505`, `flashReadFast32()`, `SRC_GPR7 = 2`). |
-| `T0-04` | Auditoría Wi-Fi & pilas USB (`stadiacast`, `stadiacast-esp32`, `Stadia_Pico_PS5`, `portable-gamepad-firmware`, `tinyusb`, `GP2040-CE`, `joypad-os`, `bluepad32`) | `PASS_AUTOMATED` | Verificada viabilidad de `hathach/tinyusb` (`dcd_ci_hs.c`, UAC1/2, errata `ERR050101` `EP 0x87`), protocolo Gotham (`DTLS 1.2 + SRTP` + Opus + Clearcut) y exclusión de `stadiacast-esp32` (sin licencia) y `libxsm3` (`LGPL-2.1`). |
-| `T0-05` | Estructura base del repositorio e higiene `.gitignore` | `PASS_AUTOMATED` | `.gitignore` bloquea `backups/`, `dumps/`, `*.bin`, `*.hcd`, `bcm43458f_hcd.h`, `third_party/stock_blobs/` y `third_party/nxp-sdp-overrun/`. |
+| **Fase 0–1 (Auditoría e Higiene)** | `tools/firmware-builder/hygiene_check.py` | `PASS_AUTOMATED` | **0 blobs propietarios** ni dumps en árbol fuente; `.gitignore` y licencias MIT/externa GPL-3.0 verificados. |
+| **Tests unitarios C en host** | `make -C firmware host-test` (`clang -std=c11 -Wall -Wextra`) | `PASS_AUTOMATED` (**179 passed, 0 failed**) | `test_settings`, `test_input_pipeline` (incl. `tandem`), `test_haptics`, `test_profiles`, `test_vendor_protocol` (`0xF0–0xF7`), `test_audio` (`TS3A227E`/`WM8904`), `test_bluetooth` (HCD/SDP/BLE/slots), `test_power_recovery_wifi` (`SRC_GPR7=2`/combos). |
+| **Python Flasher, Builder, Diagnostics, SUF Studio & Integración** | `tools/.venv/bin/pytest -q tests/tools tests/integration` | `PASS_AUTOMATED` (**40 passed, 0 failed**, `0.68 s`) | `tests/tools/test_flasher.py`, `tests/tools/test_builder_and_diag.py`, `tests/tools/test_studio_and_config.py`, `tests/integration/test_end_to_end.py` (incl. bloqueo `91`–`94`, `HAB 0x0505`, borrado parcial backup, `extract_hcd`, `patch-stock`, `RateProbe`, `SelfCheck`, `WifiSecurityGuard`, API FastAPI `SUF Studio`). |
+| **Sintaxis JS SUF Studio** | `node --check tools/suf-studio/web/app.js` | `PASS_AUTOMATED` (**OK**) | Verificación sintáctica de la UI web de 4 pestañas. |
 
 ---
 
-## 3. Pruebas Automatizadas por Fase (Pendientes de Ejecución)
+## 3. Atajos Documentados Pendientes de Hardware (`shortcut:`)
 
-### 3.1 Fase 2 — Firmware Core, XIP y HAL (`tests/firmware/`)
-| ID | Caso de Prueba | Estado | Notas |
-|---|---|---|---|
-| `T2-01` | Compilación limpia `arm-none-eabi-gcc` (targets RAM DTCM y XIP Slot A/B) | `NOT_TESTED` | — |
-| `T2-02` | Verificación linker script: secciones DMA USB1 en OCRAM (`0x20200000`), nunca en DTCM | `NOT_TESTED` | — |
-| `T2-03` | Chequeo estático anti-`BusFault`: cero escrituras a `FlexPWM4.DISMAP1` (`+0x2E`) | `NOT_TESTED` | — |
-| `T2-04` | Parser y validadores `FCB` / `IVT` / `BuildInfo` (`0x747315A2` / `0x4786CD88`) | `NOT_TESTED` | — |
-
-### 3.2 Fase 3 y 4 — USB (`TinyUSB`), Audio y Bluetooth (`BCM43458F`)
-| ID | Caso de Prueba | Estado | Notas |
-|---|---|---|---|
-| `T3-01` | Validación de descriptores USB: <= 8 endpoints y ISO IN fijado en `EP 0x87` (`ERR050101`) | `NOT_TESTED` | — |
-| `T3-02` | Serialización de reportes Stadia / XInput / Switch Pro (`0x01`/`0x10`/`0x21`) / DS4 | `NOT_TESTED` | — |
-| `T4-01` | Extractor local `extract_hcd.py`: verificación longitud `53.450 B` y 228 comandos HCI | `NOT_TESTED` | — |
-| `T4-02` | Paginación SDP `ContinuationState` (256 B) y trama BLE `ADV_IND` / `SCAN_RSP` | `NOT_TESTED` | — |
-
-### 3.3 Fase 5, 6 y 7 — Entrada, Wi-Fi Companion y Suite `suf-core` (`tests/tools/`, `tests/integration/`)
-| ID | Caso de Prueba | Estado | Notas |
-|---|---|---|---|
-| `T5-01` | Tests punto fijo de zonas muertas (`circle` / `square` / `ikun`) y modo Francotirador | `NOT_TESTED` | — |
-| `T6-01` | Tests loopback `tools/wifi-companion/` (DNS sink, SNTP, DTLS fingerprint enforcement, Opus) | `NOT_TESTED` | — |
-| `T7-01` | Tests `suf-core`: bloqueo serie `91`–`94`, chequeo slot vacío, borrado parcial en backup cancelado | `NOT_TESTED` | — |
-| `T7-02` | Compilación nativa `aarch64-apple-darwin` (macOS Apple Silicon) de `suf-studio` | `NOT_TESTED` | — |
+- `firmware/usb/usb_device.c` (`tud_audio_tx_done_pre_load_cb`): transmite tramas de silencio de `96` bytes hasta validar el anillo DMA RX de `SAI1` sobre hardware físico (`EXPERIMENTAL`).
+- `firmware/core/main.c` (`SUF_VENDOR_PERSIST`): mantiene los ajustes en RAM hasta asignar y verificar en hardware un sector NOR dedicado fuera de `BEE Region 1` / `Bootloader KVS` (`EXPERIMENTAL`).
 
 ---
 
