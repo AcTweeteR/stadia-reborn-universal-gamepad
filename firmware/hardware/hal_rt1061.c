@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "hal_rt1061.h"
 #include "uart_h4_io.h"
-#include "trng_read.h"
+#include "trng_init.h"
 #include "fsl_device_registers.h"
 
 extern uint32_t __ocram_dma_start__;
@@ -624,9 +624,15 @@ static bool hal_init_clocks_shim(void *ctx) {
     return hal_init_clocks_and_usb_phy();
 }
 
+#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
+static void hal_entropy_init(void);
+#endif
 static void hal_init_peripherals_shim(void *ctx) {
     (void)ctx;
     hal_systick_init(1000u);
+#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
+    hal_entropy_init();
+#endif
     hal_gpio_init_buttons();
     hal_adc_init();
     hal_haptics_init();
@@ -766,16 +772,27 @@ static void hal_reboot_normal_shim(void *ctx) {
     hal_reboot_normal();
 }
 
-/* Reserved for a board with validated clock, initialization and health tests.
- * No public build defines this board capability. */
-#if defined(SUF_BOARD_TRNG_PREINITIALIZED) && SUF_BOARD_TRNG_PREINITIALIZED
+/* Only a board-validated build can touch the RNG. No implicit clock
+ * changes in normal USB, BLE or integration images. */
+#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
 static uint32_t hal_entropy_reg(void *ctx, unsigned off) {
     (void)ctx;
     return SUF_REG32(0x400CC000u + off);
 }
+static void hal_entropy_write(void *ctx, unsigned off, uint32_t value) {
+    (void)ctx;
+    SUF_REG32(0x400CC000u + off) = value;
+}
+static bool trng_ready;
+static void hal_entropy_init(void) {
+    RT_CCM_CCGR6 |= 3u << 12;
+    __DSB();
+    trng_ready = (RT_CCM_CCGR6 & (3u << 12)) == (3u << 12) &&
+        suf_trng_configure(hal_entropy_reg, hal_entropy_write, NULL);
+}
 static bool hal_entropy(void *ctx, uint8_t *dst, size_t len) {
     bool clocked = (RT_CCM_CCGR6 & (3u << 12)) == (3u << 12);
-    return suf_trng_take(clocked ? hal_entropy_reg : NULL, ctx, dst, len);
+    return suf_trng_take(trng_ready && clocked ? hal_entropy_reg : NULL, ctx, dst, len);
 }
 #endif
 
@@ -796,7 +813,7 @@ static const suf_board_ops_t g_hal_board_ops = {
         .reset_radio = hal_bt_reset_shim,
         .power_off_radio = hal_bt_power_off_shim,
         .get_hcd = hal_bt_get_hcd_weak,
-#if defined(SUF_BOARD_TRNG_PREINITIALIZED) && SUF_BOARD_TRNG_PREINITIALIZED
+#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
         .get_entropy = hal_entropy
 #else
         .get_entropy = NULL /* Fail-closed until board TRNG is verified. */

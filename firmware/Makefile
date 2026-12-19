@@ -239,4 +239,4 @@ trng-test:
 	@mkdir -p $(BUILD)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined ../tests/firmware/test_trng_read.c -o $(BUILD)/test_trng
 	$(BUILD)/test_trng
-	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BOARD_TRNG_PREINITIALIZED=1 -c hardware/hal_rt1061.c -o $(BUILD)/trng-compile-only.o
+	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BOARD_TRNG_VERIFIED=1 -c hardware/hal_rt1061.c -o $(BUILD)/trng-compile-only.o
