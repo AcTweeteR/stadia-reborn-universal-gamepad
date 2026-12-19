@@ -53,6 +53,8 @@ def main(destination):
         "--add-data", f"{STUDIO / 'web'}:web",
         "--add-data", f"{STUDIO.parent / 'wifi-companion/suf_wifi_guard.py'}:wifi-companion",
         "--add-data", f"{STUDIO.parent / 'wifi-companion/stadiacast_proto.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/cast_wire.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/STADIACAST-LICENSE.txt'}:wifi-companion",
         str(STUDIO / "app.py"),
     ], env=build_env, check=True)
     bundle = dist / NAME

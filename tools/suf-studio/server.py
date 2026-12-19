@@ -892,15 +892,8 @@ def create_app(
             try:
                 raw = bytes.fromhex(cleaned)
                 hdr = _sp_mod.parse_wire_header2(raw)
-                delta = _sp_mod.decode_gamepad_v2_delta(hdr["payload"]) if hdr["payload"] else {"fields": {}, "count": 0, "consumed": 0}
-                result["header"] = {
-                    "version": hdr["version"],
-                    "msg_type": hdr["msg_type"],
-                    "flags": hdr["flags"],
-                    "seq": hdr["seq"],
-                    "payload_len": hdr["payload_len"],
-                }
-                result["delta"] = delta
+                result["header"] = {k: v for k, v in hdr.items() if k != "payload"}
+                result["payload_decoded"] = False
             except ValueError as exc:
                 result["errors"].append(str(exc))
                 result["valid"] = False

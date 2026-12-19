@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import base64
 import binascii
-import struct
+import importlib.util
+from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location("cast_wire", Path(__file__).with_name("cast_wire.py"))
+_wire = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_wire)
 from typing import Any
 
 FAST_PAIR_UUID = 0xFE2C
@@ -77,34 +82,11 @@ def check_clearcut_tls_sni(server_name: str) -> str:
 
 
 def parse_wire_header2(data: bytes) -> dict[str, Any]:
-    """Parse and validate an 8-byte StadiaCast WireHeader2 frame prefix.
-
-    Layout (big-endian network order):
-      byte 0:    version (must be 2)
-      byte 1:    msg_type
-      bytes 2-3: flags (uint16)
-      bytes 4-5: seq (uint16)
-      bytes 6-7: payload_len (uint16)
-    """
-    if not isinstance(data, (bytes, bytearray)) or len(data) < WIRE_HEADER2_SIZE:
-        raise ValueError(f"WireHeader2 requires at least {WIRE_HEADER2_SIZE} bytes.")
-    version, msg_type, flags, seq, payload_len = struct.unpack_from(">BBHHH", data, 0)
-    if version != 2:
-        raise ValueError(f"Unsupported WireHeader2 version {version}; expected 2.")
-    total_available = len(data) - WIRE_HEADER2_SIZE
-    if payload_len > total_available:
-        raise ValueError(
-            f"Truncated WireHeader2 frame: header declares {payload_len} bytes, "
-            f"only {total_available} bytes follow."
-        )
-    return {
-        "version": version,
-        "msg_type": msg_type,
-        "flags": flags,
-        "seq": seq,
-        "payload_len": payload_len,
-        "payload": bytes(data[WIRE_HEADER2_SIZE : WIRE_HEADER2_SIZE + payload_len]),
-    }
+    """One already decrypted record. No RPC, RTP or protobuf decoding here."""
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError("Expected bytes")
+    message_id, body = _wire.parse_wire_message(bytes(data))
+    return {"version": data[0] >> 4, "message_id": message_id, "payload_len": len(body), "payload": body}
 
 
 def _read_uvarint(data: bytes, offset: int) -> tuple[int, int]:
@@ -121,15 +103,8 @@ def _read_uvarint(data: bytes, offset: int) -> tuple[int, int]:
     raise ValueError("Varint exceeds 5-byte bound in gamepad delta stream.")
 
 
-def decode_gamepad_v2_delta(data: bytes) -> dict[str, Any]:
-    """Decode a bounded sparse varint gamepad v2 delta payload.
-
-    Accepts either raw delta payload bytes `(field_id, zigzag_val)` repeated
-    or a full WireHeader2-prefixed frame when len >= 8 and version == 2.
-    Format: sequence of unsigned varint pairs `(field_id, raw_value)` where
-    `field_id` is decoded as sparse field index (0..31) and `raw_value` uses
-    ZigZag encoding for signed delta or raw unsigned depending on consumer.
-    """
+def decode_synthetic_delta(data: bytes) -> dict[str, Any]:
+    """Legacy SUF test fixture only. Never applied to StadiaCast payloads."""
     if not isinstance(data, (bytes, bytearray)):
         raise ValueError("Delta input must be bytes.")
     payload = bytes(data)

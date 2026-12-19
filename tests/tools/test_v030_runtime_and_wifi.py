@@ -183,14 +183,19 @@ def test_stadiacast_proto_provisioning_sni_and_wire_header2() -> None:
     assert _proto_mod.check_clearcut_tls_sni("PLAY.GOOGLEAPIS.COM.") == "fail_fast_tls_alert"
     assert _proto_mod.check_clearcut_tls_sni("192.168.2.1") == "allow_local"
 
-    # WireHeader2 + bounded sparse varint gamepad v2 delta.
+    # Real wire framing with an opaque body. Test the old synthetic decoder separately.
     delta_payload = bytes((0, 4, 1, 3))  # field 0 -> +2, field 1 -> -2 (zigzag)
-    frame = struct.pack(">BBHHH", 2, 1, 0, 42, len(delta_payload)) + delta_payload
+    with pytest.raises(ValueError):
+        _proto_mod.parse_wire_header2(struct.pack(">BBHHH", 2, 1, 0, 42, len(delta_payload)) + delta_payload)
+    frame = bytes.fromhex("00 00 74 00 0c 00 00 00") + delta_payload
+    for bad in (frame+b"x", frame[:-1], b"\x10"+frame[1:], bytes.fromhex("00 00 00 00 08 00 00 00")):
+        with pytest.raises(ValueError):
+            _proto_mod.parse_wire_header2(bad)
     hdr = _proto_mod.parse_wire_header2(frame)
-    assert hdr["version"] == 2
-    assert hdr["seq"] == 42
+    assert hdr["version"] == 0
+    assert hdr["message_id"] == 0x74
     assert hdr["payload"] == delta_payload
-    decoded = _proto_mod.decode_gamepad_v2_delta(hdr["payload"])
+    decoded = _proto_mod.decode_synthetic_delta(hdr["payload"])
     assert decoded["fields"] == {"0": 2, "1": -2}
     assert decoded["count"] == 2
 
@@ -201,9 +206,9 @@ def test_stadiacast_proto_provisioning_sni_and_wire_header2() -> None:
     with pytest.raises(ValueError):
         _proto_mod.parse_wire_header2(struct.pack(">BBHHH", 2, 1, 0, 1, 99))
     with pytest.raises(ValueError):
-        _proto_mod.decode_gamepad_v2_delta(bytes((40, 1)))  # field_id > 31
+        _proto_mod.decode_synthetic_delta(bytes((40, 1)))  # field_id > 31
     with pytest.raises(ValueError):
-        _proto_mod.decode_gamepad_v2_delta(bytes((0x80, 0x80, 0x80, 0x80, 0x80, 0x01)))
+        _proto_mod.decode_synthetic_delta(bytes((0x80, 0x80, 0x80, 0x80, 0x80, 0x01)))
 
 
 # --- 3. SUF Studio v0.3.0 endpoints ---
@@ -264,11 +269,11 @@ def test_studio_v030_bt_audio_and_wifi_frame_endpoints(tmp_path: Path) -> None:
     assert bad_res["valid"] is False
     assert bad_res["errors"]
 
-    frame_hex = "02 01 00 00 00 07 00 02 00 04"
+    frame_hex = "00 00 66 00 0a 00 00 00 ff ff"
     hex_res = client.post("/api/wifi-guard/validate-frame", json={"frame_hex": frame_hex}).json()
     assert hex_res["valid"] is True
-    assert hex_res["header"]["seq"] == 7
-    assert hex_res["delta"]["fields"] == {"0": 2}
+    assert hex_res["header"]["message_id"] == 0x66
+    assert hex_res["payload_decoded"] is False and "delta" not in hex_res
 
     assert client.post("/api/wifi-guard/validate-frame", json={}).status_code == 400
 
