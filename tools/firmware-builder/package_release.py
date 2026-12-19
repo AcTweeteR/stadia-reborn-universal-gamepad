@@ -7,6 +7,7 @@ SUF sources + MIT TinyUSB (zero Google/Broadcom blobs, zero GPL-3.0 binaries).
 from __future__ import annotations
 
 import hashlib
+import re
 import importlib.util
 import shutil
 import subprocess
@@ -34,10 +35,12 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def build_release(version: str = "0.1.0-alpha") -> Path:
-    # Ensure fresh reproducible build
+def build_release(version: str = "0.1.0-alpha.audit1") -> Path:
+    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+-alpha[.]audit[0-9]+", version):
+        raise ValueError("Use an experimental audit identifier")
+
     subprocess.run(
-        ["make", "-C", str(ROOT / "firmware"), "xip", "ram"],
+        ["make", "-C", str(ROOT / "firmware"), "-B", "verify-layout"],
         check=True,
     )
 
@@ -63,6 +66,10 @@ def build_release(version: str = "0.1.0-alpha") -> Path:
         artifacts=manifest_entries,
         version=version,
     )
+    manifest["created_at"] = subprocess.check_output(
+        ["git", "log", "-1", "--format=%cI", "--", "firmware", "third_party/tinyusb"],
+        cwd=ROOT, text=True).strip()
+    manifest["installation_allowed"] = False
     manifest["release_channel"] = "alpha"
     manifest["hardware_certified"] = False
     manifest["license"] = "MIT"
@@ -85,5 +92,5 @@ def build_release(version: str = "0.1.0-alpha") -> Path:
 
 
 if __name__ == "__main__":
-    ver = sys.argv[1] if len(sys.argv) > 1 else "0.1.0-alpha"
+    ver = sys.argv[1] if len(sys.argv) > 1 else "0.1.0-alpha.audit1"
     build_release(ver)
