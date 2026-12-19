@@ -127,7 +127,11 @@ int main(void) {
         g_vendor.uptime_ms = now_ms;
         suf_usb_task(&g_usb, now_ms);
 
-        if (!hal_adc_read_raw(&raw)) {
+        g_vendor.raw_valid = hal_adc_read_raw(&raw);
+        if (g_vendor.raw_valid) {
+            g_vendor.raw = raw;
+            ++g_vendor.raw_sequence;
+        } else {
             /* Release axes on timeout, retain the digital GPIO sample. */
             for (unsigned i = 0; i < 4; ++i) raw.stick_adc[i] = g_settings.stick_center[i];
             for (unsigned i = 0; i < 2; ++i) raw.trig_adc[i] = g_settings.trig_idle_adc[i];

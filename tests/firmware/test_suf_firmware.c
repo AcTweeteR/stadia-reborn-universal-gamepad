@@ -444,6 +444,16 @@ static void test_vendor_protocol(void) {
     CHECK_EQ_U(suf_vendor_handle_packet(&vctx, req, 2u, resp, 64u), 64u, "vendor 0xF0");
     CHECK(resp[1] == 0x00u && resp[2] == 0u && resp[3] == 2u && resp[8] == 64u, "0xF0 fields");
 
+    CHECK(resp[21] == 0u && suf_read_le16(resp + 26) == 0u, "invalid ADC telemetry cleared");
+    vctx.raw_valid = true;
+    vctx.raw_sequence = 42u;
+    vctx.raw.stick_adc[0] = 4095u;
+    vctx.raw.trig_adc[1] = 1740u;
+    suf_vendor_handle_packet(&vctx, req, 2u, resp, 64u);
+    CHECK(resp[21] == 1u && suf_read_le32(resp + 22) == 42u &&
+          suf_read_le16(resp + 26) == 4095u && suf_read_le16(resp + 36) == 1740u,
+          "ADC telemetry sequence and channel order");
+
     /* 0xF1 Profile & Rate */
     memset(req, 0, sizeof(req));
     req[0] = SUF_VENDOR_PROFILE_RATE; req[1] = 0x01u; req[2] = SUF_PROFILE_DS4;

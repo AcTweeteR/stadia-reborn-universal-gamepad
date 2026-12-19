@@ -53,6 +53,14 @@ size_t suf_vendor_handle_packet(
                              (ctx->audio.usb_uac_enabled ? 0x04u : 0u));
         resp[16] = ctx->audio.volume;
         suf_write_le32(resp + 17, ctx->uptime_ms);
+        if (ctx->raw_valid) {
+            resp[21] = 1u;
+            suf_write_le32(resp + 22, ctx->raw_sequence);
+            for (size_t channel = 0; channel < 4; ++channel)
+                suf_write_le16(resp + 26 + 2 * channel, ctx->raw.stick_adc[channel]);
+            for (size_t channel = 0; channel < 2; ++channel)
+                suf_write_le16(resp + 34 + 2 * channel, ctx->raw.trig_adc[channel]);
+        }
         return SUF_VENDOR_PACKET_SIZE;
 
     case SUF_VENDOR_PROFILE_RATE:

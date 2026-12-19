@@ -117,6 +117,9 @@ typedef struct {
     suf_battery_state_t battery;
     suf_audio_state_t audio;
     uint32_t uptime_ms;
+    uint32_t raw_sequence;
+    suf_raw_input_t raw;
+    bool raw_valid;
     bool save_requested;
     bool factory_reset_requested;
     suf_reboot_mode_t reboot_request;

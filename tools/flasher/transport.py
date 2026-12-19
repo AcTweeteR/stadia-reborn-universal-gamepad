@@ -111,6 +111,11 @@ class HidTransport:
             raise TransportError("HID device is not open.")
         return bytes(self._dev.read(size, timeout_ms))
 
+    def get_feature_report(self, report_id: int, size: int) -> bytes:
+        if self._dev is None:
+            raise TransportError("HID device is not open.")
+        return bytes(self._dev.get_feature_report(report_id, size))
+
     def send_feature_report(self, data: bytes) -> int:
         if self._dev is None:
             raise TransportError("HID device is not open.")
