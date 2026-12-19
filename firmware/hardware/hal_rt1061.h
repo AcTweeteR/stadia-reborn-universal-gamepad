@@ -26,7 +26,11 @@ const suf_i2c_bus_t *hal_i2c2_bus(void);
 
 void hal_haptics_init(void);
 
-void hal_uart3_init(uint32_t baud);
+/* UART3 is reserved for the radio. Initialization selects the shared UART
+ * root clock. Call only when no other LPUART depends on that root. */
+bool hal_uart3_init(uint32_t baud);
+/* Report UART errors to the HCI owner, which must restart the radio session. */
+int hal_uart3_rx(uint8_t *data, size_t capacity, size_t *received);
 int hal_uart3_tx(void *ctx, const uint8_t *data, size_t len);
 void hal_bt_reset_with_cts_strap(void);
 

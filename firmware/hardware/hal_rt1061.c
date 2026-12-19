@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "hal_rt1061.h"
+#include "uart_h4_io.h"
 #include "fsl_device_registers.h"
 
 extern uint32_t __ocram_dma_start__;
@@ -394,7 +395,60 @@ void hal_haptics_init(void) {
 }
 
 /* -------- LPUART3 + BCM43458F CTS-strap reset -------- */
-void hal_uart3_init(uint32_t baud) {
+#define UART3_OSC_HZ 24000000u
+#define UART3_FIFO_ENABLE ((1u << 7) | (1u << 3))
+#define UART3_FIFO_FLUSH ((1u << 15) | (1u << 14))
+#define UART3_FIFO_ERRORS ((1u << 17) | (1u << 16))
+#define UART3_STAT_ERRORS (0x0fu << 16)
+#define UART3_DATA_ERRORS (0x0fu << 12)
+
+static uint32_t uart3_status(void *ctx) {
+    (void)ctx;
+    uint32_t status = RT_LPUART3_STAT;
+    if ((status & UART3_STAT_ERRORS) || (RT_LPUART3_FIFO & UART3_FIFO_ERRORS))
+        return SUF_UART_LINE_ERROR;
+    uint32_t flags = 0;
+    if (status & (1u << 21)) flags |= SUF_UART_READY_RX;
+    if (status & (1u << 23)) flags |= SUF_UART_READY_TX;
+    if (status & (1u << 22)) flags |= SUF_UART_TX_DRAINED;
+    return flags;
+}
+
+static bool uart3_read(void *ctx, uint8_t *out) {
+    (void)ctx;
+    uint32_t word = RT_LPUART3_DATA;
+    if (word & UART3_DATA_ERRORS) return false;
+    *out = (uint8_t)word;
+    return true;
+}
+
+static void uart3_write(void *ctx, uint8_t value) {
+    (void)ctx;
+    RT_LPUART3_DATA = value;
+}
+
+static uint32_t uart3_time(void *ctx) {
+    (void)ctx;
+    return hal_millis();
+}
+
+static suf_uart_h4_io_t g_uart3 = {
+    .status = uart3_status, .read = uart3_read, .write = uart3_write,
+    .now_ms = uart3_time, .poll_limit = 200000u, .fault = true
+};
+
+bool hal_uart3_init(uint32_t baud) {
+    if (!baud) baud = 115200u;
+    if (baud > UART3_OSC_HZ / 16u) return false;
+    uint32_t sbr = (UART3_OSC_HZ + 8u * baud) / (16u * baud);
+    if (!sbr || sbr > 0x1fffu) return false;
+    uint32_t actual = UART3_OSC_HZ / (16u * sbr);
+    uint32_t error = actual > baud ? actual - baud : baud - actual;
+    if (error > baud / 50u) return false;
+
+    /* Measured upstream with 24 MHz oscillator and divider 1. */
+    RT_CCM_CSCDR1 = (RT_CCM_CSCDR1 & ~0x7fu) | (1u << 6);
+    RT_CCM_CCGR0 |= 3u << 12;
     iomux_cfg(RT_MUX_GPIO_EMC_13, 2u, RT_PAD_OUT_STD);
     iomux_cfg(RT_MUX_GPIO_EMC_14, 2u, RT_PAD_BTN_PULLUP);
     iomux_cfg(RT_MUX_GPIO_EMC_15, 2u, RT_PAD_BTN_PULLUP);
@@ -403,31 +457,27 @@ void hal_uart3_init(uint32_t baud) {
     SUF_REG32(RT_SEL_LPUART3_RX) = 1u;
     SUF_REG32(RT_SEL_LPUART3_CTS_B) = 0u;
 
-    RT_LPUART3_GLOBAL = (1u << 1); /* Software reset */
+    RT_LPUART3_GLOBAL = 1u << 1;
+    (void)RT_LPUART3_GLOBAL;
     RT_LPUART3_GLOBAL = 0u;
-    if (baud == 0u) baud = 115200u;
-    /* Nominal 80 MHz UART clock, OSR=16. */
-    uint32_t sbr = 80000000u / (16u * baud);
-    RT_LPUART3_BAUD = (15u << 24) | (sbr & 0x1FFFu);
-    RT_LPUART3_MODIR = (1u << 3); /* RXRTSE hardware flow control */
-    RT_LPUART3_FIFO = (1u << 7) | (1u << 3); /* TXFE | RXFE */
+    RT_LPUART3_BAUD = (15u << 24) | sbr; /* OSR = 16 */
+    RT_LPUART3_MODIR = 1u << 3; /* RXRTSE. Match upstream, without TXCTSE. */
+    RT_LPUART3_WATER = 0u;
+    RT_LPUART3_FIFO = UART3_FIFO_ENABLE | UART3_FIFO_FLUSH | UART3_FIFO_ERRORS;
+    RT_LPUART3_STAT = UART3_STAT_ERRORS; /* W1C */
     RT_LPUART3_CTRL = (1u << 19) | (1u << 18); /* TE | RE */
+    g_uart3.fault = false;
+    return true;
+}
+
+int hal_uart3_rx(uint8_t *data, size_t capacity, size_t *received) {
+    return suf_uart_h4_receive(&g_uart3, data, capacity, received);
 }
 
 int hal_uart3_tx(void *ctx, const uint8_t *data, size_t len) {
     (void)ctx;
-    for (size_t i = 0; i < len; i++) {
-        uint32_t ok = 0u;
-        for (uint32_t t = 0; t < 50000u; t++) {
-            if ((RT_LPUART3_STAT & (1u << 23)) != 0u) { /* TDRE */
-                RT_LPUART3_DATA = data[i];
-                ok = 1u;
-                break;
-            }
-        }
-        if (!ok) return -1;
-    }
-    return 0;
+    /* Fixed frame deadline plus a poll ceiling even if SysTick is stalled. */
+    return suf_uart_h4_transmit(&g_uart3, data, len, 250u);
 }
 
 void hal_bt_reset_with_cts_strap(void) {
