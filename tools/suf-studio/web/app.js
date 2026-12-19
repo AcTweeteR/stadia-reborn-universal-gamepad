@@ -3,6 +3,17 @@
 const I18N = {
   es: {
     tabInputs: "Entradas",
+    usbTitle: "Stadia por USB",
+    usbNote: "Conecta un único mando por USB de datos en modo normal. Durante la prueba, mueve los sticks y pulsa los botones y gatillos. Solo lectura.",
+    usbMockNote: "Muestra cuatro informes de ejemplo. No se consulta el USB del Mac.",
+    usbRun: "Probar 8 s", usbSim: "Simular prueba", usbWait: "Mueve el mando y pulsa los botones…",
+    usbRead: "Informes", usbInvalid: "Descartados", usbOther: "Otros", usbHat: "Cruceta",
+    usb_absent: "No se detecta un Stadia por USB (18D1:9400). Comprueba el cable y el modo normal.",
+    usb_multiple: "Conecta solo un mando Stadia y repite la prueba.",
+    usb_busy: "Hay otra lectura en curso.", usb_disconnected: "Se interrumpió la conexión USB.",
+    usb_unavailable: "No se pudo abrir la interfaz. Cierra otras aplicaciones que usen el mando.",
+    usb_empty: "No llegaron datos. Repite la prueba pulsando botones.",
+    usb_layout: "El formato recibido no es compatible con esta prueba.",
     inputTitle: "Monitor de entradas",
     inputScope: "Lecturas locales del navegador. La identificación del firmware requiere el diagnóstico USB.",
     inputStart: "Iniciar monitor",
@@ -13,7 +24,7 @@ const I18N = {
     inputAxes: "Ejes",
     inputWaiting: "Conecta un mando y pulsa un botón con esta página visible.",
     inputPick: "Selecciona un mando de la lista.",
-    inputUnsupported: "Este navegador no permite consultar mandos. Abre Studio en otro navegador.",
+    inputUnsupported: "Monitor del navegador no disponible. Usa la prueba USB de arriba.",
     inputLive: "Entradas del navegador · mapeo estándar",
     inputRaw: "Entradas del navegador · índices sin mapear",
     inputSim: "SIMULACIÓN · señal sintética, sin mando físico",
@@ -169,6 +180,17 @@ const I18N = {
   },
   en: {
     tabInputs: "Inputs",
+    usbTitle: "Stadia over USB",
+    usbNote: "Connect one controller in normal mode using a USB data cable. Move the sticks and press buttons and triggers during the test. Read only.",
+    usbMockNote: "Four example reports. The computer's USB devices are not accessed.",
+    usbRun: "Test for 8 s", usbSim: "Simulate test", usbWait: "Move the sticks and press the buttons…",
+    usbRead: "Reports", usbInvalid: "Discarded", usbOther: "Other", usbHat: "D-pad",
+    usb_absent: "No Stadia USB gamepad (18D1:9400) detected. Check the data cable and normal mode.",
+    usb_multiple: "Connect just one Stadia gamepad and retry.",
+    usb_busy: "Another test is running.", usb_disconnected: "The USB connection was interrupted.",
+    usb_unavailable: "Could not open HID. Close other apps using the gamepad.",
+    usb_empty: "No input received. Try again while pressing buttons.",
+    usb_layout: "The report format is not supported by this test.",
     inputTitle: "Input monitor",
     inputScope: "Local browser readings. Use USB diagnostics to identify the firmware.",
     inputStart: "Start monitor",
@@ -398,6 +420,7 @@ function setLang(lang) {
   updateMicBadge();
   updateStatusPill();
   inputMonitor?.translate();
+  renderUSB();
   if (state.config) populateConfigUI(state.config);
   if (state.btStatus) renderBtStatus(state.btStatus);
 }
@@ -546,11 +569,54 @@ function collectConfigUI() {
   };
 }
 
+let usbBusy = false, usbResult = null, usbError = null;
+function renderUSB() {
+  const button = $("usb-test");
+  const status = $("usb-status");
+  const list = $("usb-summary");
+  button.disabled = !inputMonitor || usbBusy;
+  button.textContent = t(state.mock ? "usbSim" : "usbRun");
+  $("usb-note").textContent = t(state.mock ? "usbMockNote" : "usbNote");
+  list.replaceChildren();
+  list.hidden = !usbResult;
+  status.textContent = usbBusy ? t("usbWait") : usbError ? t(usbError) : "";
+  if (!usbResult) return;
+  const r = usbResult;
+  status.textContent = (r.mock ? "[SIM] " : "[USB] ") +
+    [t("usbRead") + " " + r.reports, t("usbInvalid") + " " + r.malformed,
+      t("usbOther") + " " + r.other].join(" · ");
+  for (const [label, value] of [[t("inputButtons"), r.buttons.join(" · ") || "—"],
+      [t("usbHat"), r.dpad.join(" · ") || "—"],
+      ...Object.entries(r.ranges).map(([name, range]) => [name, range.join(" – ")])]) {
+    const row = el("li");
+    row.append(el("span", {}, label), el("strong", {}, value));
+    list.append(row);
+  }
+}
+
+async function testUSB() {
+  if (!inputMonitor || usbBusy) return;
+  usbBusy = true;
+  usbResult = usbError = null;
+  renderUSB();
+  try {
+    const r = await api(`/api/test/stadia-input?mock=${state.mock}`, {method: "POST", body: "{}"});
+    if (r.mock !== state.mock || r.installation_allowed !== false) throw new Error("unavailable");
+    usbResult = r;
+  } catch (e) {
+    usbError = Object.hasOwn(I18N.en, "usb_" + e.message) ? "usb_" + e.message : "usb_unavailable";
+  } finally {
+    usbBusy = false;
+    renderUSB();
+  }
+}
+
 async function loadHealth() {
   try {
     const h = await api("/api/health");
     inputMonitor = createInputMonitor(t, Boolean(h.mock_mode));
     state.mock = Boolean(h.mock_mode);
+    renderUSB();
     $("mock-toggle").checked = state.mock;
     $("mock-toggle").disabled = true;
     if (state.mock) {
@@ -1055,6 +1121,7 @@ function wireEvents() {
     });
   });
 
+  $("usb-test").addEventListener("click", testUSB);
   $("btn-detect").addEventListener("click", scanDevices);
   $("btn-backup-dry").addEventListener("click", () => runBackup(true));
   $("btn-backup-run").addEventListener("click", () => runBackup(false));

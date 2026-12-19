@@ -59,6 +59,17 @@
       <article class="card input-monitor">
         <div class="card-head">
           <div>
+            <h2 data-i18n="usbTitle">Stadia por USB</h2>
+            <p class="muted" id="usb-note" data-i18n="usbNote">Conecta un único mando con un cable de datos. Deja los sticks centrados y recorre después todo su recorrido.</p>
+          </div>
+          <button type="button" class="btn primary" id="usb-test" disabled>Probar 8 s</button>
+        </div>
+        <p id="usb-status" role="status" aria-live="polite"></p>
+        <ul id="usb-summary" class="input-readings" hidden></ul>
+      </article>
+      <article class="card input-monitor">
+        <div class="card-head">
+          <div>
             <h2 data-i18n="inputTitle">Monitor de entradas</h2>
             <p class="muted" data-i18n="inputScope">Lecturas locales del navegador. La identificación del firmware requiere el diagnóstico USB.</p>
           </div>

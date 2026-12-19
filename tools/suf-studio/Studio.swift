@@ -104,12 +104,20 @@ final class Studio: NSObject, NSApplicationDelegate, WKNavigationDelegate {
             document.getElementById('env-badge')?.textContent.includes('0.5.0-alpha') &&
             document.getElementById('tel-fw')?.textContent === '0.5.0' &&
             document.getElementById('panel-inputs')?.classList.contains('active') &&
-            !document.getElementById('input-toggle')?.disabled
+            !document.getElementById('input-toggle')?.disabled &&
+            (() => {
+                const b = document.getElementById('usb-test')
+                if (!b || b.disabled) return false
+                if (!b.dataset.tested) { b.dataset.tested='1'; b.click(); return false }
+                return document.getElementById('usb-status').textContent.includes('[SIM]') &&
+                  document.querySelectorAll('#usb-summary li').length === 8 &&
+                  document.getElementById('usb-summary').textContent.includes('0 – 255')
+            })()
             """
         web.evaluateJavaScript(probe) { result, _ in
             if result as? Bool == true {
                 self.checkOK = true
-                print("WKWebView simulation, loopback and firmware telemetry OK")
+                print("WKWebView simulation, loopback, direct HID fixture and firmware telemetry OK")
                 NSApp.terminate(nil)
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now()+0.2) { self.checkPage() }

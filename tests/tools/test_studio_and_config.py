@@ -429,3 +429,78 @@ def test_corrupt_flash_readback_fails(tmp_path, monkeypatch):
     assert client.post("/api/test/rumble", json={"duration_ms": 2001}).status_code == 422
     with pytest.raises(ProtocolError):
         encode_self_test(1, 1, 2001)
+
+
+def test_studio_stadia_input_boundaries(tmp_path, monkeypatch):
+    from diagnostics import stadia_input as si
+    import hid
+
+    def unexpected(*args):
+        pytest.fail("mock must not enumerate hardware")
+    monkeypatch.setattr(hid, "enumerate", unexpected)
+    api = "/api/test/stadia-input"
+    client = TestClient(create_app(mock=True, log_path=tmp_path/"events"), base_url="http://127.0.0.1")
+    assert client.post(api, json={}).status_code == 403
+    client.headers["X-SUF-Studio"] = "1"
+    assert client.post(api+"?mock=false", json={}).status_code == 409
+    summary = client.post(api, json={}).json()
+    assert summary["reports"] == 4 and summary["ranges"]["LY"] == [1, 255]
+    assert summary["buttons"] == ["A", "B", "L2", "R2", "VOL+"]
+    assert summary["mock"] and not summary["installation_allowed"]
+    diag = TestClient(create_app(mock=False, log_path=tmp_path/"diag"), base_url="http://127.0.0.1",
+                      headers={"X-SUF-Studio": "1"})
+    assert diag.post(api+"?mock=true", json={}).status_code == 409
+    monkeypatch.setattr(hid, "enumerate", lambda *_: [])
+    assert diag.post(api, json={}).json()["detail"] == "absent"
+    row = dict(path=b"privatepath", vendor_id=0x18d1, product_id=0x9400, bus_type=1,
+               usage_page=1, usage=5, serial_number="secret serial")
+    monkeypatch.setattr(hid, "enumerate", lambda *_: [row])
+    times = iter((0., 1., 2., 3., 8.))
+    monkeypatch.setattr(si, "monotonic", lambda: next(times))
+    operations = []
+
+    class Reader:
+        def open_path(self, path):
+            assert path == b"privatepath"
+            operations.append("open")
+
+        def read(self, length, timeout):
+            assert length == 64 and timeout == 40
+            operations.append("read")
+            return si.DEMO[1]
+
+        def close(self):
+            operations.append("close")
+
+    monkeypatch.setattr(hid, "device", Reader)
+    result = diag.post(api, json={"mock": True, "path": "ignored"})
+    assert result.status_code == 200 and result.json()["reports"] == 3 and not result.json()["mock"]
+    assert operations == ["open", "read", "read", "read", "close"]
+    assert "privatepath" not in result.text and "secret serial" not in result.text
+
+
+def test_stadia_input_refuses_ambiguous_or_unrelated_interfaces():
+    from diagnostics.stadia_input import select_path, InputError
+    row = dict(path=b"original", vendor_id=0x18d1, product_id=0x9400, bus_type=1,
+               usage_page=1, usage=5)
+    for wrong in (dict(usage_page=0xff00), dict(usage=4), dict(product_id=0x9401),
+                  dict(vendor_id=1234), dict(bus_type=2), dict(bus_type=0), dict(path=b"")):
+        with pytest.raises(InputError, match="absent"):
+            select_path([row | wrong])
+    with pytest.raises(InputError, match="multiple"):
+        select_path([row, row | {"path": b"other"}])
+    assert select_path([row, row]) == b"original"
+
+
+def test_stadia_input_reports():
+    from diagnostics.stadia_input import DEMO, decode, summarize, InputError
+    assert decode(DEMO[0]).buttons == ()
+    assert decode(DEMO[1][:-1]).buttons == ("L2", "A")
+    assert decode(bytes.fromhex("03 08 ff 7f 01 02 03 04 05 06 07")).buttons[-3:] == ("VOL+", "VOL-", "PLAY")
+    summary = summarize([b"", b"\x04\x55", b"\x03", DEMO[2]], mock=True)
+    assert (summary["malformed"], summary["other"], summary["reports"]) == (1, 1, 1)
+    assert summary["dpad"] == ["W"]
+    with pytest.raises(InputError, match="empty"):
+        summarize([b""], mock=True)
+    with pytest.raises(InputError, match="layout"):
+        summarize([b"\x03"], mock=True)

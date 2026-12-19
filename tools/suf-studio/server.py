@@ -28,6 +28,7 @@ STATE_DIR = Path.home() / "Library" / "Application Support" / "SUF Studio" if FR
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
+from diagnostics.stadia_input import InputError, sample_usb  # noqa: E402
 from configurator.protocol import (  # noqa: E402
     AUDIO_RT_STATE_NAMES,
     BT_MODE_NAMES,
@@ -364,7 +365,7 @@ def create_app(
                 return JSONResponse({"detail": "Invalid body length"}, 413)
         if not mock and request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/devices", "/api/history", "/api/wifi-guard/audit",
-            "/api/wifi-guard/validate-frame", "/api/inspect", "/api/test/selfcheck",
+            "/api/wifi-guard/validate-frame", "/api/inspect", "/api/test/selfcheck", "/api/test/stadia-input",
         }:
             return JSONResponse({"detail": "Solo diagnóstico / Diagnostics only. Restart with --mock for simulation."}, 403)
         response = await call_next(request)
@@ -672,6 +673,16 @@ def create_app(
                     tx.close()
         oplog.record("config_import", "ok", applied=applied, saved=req.save)
         return {"config": cfg.to_dict(), "applied": applied, "saved": req.save}
+
+    @app.post("/api/test/stadia-input")
+    def stadia_input(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:
+        # Source is pinned to this session. The client cannot choose a path, duration or VID.
+        try:
+            return sample_usb(mock=use_mock(mock_q))
+        except InputError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except OSError:
+            raise HTTPException(status_code=503, detail="unavailable") from None
 
     @app.post("/api/test/rumble")
     def test_rumble(req: RumbleTestRequest) -> dict[str, Any]:

@@ -48,6 +48,9 @@ def check_engine(engine: Path, mock: bool) -> None:
             if not request("api/wifi-guard/validate-frame", frame)["valid"]:
                 raise RuntimeError("Frame parser unavailable")
             if mock:
+                usb = request("api/test/stadia-input?mock=true", {})
+                if not usb["mock"] or usb["ranges"]["LT"] != [0, 255] or usb["reports"] != 4:
+                    raise RuntimeError("HID report simulation failed")
                 if (request("api/config?mock=true")["telemetry"]["fw_minor"] != 5
                         or not request("api/devices?mock=true")["devices"]):
                     raise RuntimeError("Simulator unavailable")
