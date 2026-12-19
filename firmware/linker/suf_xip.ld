@@ -26,8 +26,8 @@ SECTIONS
         KEEP(*(.buildinfo))
     } > FLASH
 
-    /* Cortex-M7 interrupt vector table at Slot A + 0x0600 (0x60040600). */
-    .isr_vector 0x60040600 : ALIGN(512)
+    /* Cortex-M7 interrupt vector table at Slot A + 0x0800 (0x60040800). */
+    .isr_vector 0x60040800 : ALIGN(1024)
     {
         KEEP(*(.isr_vector))
     } > FLASH
@@ -66,6 +66,12 @@ SECTIONS
         __ocram_dma_end__ = .;
     } > OCRAM_DMA
 
+    _stack_limit = _estack - 16K;
+    ASSERT(_ebss <= _stack_limit, "DTCM overlaps reserved stack")
+    ASSERT((ADDR(.isr_vector) & 1023) == 0, "VTOR alignment")
+    ASSERT(SIZEOF(.isr_vector) == 174 * 4, "RT1061 vector count")
+    ASSERT(SIZEOF(.ivt) == 32, "IVT size")
+    ASSERT(SIZEOF(.ocram_dma) > 0, "missing DMA pool")
     /DISCARD/ :
     {
         *(.ARM.exidx*)

@@ -63,9 +63,9 @@ const suf_ivt_t g_suf_ivt = {
     .reserved2 = 0u
 };
 
-/* Cortex-M7 vector table: 16 core exceptions + 128 external IRQs. */
+/* Cortex-M7 vector table: 16 core exceptions + 158 external IRQs. */
 __attribute__((section(".isr_vector"), used))
-void (*const g_isr_vector[16 + 128])(void) = {
+void (*const g_isr_vector[16 + 158])(void) = {
     [0]  = (void (*)(void))(&_estack),
     [1]  = Reset_Handler,
     [2]  = Default_Handler, /* NMI */
@@ -74,26 +74,48 @@ void (*const g_isr_vector[16 + 128])(void) = {
     [5]  = Default_Handler, /* BusFault */
     [6]  = Default_Handler, /* UsageFault */
     [11] = Default_Handler, /* SVCall */
+    [12] = Default_Handler, /* DebugMonitor */
     [14] = Default_Handler, /* PendSV */
     [15] = SysTick_Handler,
+    [16 ... 97] = Default_Handler,
+    [99 ... 128] = Default_Handler,
+    [130 ... 173] = Default_Handler,
     [16 + RT_IRQ_GPIO2_0_15] = GPIO2_Combined_0_15_IRQHandler,
     [16 + RT_IRQ_USB_OTG1]   = USB_OTG1_IRQHandler,
 };
 
-void Reset_Handler(void) {
-    __asm volatile("cpsid i" ::: "memory");
+/* A loader may branch directly to the IVT entry with a borrowed stack. */
+__attribute__((naked)) void Reset_Handler(void) {
+    __asm volatile("cpsid i\n"
+                   "ldr r0, =_estack\n"
+                   "msr msp, r0\n"
+                   "movs r0, #0\n"
+                   "msr control, r0\n"
+                   "isb\n"
+                   "b suf_start");
+}
+
+__attribute__((used, noreturn)) static void suf_start(void) {
+    RT_SYSTICK_CSR = 0u;
+    SUF_REG32(RT_SCB_BASE + 4u) = (1u << 25) | (1u << 27);
+    for (unsigned bank = 0; bank < 5; ++bank) {
+        RT_NVIC_ICER(bank) = UINT32_MAX;
+        RT_NVIC_ICPR(bank) = UINT32_MAX;
+    }
+    __asm volatile("dsb\nisb" ::: "memory");
     RT_SCB_VTOR = (uint32_t)g_isr_vector;
 
-    if (&_sidata != &_sdata) {
+    __asm volatile("dsb\nisb" ::: "memory");
+    if ((uintptr_t)&_sidata != (uintptr_t)&_sdata) {
         uint32_t *src = &_sidata;
         uint32_t *dst = &_sdata;
-        while (dst < &_edata) {
+        while ((uintptr_t)dst < (uintptr_t)&_edata) {
             *dst++ = *src++;
         }
     }
 
     uint32_t *bss = &_sbss;
-    while (bss < &_ebss) {
+    while ((uintptr_t)bss < (uintptr_t)&_ebss) {
         *bss++ = 0u;
     }
 

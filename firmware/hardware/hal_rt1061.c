@@ -30,11 +30,11 @@ void *memcpy(void *dst, const void *src, size_t n) {
 void *memmove(void *dst, const void *src, size_t n) {
     uint8_t *d = (uint8_t *)dst;
     const uint8_t *s = (const uint8_t *)src;
-    if (d < s) {
+    if ((uintptr_t)d < (uintptr_t)s) {
         while (n-- > 0u) {
             *d++ = *s++;
         }
-    } else if (d > s) {
+    } else if ((uintptr_t)d > (uintptr_t)s) {
         d += n;
         s += n;
         while (n-- > 0u) {
@@ -69,51 +69,42 @@ static inline void iomux_cfg(uint32_t mux_addr, uint32_t mux_val, uint32_t pad_v
     SUF_REG32(mux_addr + RT_IOMUXC_PAD_OFF) = pad_val;
 }
 
-static inline void xbara1_connect(uint8_t input, uint16_t output_enum) {
-    uint32_t out_idx = (uint32_t)(output_enum & 0xFFu);
-    uint32_t reg_addr = RT_XBARA1_BASE + (out_idx & ~1u);
-    uint16_t val = SUF_REG16(reg_addr);
-    if ((out_idx & 1u) == 0u) {
-        val = (uint16_t)((val & 0xFF00u) | (uint16_t)(input & 0x7Fu));
-    } else {
-        val = (uint16_t)((val & 0x00FFu) | ((uint16_t)(input & 0x7Fu) << 8));
-    }
-    SUF_REG16(reg_addr) = val;
-}
-
 void hal_ocram_dma_init(void) {
     uint32_t *p = &__ocram_dma_start__;
-    while (p < &__ocram_dma_end__) {
+    while ((uintptr_t)p < (uintptr_t)&__ocram_dma_end__) {
         *p++ = 0u;
     }
     __DSB();
 }
 
-void hal_init_clocks_and_usb_phy(void) {
-    /* Keep peripheral clock gates active for GPIO1..4, ADC1, LPI2C1/2, PWM4, XBARA1, LPUART3, SAI1, USB. */
+bool hal_init_clocks_and_usb_phy(void) {
+    /* Keep peripheral clock gates active for GPIO1..4, ADC1, LPI2C1/2, IOMUXC, XBARA1, LPUART3, SAI1, USB. */
     RT_CCM_CCGR0 |= (3u << 12) | (3u << 30);    /* LPUART3, GPIO2 */
-    RT_CCM_CCGR1 |= (3u << 26) | (3u << 30);    /* GPIO1, ADC1 */
+    RT_CCM_CCGR1 |= (3u << 26) | (3u << 16);    /* GPIO1, ADC1 */
     RT_CCM_CCGR2 |= (3u << 6) | (3u << 8) | (3u << 22) | (3u << 26); /* LPI2C1, LPI2C2, XBARA1, GPIO3 */
     RT_CCM_CCGR3 |= (3u << 12);                 /* GPIO4 */
-    RT_CCM_CCGR4 |= (3u << 22);                 /* FlexPWM4 */
+    RT_CCM_CCGR4 |= (3u << 2);                  /* IOMUXC */
     RT_CCM_CCGR5 |= (3u << 18);                 /* SAI1 */
     RT_CCM_CCGR6 |= (3u << 0);                  /* USBOH3 */
 
     /* Enable 480 MHz USB1 PLL and wait briefly for lock (bounded timeout). */
-    RT_CCM_ANALOG_PLL_USB1 = (RT_CCM_ANALOG_PLL_USB1 & ~(1u << 12)) |
-                             (1u << 13) | (1u << 6); /* ENABLE=1, EN_USB_CLKS=1, BYPASS=0 */
+    RT_CCM_ANALOG_PLL_USB1 |= (1u << 12) | (1u << 13) | (1u << 6);
     for (uint32_t i = 0; i < 100000u; i++) {
         if ((RT_CCM_ANALOG_PLL_USB1 & (1u << 31)) != 0u) {
             break;
         }
     }
 
+    if (!(RT_CCM_ANALOG_PLL_USB1 & (1u << 31))) return false;
+    RT_CCM_ANALOG_PLL_USB1 &= ~(1u << 16); /* BYPASS */
+    __DSB();
     /* Reset and power up USBPHY1 (cleared PWD registers power on UTMI PHY). */
     RT_USBPHY1_CTRL_SET = (1u << 31); /* SFTRST */
     __DSB();
     RT_USBPHY1_CTRL_CLR = (1u << 31) | (1u << 30); /* Clear SFTRST & CLKGATE */
     RT_USBPHY1_PWD = 0u;
     RT_USBPHY1_CTRL_SET = (1u << 14) | (1u << 15); /* ENUTMILEVEL2/3 */
+    return true;
 }
 
 void SysTick_Handler(void) {
@@ -206,7 +197,11 @@ uint32_t hal_gpio_read_buttons_active_low(void) {
     return out;
 }
 
+static bool adc_ready;
+
 void hal_adc_init(void) {
+    adc_ready = false;
+    RT_GPIO_GDIR(RT_GPIO1_BASE) &= ~(0x3Fu << 19);
     /* Analog pins GPIO_AD_B1_03..08 (ADC1_IN8..IN13) as Hi-Z ALT5. */
     static const uint32_t adc_mux[] = {
         RT_MUX_GPIO_AD_B1_03, RT_MUX_GPIO_AD_B1_04, RT_MUX_GPIO_AD_B1_05,
@@ -223,30 +218,47 @@ void hal_adc_init(void) {
 
     /* 12-bit resolution, IPG/4 clock, long sample mode. */
     RT_ADC1_CFG = (2u << 2) | (2u << 5) | (1u << 4) | (3u << 8);
-    RT_ADC1_GC = (1u << 0); /* ADACKEN off, software trigger */
+    RT_ADC1_GS = 2u;  /* Clear CALF. */
+    RT_ADC1_GC = (1u << 7);
+    for (unsigned i = 0; i < 100000u; ++i) {
+        if (!(RT_ADC1_GC & (1u << 7))) {
+            (void)RT_ADC1_R0;
+            adc_ready = !(RT_ADC1_GS & 2u);
+            break;
+        }
+    }
 }
 
-static uint16_t adc1_read_channel(uint8_t ch) {
+static uint16_t adc1_convert(uint8_t ch) {
     RT_ADC1_HC0 = (uint32_t)(ch & 0x1Fu);
     for (uint32_t i = 0; i < 4000u; i++) {
         if ((RT_ADC1_HS & 1u) != 0u) {
             return (uint16_t)(RT_ADC1_R0 & 0x0FFFu);
         }
     }
-    return 0u;
+    return UINT16_MAX;
 }
 
-void hal_adc_read_raw(suf_raw_input_t *raw) {
+static uint16_t adc1_read_channel(uint8_t ch) {
+    if (adc1_convert(ch) == UINT16_MAX) return UINT16_MAX; /* settle mux */
+    return adc1_convert(ch);
+}
+
+bool hal_adc_read_raw(suf_raw_input_t *raw) {
     if (raw == NULL) {
-        return;
+        return false;
     }
     raw->gpio_active_low = hal_gpio_read_buttons_active_low();
+    if (!adc_ready) return false;
     raw->stick_adc[0] = adc1_read_channel(11u); /* LX */
     raw->stick_adc[1] = adc1_read_channel(12u); /* LY */
     raw->stick_adc[2] = adc1_read_channel(9u);  /* RX */
     raw->stick_adc[3] = adc1_read_channel(10u); /* RY */
     raw->trig_adc[0]  = adc1_read_channel(13u); /* L2 */
     raw->trig_adc[1]  = adc1_read_channel(8u);  /* R2 */
+    for (unsigned i = 0; i < 4; ++i)
+        if (raw->stick_adc[i] == UINT16_MAX) return false;
+    return raw->trig_adc[0] != UINT16_MAX && raw->trig_adc[1] != UINT16_MAX;
 }
 
 /* -------- LPI2C1 / LPI2C2 polling bridge -------- */
@@ -273,6 +285,17 @@ static int lpi2c_wait_tx(uint32_t base) {
     return -1;
 }
 
+static int lpi2c_stop(uint32_t base) {
+    if (lpi2c_wait_tx(base) != 0) return -1;
+    RT_LPI2C_MTDR(base) = 2u << 8;
+    for (uint32_t t = 0; t < 20000u; ++t) {
+        uint32_t status = RT_LPI2C_MSR(base);
+        if (status & 0x3C00u) return -1;
+        if (status & (1u << 9)) return 0;
+    }
+    return -1;
+}
+
 static int lpi2c_xfer_write(void *ctx, uint8_t addr, uint8_t reg, const uint8_t *data, size_t len) {
     uint32_t base = (uint32_t)(uintptr_t)ctx;
     RT_LPI2C_MSR(base) = 0x7F00u; /* Clear sticky error/STOP flags */
@@ -284,9 +307,7 @@ static int lpi2c_xfer_write(void *ctx, uint8_t addr, uint8_t reg, const uint8_t 
         if (lpi2c_wait_tx(base) != 0) return -1;
         RT_LPI2C_MTDR(base) = data[i];
     }
-    if (lpi2c_wait_tx(base) != 0) return -1;
-    RT_LPI2C_MTDR(base) = (2u << 8); /* STOP */
-    return 0;
+    return lpi2c_stop(base);
 }
 
 static int lpi2c_xfer_read(void *ctx, uint8_t addr, uint8_t reg, uint8_t *data, size_t len) {
@@ -322,8 +343,7 @@ static int lpi2c_xfer_read(void *ctx, uint8_t addr, uint8_t reg, uint8_t *data, 
             return -1;
         }
     }
-    RT_LPI2C_MTDR(base) = (2u << 8); /* STOP */
-    return 0;
+    return lpi2c_stop(base);
 }
 
 static suf_i2c_bus_t g_i2c1 = {
@@ -364,59 +384,13 @@ const suf_i2c_bus_t *hal_i2c2_bus(void) {
     return &g_i2c2;
 }
 
-/* -------- FlexPWM4 30 kHz ERM haptics + XBARA1 fault bypass -------- */
-#define SUF_PWM_PERIOD 4400u /* 132 MHz IPG / 4400 = 30 kHz */
-
+/* No motor output until fault wiring and safe drive limits are validated. */
 void hal_haptics_init(void) {
-    /* Route LOGIC_HIGH -> FLEXPWM4_FAULT0..3 so PWM outputs are never fault-gated. */
-    xbara1_connect(RT_XBARA1_IN_LOGIC_HIGH, RT_XBARA1_OUT_PWM4_F0);
-    xbara1_connect(RT_XBARA1_IN_LOGIC_HIGH, RT_XBARA1_OUT_PWM4_F1);
-    xbara1_connect(RT_XBARA1_IN_LOGIC_HIGH, RT_XBARA1_OUT_PWM4_F2);
-    xbara1_connect(RT_XBARA1_IN_LOGIC_HIGH, RT_XBARA1_OUT_PWM4_F3);
-
-    /* Left = PWMA02 (GPIO_B1_14 ALT1), Right = PWMA03 (GPIO_B1_15 ALT1). */
-    iomux_cfg(RT_MUX_GPIO_B1_14, 1u, RT_PAD_OUT_STD);
-    iomux_cfg(RT_MUX_GPIO_B1_15, 1u, RT_PAD_OUT_STD);
-    SUF_REG32(RT_SEL_PWM4_PWMA2) = 1u;
-    SUF_REG32(RT_SEL_PWM4_PWMA3) = 1u;
-
-    /* Active-LOW ERM driver enables (start HIGH = disabled). */
+    const uint32_t mask = (1u << 16) | (1u << 17);
+    RT_GPIO_DR_SET(RT_GPIO2_BASE) = mask;
+    RT_GPIO_GDIR(RT_GPIO2_BASE) |= mask;
     iomux_cfg(RT_MUX_GPIO_B1_00, 5u, RT_PAD_OUT_STD);
     iomux_cfg(RT_MUX_GPIO_B1_01, 5u, RT_PAD_OUT_STD);
-    RT_GPIO_DR_SET(RT_GPIO2_BASE) = (1u << 16) | (1u << 17);
-    RT_GPIO_GDIR(RT_GPIO2_BASE) |= (1u << 16) | (1u << 17);
-
-    for (uint8_t sm = 2u; sm <= 3u; sm++) {
-        RT_PWM_SM_CTRL2(sm) = (1u << 13); /* INDEP=1 */
-        RT_PWM_SM_CTRL(sm) = (1u << 10);  /* FULL=1, PRSC=0 (/1) */
-        RT_PWM_SM_INIT(sm) = 0u;
-        RT_PWM_SM_VAL0(sm) = 0u;
-        RT_PWM_SM_VAL1(sm) = SUF_PWM_PERIOD;
-        RT_PWM_SM_VAL2(sm) = 0u;
-        RT_PWM_SM_VAL3(sm) = 0u;
-        RT_PWM_SM_OCTRL(sm) = 0u;
-        RT_PWM_SM_DTCNT0(sm) = 0u;
-        /* Only clear DISMAP0 (+0x2C). NEVER write DISMAP1 (+0x2E) on RT1061! */
-        RT_PWM_SM_DISMAP0(sm) = 0u;
-    }
-    RT_PWM4_MASK = 0u;
-    RT_PWM4_OUTEN = (1u << 10) | (1u << 11); /* PWMA_EN for SM2 & SM3 */
-    RT_PWM4_MCTRL = (1u << 2) | (1u << 3) | (1u << 10) | (1u << 11); /* LDOK + RUN */
-}
-
-void hal_haptics_apply(uint16_t left_0_1000, uint16_t right_0_1000) {
-    if (left_0_1000 > 1000u) left_0_1000 = 1000u;
-    if (right_0_1000 > 1000u) right_0_1000 = 1000u;
-
-    RT_PWM_SM_VAL3(2u) = (uint16_t)(((uint32_t)left_0_1000 * SUF_PWM_PERIOD) / 1000u);
-    RT_PWM_SM_VAL3(3u) = (uint16_t)(((uint32_t)right_0_1000 * SUF_PWM_PERIOD) / 1000u);
-    RT_PWM4_MCTRL |= (1u << 2) | (1u << 3); /* LDOK */
-
-    /* Active-LOW motor driver enable pins. */
-    if (left_0_1000 > 0u) RT_GPIO_DR_CLEAR(RT_GPIO2_BASE) = (1u << 16);
-    else                  RT_GPIO_DR_SET(RT_GPIO2_BASE)   = (1u << 16);
-    if (right_0_1000 > 0u) RT_GPIO_DR_CLEAR(RT_GPIO2_BASE) = (1u << 17);
-    else                   RT_GPIO_DR_SET(RT_GPIO2_BASE)   = (1u << 17);
 }
 
 /* -------- LPUART3 + BCM43458F CTS-strap reset -------- */
@@ -591,19 +565,4 @@ void hal_reboot_normal(void) {
     __DSB();
     RT_SCB_AIRCR = RT_SCB_AIRCR_VECTKEY | RT_SCB_AIRCR_SYSRESET;
     for (;;) {}
-}
-
-void hal_reboot_sdp(void) {
-    /* Invoke BootROM runBootloader(0xEB100000) if API tree is valid, else reset. */
-    typedef struct {
-        uint32_t version;
-        void (*runBootloader)(void *arg);
-    } rom_api_tree_t;
-    const rom_api_tree_t *tree = (const rom_api_tree_t *)(uintptr_t)SUF_REG32(RT_ROM_API_TREE);
-    if (tree != NULL && tree->runBootloader != NULL) {
-        uint32_t arg = 0xEB100000u; /* BootROM serial downloader entry */
-        __disable_irq();
-        tree->runBootloader(&arg);
-    }
-    hal_reboot_normal();
 }

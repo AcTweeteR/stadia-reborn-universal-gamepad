@@ -12,10 +12,6 @@
 #include "../wifi/wifi_manager.h"
 #include "../usb/usb_device.h"
 
-/* Optional locally extracted BCM43458F patchram (never committed to repo). */
-extern const uint8_t suf_bcm43458f_hcd[] __attribute__((weak));
-extern const size_t suf_bcm43458f_hcd_len __attribute__((weak));
-
 static suf_settings_t g_settings;
 static suf_input_ctx_t g_input_ctx;
 static suf_input_state_t g_input_state;
@@ -28,37 +24,17 @@ static suf_profile_runtime_t g_profile_rt;
 static suf_vendor_ctx_t g_vendor;
 static suf_usb_ctx_t g_usb;
 
-static void bt_init_optional(void) {
-    hal_bt_reset_with_cts_strap();
-    if (&suf_bcm43458f_hcd == NULL || &suf_bcm43458f_hcd_len == NULL || suf_bcm43458f_hcd_len == 0u) {
-        return;
-    }
-    suf_hcd_iter_t it;
-    suf_hcd_cmd_t cmd;
-    suf_hcd_iter_init(&it, suf_bcm43458f_hcd, suf_bcm43458f_hcd_len);
-    while (suf_hcd_iter_next(&it, &cmd) == 1) {
-        if (suf_bt_send_hci_cmd(hal_uart3_tx, NULL, cmd.opcode, cmd.params, cmd.param_len) != 0) {
-            return;
-        }
-    }
-    if (it.stage == SUF_HCD_STAGE_LAUNCHED) {
-        uint8_t lp[2] = { (uint8_t)(SUF_SWITCH2_LINK_POLICY & 0xFFu),
-                          (uint8_t)((SUF_SWITCH2_LINK_POLICY >> 8) & 0xFFu) };
-        (void)suf_bt_send_hci_cmd(hal_uart3_tx, NULL, SUF_HCI_OP_WRITE_DEF_LINK_POL, lp, sizeof(lp));
-    }
-}
-
 static void apply_boot_combo(uint32_t gpio_active_low) {
     suf_boot_action_t act = suf_recovery_decode_boot_combo(gpio_active_low);
     switch (act) {
     case SUF_BOOT_SDP_RECOVERY:
-        hal_reboot_sdp();
+        /* ROM API entry not validated. Use physical recovery. */
         break;
     case SUF_BOOT_FACTORY_RESET:
         suf_settings_factory_reset(&g_settings);
         break;
     case SUF_BOOT_SLOT_B_WIFI:
-        (void)suf_wifi_request_slot_b_handoff(&g_wifi, hal_wifi_hal(), true);
+        /* Slot B identity is unverified. */
         break;
     case SUF_BOOT_PROFILE_XINPUT:
         g_settings.active_profile = SUF_PROFILE_XINPUT;
@@ -84,7 +60,7 @@ static void apply_boot_combo(uint32_t gpio_active_low) {
 static void handle_special_action(suf_special_action_t action, uint32_t now_ms) {
     switch (action) {
     case SUF_SPECIAL_MIC_MUTE:
-        suf_audio_toggle_mic_mute(&g_audio);
+        /* No verified audio transport. Keep capture disabled. */
         break;
     case SUF_SPECIAL_LED_CYCLE:
         g_settings.led_mode = (uint8_t)((g_settings.led_mode + 1u) % (SUF_LED_OFF + 1u));
@@ -108,13 +84,11 @@ static void handle_special_action(suf_special_action_t action, uint32_t now_ms) 
 }
 
 int main(void) {
-    hal_init_clocks_and_usb_phy();
+    if (!hal_init_clocks_and_usb_phy()) return 1;
     hal_systick_init(1000u);
     hal_gpio_init_buttons();
     hal_adc_init();
     hal_haptics_init();
-    hal_uart3_init(115200u);
-    hal_sai1_init_48k_16bit();
     hal_bq2742x_wake_pulse();
 
     suf_settings_defaults(&g_settings);
@@ -125,16 +99,13 @@ int main(void) {
     suf_input_init(&g_input_ctx);
     suf_haptics_init(&g_haptics);
     suf_power_init(&g_power, now_ms);
-    (void)suf_audio_init(&g_audio, hal_i2c1_bus(),
-                         g_settings.usb_audio_enable != 0u,
-                         g_settings.mic_default_muted != 0u);
     (void)suf_power_poll_i2c(hal_i2c1_bus(), g_settings.support_no_bat != 0u, &g_battery);
-    bt_init_optional();
+    g_audio.state.mic_muted = true;
 
     suf_memset(&g_profile_rt, 0u, sizeof(g_profile_rt));
     g_profile_rt.battery_pct = g_battery.soc_pct;
     g_profile_rt.charging = g_battery.charging;
-    g_profile_rt.rumble_enabled = true;
+    g_profile_rt.rumble_enabled = false;
 
     suf_memset(&g_vendor, 0u, sizeof(g_vendor));
     g_vendor.settings = &g_settings;
@@ -153,7 +124,11 @@ int main(void) {
         g_vendor.uptime_ms = now_ms;
         suf_usb_task(&g_usb, now_ms);
 
-        hal_adc_read_raw(&raw);
+        if (!hal_adc_read_raw(&raw)) {
+            /* Release axes on timeout, retain the digital GPIO sample. */
+            for (unsigned i = 0; i < 4; ++i) raw.stick_adc[i] = g_settings.stick_center[i];
+            for (unsigned i = 0; i < 2; ++i) raw.trig_adc[i] = g_settings.trig_idle_adc[i];
+        }
         suf_input_process(&g_input_ctx, &raw, &g_settings, now_ms, &g_input_state);
         if (g_input_state.buttons != prev_buttons) {
             prev_buttons = g_input_state.buttons;
@@ -165,14 +140,10 @@ int main(void) {
 
         if ((uint32_t)(now_ms - last_10ms) >= 10u) {
             last_10ms = now_ms;
-            if (suf_audio_poll(&g_audio, now_ms) && g_settings.usb_audio_enable != 0u) {
-                suf_usb_request_reenum(&g_usb, now_ms);
-            }
             suf_haptics_update(&g_haptics,
                                g_settings.haptics_intensity_pct,
                                (suf_haptics_profile_t)g_settings.haptics_profile,
                                now_ms);
-            hal_haptics_apply(g_haptics.pwm_left, g_haptics.pwm_right);
         }
 
         if ((uint32_t)(now_ms - last_250ms) >= 250u) {
@@ -191,22 +162,12 @@ int main(void) {
                         rumble_max, g_audio.state.mic_active, now_ms, &led);
             (void)suf_lp5562_apply(hal_i2c2_bus(), &led);
 
-            if (suf_power_check_auto_sleep(&g_power, g_settings.auto_sleep_min,
-                                           g_battery.usb_power, now_ms)) {
-                hal_haptics_apply(0u, 0u);
-                hal_enter_stop_sleep();
-                suf_power_note_activity(&g_power, hal_millis());
-            }
         }
 
         if (g_vendor.test_haptics_requested) {
             g_vendor.test_haptics_requested = false;
             suf_haptics_set_test_override(&g_haptics, g_vendor.test_left, g_vendor.test_right,
                                           g_vendor.test_duration_ms, now_ms);
-        }
-        if (g_vendor.save_requested) {
-            /* shortcut: settings remain in RAM until a dedicated post-bootloader NOR sector is assigned. */
-            g_vendor.save_requested = false;
         }
         if (g_vendor.factory_reset_requested) {
             g_vendor.factory_reset_requested = false;
@@ -216,9 +177,9 @@ int main(void) {
             suf_reboot_mode_t mode = g_vendor.reboot_request;
             g_vendor.reboot_request = SUF_REBOOT_NONE;
             if (mode == SUF_REBOOT_SLOT_B_WIFI) {
-                (void)suf_wifi_request_slot_b_handoff(&g_wifi, hal_wifi_hal(), true);
+                /* Slot B identity is unverified. */
             } else if (mode == SUF_REBOOT_SDP_RECOVERY) {
-                hal_reboot_sdp();
+                /* ROM API entry not validated. Use physical recovery. */
             } else {
                 hal_reboot_normal();
             }

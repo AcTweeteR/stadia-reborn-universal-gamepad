@@ -173,10 +173,11 @@
 /* -------- ADC1 -------- */
 #define RT_ADC1_BASE            0x400C4000u
 #define RT_ADC1_HC0             SUF_REG32(RT_ADC1_BASE + 0x00u)
-#define RT_ADC1_HS              SUF_REG32(RT_ADC1_BASE + 0x08u)
-#define RT_ADC1_R0              SUF_REG32(RT_ADC1_BASE + 0x0Cu)
-#define RT_ADC1_CFG             SUF_REG32(RT_ADC1_BASE + 0x10u)
-#define RT_ADC1_GC              SUF_REG32(RT_ADC1_BASE + 0x14u)
+#define RT_ADC1_HS              SUF_REG32(RT_ADC1_BASE + 0x20u)
+#define RT_ADC1_R0              SUF_REG32(RT_ADC1_BASE + 0x24u)
+#define RT_ADC1_CFG             SUF_REG32(RT_ADC1_BASE + 0x44u)
+#define RT_ADC1_GS              SUF_REG32(RT_ADC1_BASE + 0x4Cu)
+#define RT_ADC1_GC              SUF_REG32(RT_ADC1_BASE + 0x48u)
 
 /* -------- LPI2C1 / LPI2C2 -------- */
 #define RT_LPI2C1_BASE          0x403F0000u
@@ -195,11 +196,11 @@
 #define RT_PWM_SM_INIT(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x02u)
 #define RT_PWM_SM_CTRL2(sm)     SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x04u)
 #define RT_PWM_SM_CTRL(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x06u)
-#define RT_PWM_SM_VAL0(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x10u)
-#define RT_PWM_SM_VAL1(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x12u)
-#define RT_PWM_SM_VAL2(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x14u)
+#define RT_PWM_SM_VAL0(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x0Au)
+#define RT_PWM_SM_VAL1(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x0Eu)
+#define RT_PWM_SM_VAL2(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x12u)
 #define RT_PWM_SM_VAL3(sm)      SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x16u)
-#define RT_PWM_SM_OCTRL(sm)     SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x1Eu)
+#define RT_PWM_SM_OCTRL(sm)     SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x22u)
 /* WARNING: Only DISMAP0 (+0x2C) exists on RT1061. NEVER write DISMAP1 (+0x2E) -> BusFault! */
 #define RT_PWM_SM_DISMAP0(sm)   SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x2Cu)
 #define RT_PWM_SM_DTCNT0(sm)    SUF_REG16(RT_PWM4_BASE + ((uint32_t)(sm) * RT_PWM_SM_STRIDE) + 0x30u)
@@ -228,20 +229,20 @@
 
 /* -------- SAI1 -------- */
 #define RT_SAI1_BASE            0x40384000u
-#define RT_SAI1_TCSR            SUF_REG32(RT_SAI1_BASE + 0x00u)
-#define RT_SAI1_TCR1            SUF_REG32(RT_SAI1_BASE + 0x04u)
-#define RT_SAI1_TCR2            SUF_REG32(RT_SAI1_BASE + 0x08u)
-#define RT_SAI1_TCR3            SUF_REG32(RT_SAI1_BASE + 0x0Cu)
-#define RT_SAI1_TCR4            SUF_REG32(RT_SAI1_BASE + 0x10u)
-#define RT_SAI1_TCR5            SUF_REG32(RT_SAI1_BASE + 0x14u)
+#define RT_SAI1_TCSR            SUF_REG32(RT_SAI1_BASE + 0x08u)
+#define RT_SAI1_TCR1            SUF_REG32(RT_SAI1_BASE + 0x0Cu)
+#define RT_SAI1_TCR2            SUF_REG32(RT_SAI1_BASE + 0x10u)
+#define RT_SAI1_TCR3            SUF_REG32(RT_SAI1_BASE + 0x14u)
+#define RT_SAI1_TCR4            SUF_REG32(RT_SAI1_BASE + 0x18u)
+#define RT_SAI1_TCR5            SUF_REG32(RT_SAI1_BASE + 0x1Cu)
 #define RT_SAI1_TDR0            SUF_REG32(RT_SAI1_BASE + 0x20u)
 #define RT_SAI1_TMR             SUF_REG32(RT_SAI1_BASE + 0x60u)
-#define RT_SAI1_RCSR            SUF_REG32(RT_SAI1_BASE + 0x80u)
-#define RT_SAI1_RCR1            SUF_REG32(RT_SAI1_BASE + 0x84u)
-#define RT_SAI1_RCR2            SUF_REG32(RT_SAI1_BASE + 0x88u)
-#define RT_SAI1_RCR3            SUF_REG32(RT_SAI1_BASE + 0x8Cu)
-#define RT_SAI1_RCR4            SUF_REG32(RT_SAI1_BASE + 0x90u)
-#define RT_SAI1_RCR5            SUF_REG32(RT_SAI1_BASE + 0x94u)
+#define RT_SAI1_RCSR            SUF_REG32(RT_SAI1_BASE + 0x88u)
+#define RT_SAI1_RCR1            SUF_REG32(RT_SAI1_BASE + 0x8Cu)
+#define RT_SAI1_RCR2            SUF_REG32(RT_SAI1_BASE + 0x90u)
+#define RT_SAI1_RCR3            SUF_REG32(RT_SAI1_BASE + 0x94u)
+#define RT_SAI1_RCR4            SUF_REG32(RT_SAI1_BASE + 0x98u)
+#define RT_SAI1_RCR5            SUF_REG32(RT_SAI1_BASE + 0x9Cu)
 #define RT_SAI1_RDR0            SUF_REG32(RT_SAI1_BASE + 0xA0u)
 #define RT_SAI1_RMR             SUF_REG32(RT_SAI1_BASE + 0xE0u)
 

@@ -54,12 +54,12 @@ INCLUDES := \
 	-I$(TUSB_DIR)
 
 COMMON_CFLAGS := -mcpu=cortex-m7 -mthumb -Os -std=c11 -ffreestanding -fno-builtin \
-	-ffunction-sections -fdata-sections -DCFG_TUSB_CONFIG_FILE=\"tusb_config.h\" \
+	-MMD -MP -ffunction-sections -fdata-sections -DCFG_TUSB_CONFIG_FILE=\"tusb_config.h\" \
 	$(INCLUDES)
 
-SUF_CFLAGS  := $(COMMON_CFLAGS) -Wall -Wextra -Werror=implicit-function-declaration
+SUF_CFLAGS  := $(COMMON_CFLAGS) -Wall -Wextra -Werror
 TUSB_CFLAGS := $(COMMON_CFLAGS) -Wall -Wextra
-LDFLAGS     := -mcpu=cortex-m7 -mthumb -nostdlib -Wl,--gc-sections
+LDFLAGS     = -mcpu=cortex-m7 -mthumb -nostdlib -Wl,--gc-sections,-Map,$@.map
 
 XIP_OBJS  := $(patsubst %.c,$(BUILD)/xip/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/xip/tusb/%.o,$(TUSB_SRCS))
 RAM_OBJS  := $(patsubst %.c,$(BUILD)/ram/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/ram/tusb/%.o,$(TUSB_SRCS))
@@ -67,6 +67,8 @@ RAM_OBJS  := $(patsubst %.c,$(BUILD)/ram/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)
 .PHONY: all xip ram host-test size clean
 
 all: xip ram
+
+-include $(XIP_OBJS:.o=.d) $(RAM_OBJS:.o=.d)
 
 xip: $(BUILD)/suf-xip.bin
 ram: $(BUILD)/suf-ram.bin
@@ -112,3 +114,7 @@ size: $(BUILD)/suf-xip.elf $(BUILD)/suf-ram.elf
 
 clean:
 	rm -rf $(BUILD)
+
+.PHONY: verify-layout
+verify-layout: all
+	python3 linker/verify_layout.py $(BUILD)
