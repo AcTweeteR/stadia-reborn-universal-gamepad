@@ -19,7 +19,7 @@ if str(FW_BUILDER_DIR) not in sys.path:
 
 from diagnostics.rate_probe import compute_rate_stats, probe_hid_device  # noqa: E402
 from diagnostics.selfcheck import run_selfcheck  # noqa: E402
-from flasher.backup import BackupCancelledError, run_backup  # noqa: E402
+from flasher.backup import BackupCancelledError, compare_backups, run_backup  # noqa: E402
 from flasher.flashloader import FlashloaderClient  # noqa: E402
 from flasher.safety import (  # noqa: E402
     OperationLog,
@@ -333,6 +333,12 @@ def _cmd_recover_slot_b(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_compare_backups(args: argparse.Namespace) -> int:
+    result = compare_backups(args.first, args.second)
+    _emit(result)
+    return EXIT_OK if result["matching"] else EXIT_SAFETY
+
+
 def _cmd_verify_manifest(args: argparse.Namespace) -> int:
     res = manifest_mod.verify_manifest(args.manifest_path, target_path=args.target)
     _emit(res)
@@ -446,6 +452,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--mock", action="store_true")
     p.set_defaults(func=_cmd_recover_slot_b)
+
+    p = sub.add_parser("compare-backups", help="Compare two full offline backups (never authorizes writes)")
+    p.add_argument("first")
+    p.add_argument("second")
+    p.set_defaults(func=_cmd_compare_backups)
 
     p = sub.add_parser("verify-manifest", help="Verify SHA-256 and sizes in a manifest file")
     p.add_argument("manifest_path")

@@ -115,7 +115,7 @@ def run_backup(
     return bin_path, manifest_path
 
 
-def verify_backup(bin_path: str | Path, manifest_path: str | Path | None = None) -> dict:
+def _verify_backup(bin_path: str | Path, manifest_path: str | Path | None = None) -> tuple[dict, dict]:
     """Verify backup binary size and SHA-256 against its .manifest.json."""
     bpath = Path(bin_path)
     mpath = Path(manifest_path) if manifest_path is not None else bpath.with_suffix(".manifest.json")
@@ -138,11 +138,55 @@ def verify_backup(bin_path: str | Path, manifest_path: str | Path | None = None)
         _validate_region(meta["region"], int(meta["start_offset"], 16), meta["length"])
         if bpath.is_symlink() or not bpath.is_file() or bpath.stat().st_size != meta["length"]:
             raise ValueError("Backup missing, linked or wrong size.")
-        digest = hashlib.sha256(bpath.read_bytes()).hexdigest()
+        with bpath.open("rb") as source:
+            before = os.fstat(source.fileno())
+            data = source.read(FLASH_SIZE + 1)
+            after = os.fstat(source.fileno())
+        if (len(data) != meta["length"] or before.st_mtime_ns != after.st_mtime_ns
+                or before.st_ctime_ns != after.st_ctime_ns):
+            raise ValueError("Backup changed during verification.")
+        digest = hashlib.sha256(data).hexdigest()
         result.update(size=meta["length"], sha256=digest)
         if digest != meta["sha256"]:
             raise ValueError("SHA-256 mismatch.")
         result["valid"] = True
+        return result, {
+            "region": meta["region"], "identity": (before.st_dev, before.st_ino),
+            "serial": meta.get("serial_masked"), "created": meta.get("created_at"),
+            "blank": data.count(data[:1]) == len(data),
+        }
     except (OSError, KeyError, TypeError, ValueError, RecursionError) as exc:
+        result["errors"].append(str(exc))
+    return result, {}
+
+
+def verify_backup(bin_path: str | Path, manifest_path: str | Path | None = None) -> dict:
+    return _verify_backup(bin_path, manifest_path)[0]
+
+
+def compare_backups(first: str | Path, second: str | Path) -> dict:
+    """Compare two complete local dumps. Never certify device identity or recovery."""
+    result = {"matching": False, "device_identity_verified": False, "installation_allowed": False,
+              "errors": []}
+    try:
+        checked = []
+        for path in (first, second):
+            report, info = _verify_backup(path)
+            if not report["valid"] or report["simulation"] or info["region"] != "full" or info["blank"]:
+                raise ValueError("Expected complete, non-empty, non-simulated verified backups.")
+            mask = info["serial"]
+            if not isinstance(mask, str) or not re.fullmatch(r"[a-zA-Z0-9]{4}[*]{1,60}", mask):
+                raise ValueError("Missing or invalid masked serial.")
+            created = datetime.fromisoformat(info["created"])
+            if created.tzinfo is None or created > datetime.now(timezone.utc):
+                raise ValueError("Invalid acquisition time.")
+            checked.append((info["identity"], mask, created, report["sha256"]))
+        a, b = checked
+        if a[0] == b[0] or a[2] == b[2]:
+            raise ValueError("Need distinct files and acquisition timestamps.")
+        if a[1] != b[1] or a[3] != b[3]:
+            raise ValueError("Backup metadata or contents differ.")
+        result["matching"] = True
+    except (ValueError, TypeError, OSError, OverflowError) as exc:
         result["errors"].append(str(exc))
     return result

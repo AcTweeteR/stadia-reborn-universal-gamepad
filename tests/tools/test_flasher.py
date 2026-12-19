@@ -380,3 +380,40 @@ def test_mock_ram_readback():
         tx.dtcm[len(data)-1] ^= 1
         with pytest.raises(SafetyError):
             client.verify_memory(0x20000000, data)
+
+
+def test_compare_backups_offline_only(tmp_path, monkeypatch, capsys):
+    from flasher import backup
+    monkeypatch.setattr(backup, "FLASH_SIZE", 4096)
+    monkeypatch.setitem(backup.REGIONS, "full", (0, 4096))
+    data = bytes(range(256)) * 16
+
+    def save(n, payload=data, serial="AB12********", stamp=None, sim=False, region="full"):
+        path = tmp_path / (("simulation" if sim else "suf") + f"_backup_{region}_{n}.bin")
+        path.write_bytes(payload)
+        path.with_suffix(".manifest.json").write_text(json.dumps({
+            "schema_version": 1, "simulation": sim, "region": region, "length": len(payload),
+            "start_offset": "0x000000", "sha256": hashlib.sha256(payload).hexdigest(),
+            "file": path.name, "created_at": stamp or f"2025-01-01T10:00:{n:02d}+00:00",
+            "serial_masked": serial,
+        }))
+        return path
+
+    a, b = save(1), save(2)
+    assert cli.main(["compare-backups", str(a), str(b)]) == 0
+    output = capsys.readouterr().out
+    assert "AB12" not in output and str(a) not in output
+    assert json.loads(output) == {"matching": True, "device_identity_verified": False,
+                                  "installation_allowed": False, "errors": []}
+    for other in (a, save(3, data[::-1]), save(4, sim=True), save(5, region="custom"),
+                  save(6, data[:-4]), save(7, serial="ZZ12********"), save(8, serial=""),
+                  save(9, stamp="2025-01-01T10:00:01+00:00"), save(10, stamp="invalid")):
+        assert not backup.compare_backups(a, other)["matching"]
+    b.unlink()
+    b.hardlink_to(a)
+    assert not backup.compare_backups(a, b)["matching"]
+    b.unlink()
+    b.symlink_to(a)
+    assert not backup.compare_backups(a, b)["matching"]
+    assert not backup.compare_backups(save(11, bytes(4096)), save(12, bytes(4096)))["matching"]
+    assert cli.main(["compare-backups", str(a), str(b)]) == cli.EXIT_SAFETY
