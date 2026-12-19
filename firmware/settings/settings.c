@@ -138,10 +138,15 @@ void suf_settings_defaults(suf_settings_t *s) {
     s->led_brightness_pct = 80u;
 
     s->auto_sleep_min = 15u;
-    s->support_no_bat = 1u;
+    s->support_no_bat = 0u;
     s->mic_default_muted = 1u;
     s->usb_audio_enable = 0u;
     s->active_bt_slot = 0u;
+    suf_settings_refresh_crc(s);
+}
+
+void suf_settings_refresh_crc(suf_settings_t *s) {
+    if (!s) return;
 
     uint8_t wire[SUF_SETTINGS_WIRE_SIZE];
     encode_settings_body(s, wire);
@@ -208,7 +213,7 @@ bool suf_settings_validate(const suf_settings_t *s) {
         s->led_mode > SUF_LED_OFF || s->led_brightness_pct > 100u) {
         return false;
     }
-    if (s->support_no_bat > 1u || s->mic_default_muted > 1u || s->usb_audio_enable > 1u ||
+    if (s->support_no_bat > 1u || s->mic_default_muted != 1u || s->usb_audio_enable != 0u ||
         s->auto_sleep_min > 120u || s->active_bt_slot >= SUF_BT_SLOT_COUNT) {
         return false;
     }

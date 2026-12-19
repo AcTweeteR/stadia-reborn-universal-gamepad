@@ -33,11 +33,12 @@ typedef struct {
     void (*write_reg32)(void *ctx, uint32_t addr, uint32_t val);
     void (*system_reset)(void *ctx);
     uint32_t (*read_reg32)(void *ctx, uint32_t addr);
+    bool (*verify_slot_b)(void *ctx);
 } suf_wifi_hal_t;
 
 void suf_wifi_init(suf_wifi_status_t *st);
 
-/* Verifies Slot B header is not erased (0xFFFFFFFF) before requesting handoff. */
+/* Requires an independent image verifier and a readable header. */
 bool suf_wifi_slot_b_present(const suf_wifi_hal_t *hal);
 
 /* Writes SRC_GPR7 = 2 and optionally invokes system_reset. Returns false if Slot B is empty. */

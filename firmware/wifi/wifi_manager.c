@@ -8,7 +8,7 @@ void suf_wifi_init(suf_wifi_status_t *st) {
 }
 
 bool suf_wifi_slot_b_present(const suf_wifi_hal_t *hal) {
-    if (hal == NULL || hal->read_reg32 == NULL) {
+    if (hal == NULL || hal->read_reg32 == NULL || !hal->verify_slot_b || !hal->verify_slot_b(hal->ctx)) {
         return false;
     }
     uint32_t w0 = hal->read_reg32(hal->ctx, SUF_SLOT_B_XIP_ADDR);
@@ -23,7 +23,7 @@ bool suf_wifi_request_slot_b_handoff(
     if (st == NULL || hal == NULL || hal->write_reg32 == NULL) {
         return false;
     }
-    if (hal->read_reg32 != NULL && !suf_wifi_slot_b_present(hal)) {
+    if ((reset_now && !hal->system_reset) || !suf_wifi_slot_b_present(hal)) {
         return false;
     }
     hal->write_reg32(hal->ctx, SUF_SRC_GPR7_ADDR, SUF_SRC_GPR7_BOOT_SLOT_B);

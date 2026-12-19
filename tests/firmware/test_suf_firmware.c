@@ -116,6 +116,7 @@ static void mock_write_reg32(void *ctx, uint32_t addr, uint32_t val) {
     if (addr == SUF_SRC_GPR7_ADDR) h->gpr7 = val;
 }
 
+static bool mock_verified(void *ctx) { return ctx != NULL; }
 static uint32_t mock_read_reg32(void *ctx, uint32_t addr) {
     mock_wifi_hal_t *h = (mock_wifi_hal_t *)ctx;
     if (addr == SUF_SLOT_B_XIP_ADDR) return h->slot_b_w0;
@@ -132,7 +133,7 @@ static void test_settings(void) {
     suf_settings_t s, s2;
     suf_settings_defaults(&s);
     CHECK_EQ_U(s.magic, SUF_SETTINGS_MAGIC, "settings magic");
-    CHECK(s.support_no_bat == 1u, "support_no_bat default true");
+    CHECK(s.support_no_bat == 0u, "support_no_bat default false");
     CHECK(s.mic_default_muted == 1u, "mic_default_muted default true");
     CHECK(s.precision_scale_pct == 50u, "precision default 50%");
     CHECK(suf_settings_validate(&s), "default settings valid");
@@ -470,6 +471,7 @@ static void test_vendor_protocol(void) {
     CHECK_EQ_U(suf_vendor_handle_packet(&vctx, req, 12u, resp, 64u), 64u, "vendor 0xF4 set");
     CHECK(resp[1] == 0u && cfg.haptics_intensity_pct == 75u && vctx.audio.mic_muted, "0xF4 applied");
 
+    CHECK(suf_settings_validate(&cfg), "settings CRC after SET");
     /* 0xF5 Self-test */
     memset(req, 0, sizeof(req));
     req[0] = SUF_VENDOR_SELF_TEST; req[1] = 0x01u;
@@ -673,10 +675,13 @@ static void test_power_recovery_wifi(void) {
     suf_wifi_status_t wst;
     suf_wifi_init(&wst);
     mock_wifi_hal_t whal = { 0u, 0xFFFFFFFFu, 0xFFFFFFFFu, false };
-    suf_wifi_hal_t hal = { &whal, mock_write_reg32, mock_sys_reset, mock_read_reg32 };
+    suf_wifi_hal_t hal = { &whal, mock_write_reg32, mock_sys_reset, mock_read_reg32, mock_verified };
     CHECK(!suf_wifi_request_slot_b_handoff(&wst, &hal, true), "refuses handoff when Slot B erased");
     whal.slot_b_w0 = 0xD1002041u;
     whal.slot_b_w1 = 0x60841000u;
+    hal.verify_slot_b=NULL;
+    CHECK(!suf_wifi_request_slot_b_handoff(&wst,&hal,true) && !whal.reset_called,"reject unverified image");
+    hal.verify_slot_b=mock_verified;
     CHECK(suf_wifi_request_slot_b_handoff(&wst, &hal, true), "Slot B handoff succeeds");
     CHECK(whal.gpr7 == 2u && whal.reset_called && wst.slot_b_requested, "SRC_GPR7=2 + reset");
 }

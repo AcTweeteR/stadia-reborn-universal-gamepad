@@ -37,7 +37,7 @@ jobs:
         run: python3 tools/firmware-builder/hygiene_check.py
 
       - name: Build SUF Firmware (Host C Tests + ARM Cortex-M7 XIP & RAM targets)
-        run: make -C firmware host-test xip ram size
+        run: make -C firmware host-test audit-test verify-layout size HOST_CC=clang
 
       - name: Run Python Flasher, Configurator, Wi-Fi & Integration Tests
         run: pytest -q tests/tools tests/integration

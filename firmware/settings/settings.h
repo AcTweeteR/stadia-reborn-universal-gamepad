@@ -61,7 +61,7 @@ typedef struct {
 
     /* Power & Audio. */
     uint16_t auto_sleep_min;       /* 0 = disabled, max 120. */
-    uint8_t support_no_bat;        /* Default 1 (true). */
+    uint8_t support_no_bat;        /* Default off. */
     uint8_t mic_default_muted;     /* Default 1 (true). */
     uint8_t usb_audio_enable;      /* Disabled until PCM is verified. */
 
@@ -75,6 +75,7 @@ typedef struct {
 /* Fixed serialized size (little-endian wire format, compiler-padding independent). */
 #define SUF_SETTINGS_WIRE_SIZE 196u
 
+void suf_settings_refresh_crc(suf_settings_t *s);
 void suf_settings_defaults(suf_settings_t *s);
 uint32_t suf_settings_crc32(const uint8_t *data, size_t len);
 bool suf_settings_validate(const suf_settings_t *s);

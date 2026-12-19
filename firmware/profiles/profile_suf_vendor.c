@@ -68,6 +68,7 @@ size_t suf_vendor_handle_packet(
             }
             s->active_profile = prof;
             s->poll_rate_hz = rate;
+            suf_settings_refresh_crc(s);
         }
         resp[2] = s->active_profile;
         suf_write_le16(resp + 3, s->poll_rate_hz);
@@ -130,6 +131,7 @@ size_t suf_vendor_handle_packet(
             }
             *ctx->settings = candidate;
             s = ctx->settings;
+            suf_settings_refresh_crc(s);
         }
         suf_write_le16(resp + 2, s->stick_dz_left);
         suf_write_le16(resp + 4, s->stick_dz_right);
@@ -173,6 +175,7 @@ size_t suf_vendor_handle_packet(
             s->assistant_long_action  = req[2 + SUF_BTN_COUNT + 1];
             s->capture_short_action   = req[2 + SUF_BTN_COUNT + 2];
             s->capture_long_action    = req[2 + SUF_BTN_COUNT + 3];
+            suf_settings_refresh_crc(s);
         }
         suf_memcpy(resp + 2, s->remap, SUF_BTN_COUNT);
         resp[2 + SUF_BTN_COUNT + 0] = s->assistant_short_action;
@@ -183,7 +186,7 @@ size_t suf_vendor_handle_packet(
 
     case SUF_VENDOR_HW_OPTIONS:
         if (op == VENDOR_OP_SET) {
-            if (req_len < 11u) {
+            if (req_len < 12u) {
                 resp[1] = VENDOR_ERR_ARG;
                 return SUF_VENDOR_PACKET_SIZE;
             }
@@ -202,9 +205,8 @@ size_t suf_vendor_handle_packet(
             s->support_no_bat = req[8] ? 1u : 0u;
             s->mic_default_muted = req[9] ? 1u : 0u;
             s->usb_audio_enable = req[10] ? 1u : 0u;
-            if (req_len >= 12u) {
-                ctx->audio.mic_muted = (req[11] != 0u);
-            }
+            ctx->audio.mic_muted = true;
+            suf_settings_refresh_crc(s);
         }
         resp[2] = s->haptics_intensity_pct;
         resp[3] = s->haptics_profile;
@@ -218,6 +220,10 @@ size_t suf_vendor_handle_packet(
         return SUF_VENDOR_PACKET_SIZE;
 
     case SUF_VENDOR_SELF_TEST:
+#ifndef SUF_HOST_TEST
+        resp[1] = VENDOR_ERR_CMD; /* PWM disabled on board. */
+        return SUF_VENDOR_PACKET_SIZE;
+#else
         if (req_len < 9u || suf_read_le16(req + 6) > 2000u) {
             resp[1] = VENDOR_ERR_ARG;
             return SUF_VENDOR_PACKET_SIZE;
@@ -230,6 +236,7 @@ size_t suf_vendor_handle_packet(
         resp[2] = 1u; /* Accepted */
         return SUF_VENDOR_PACKET_SIZE;
 
+#endif
     case SUF_VENDOR_PERSIST:
         if (op == 0x01u) {
             resp[1] = VENDOR_ERR_CMD; /* No verified NOR backend. */

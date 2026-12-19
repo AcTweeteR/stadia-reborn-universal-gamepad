@@ -116,7 +116,7 @@ void suf_input_apply_deadzone(
 int32_t suf_input_apply_curve(int32_t val, suf_curve_t curve) {
     int32_t sign = (val < 0) ? -1 : 1;
     int64_t u = (int64_t)iabs_i32(clamp_i32(val, SUF_AXIS_MIN, SUF_AXIS_MAX));
-    int64_t out = u;
+    int64_t out;
 
     switch (curve) {
     case SUF_CURVE_LINEAR:

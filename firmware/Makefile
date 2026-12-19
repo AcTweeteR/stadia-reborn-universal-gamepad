@@ -104,7 +104,7 @@ $(BUILD)/suf-ram.bin: $(BUILD)/suf-ram.elf
 host-test:
 	@mkdir -p $(BUILD)
 	$(HOST_CC) -std=c11 -Wall -Wextra -DSUF_HOST_TEST=1 $(CORE_SRCS) ../tests/firmware/test_suf_firmware.c -o $(BUILD)/test_suf_firmware
-	./$(BUILD)/test_suf_firmware
+	$(BUILD)/test_suf_firmware
 
 size: $(BUILD)/suf-xip.elf $(BUILD)/suf-ram.elf
 	$(SIZE) -A $(BUILD)/suf-xip.elf
@@ -118,3 +118,11 @@ clean:
 .PHONY: verify-layout
 verify-layout: all
 	python3 linker/verify_layout.py $(BUILD)
+
+.PHONY: audit-test
+audit-test:
+	@mkdir -p $(BUILD)
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) settings/journal.c ../tests/firmware/test_journal.c -o $(BUILD)/test_journal
+	$(BUILD)/test_journal
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -Iusb -isystem $(TUSB_DIR) ../tests/firmware/test_usb_descriptors.c usb/usb_descriptors.c -o $(BUILD)/test_usb
+	$(BUILD)/test_usb

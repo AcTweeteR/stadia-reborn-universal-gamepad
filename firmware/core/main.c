@@ -64,9 +64,11 @@ static void handle_special_action(suf_special_action_t action, uint32_t now_ms) 
         break;
     case SUF_SPECIAL_LED_CYCLE:
         g_settings.led_mode = (uint8_t)((g_settings.led_mode + 1u) % (SUF_LED_OFF + 1u));
+        suf_settings_refresh_crc(&g_settings);
         break;
     case SUF_SPECIAL_PROFILE_CYCLE:
         g_settings.active_profile = (uint8_t)((g_settings.active_profile + 1u) % SUF_PROFILE_COUNT);
+        suf_settings_refresh_crc(&g_settings);
         suf_power_trigger_profile_blink(&g_power, (suf_profile_id_t)g_settings.active_profile, now_ms);
         suf_usb_request_reenum(&g_usb, now_ms);
         break;
@@ -94,6 +96,7 @@ int main(void) {
     suf_settings_defaults(&g_settings);
     suf_wifi_init(&g_wifi);
     apply_boot_combo(hal_gpio_read_buttons_active_low());
+    suf_settings_refresh_crc(&g_settings);
 
     uint32_t now_ms = hal_millis();
     suf_input_init(&g_input_ctx);
