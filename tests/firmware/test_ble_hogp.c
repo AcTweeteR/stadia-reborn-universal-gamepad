@@ -415,14 +415,33 @@ static void test_smp_bonding_and_fail_closed(void) {
     assert(memcmp(slots[2].bd_addr, peer_addr, 6u) == 0);
     assert(memcmp(slots[2].link_key, log.pkts[0].data + 1u, 16u) == 0);
 
-    /* Bond lookup ignores Classic addr_type=0 slot with same address. */
+    /* Master_Identification (0x07) matches deterministic suf_ble_hogp_derive_ediv_rand. */
+    uint16_t exp_ediv = 0u;
+    uint8_t exp_rand[8];
+    uint16_t exp_ediv2 = 0u;
+    uint8_t exp_rand2[8];
+    suf_ble_hogp_derive_ediv_rand(log.pkts[0].data + 1u, peer_addr, &exp_ediv, exp_rand);
+    suf_ble_hogp_derive_ediv_rand(log.pkts[0].data + 1u, peer_addr, &exp_ediv2, exp_rand2);
+    assert(exp_ediv == exp_ediv2 && memcmp(exp_rand, exp_rand2, 8u) == 0);
+    assert(read_le16(log.pkts[1].data + 1u) == exp_ediv);
+    assert(memcmp(log.pkts[1].data + 3u, exp_rand, 8u) == 0);
+
+    /* Bond lookup ignores Classic addr_type=0 slot with same address and enforces (EDIV, Rand). */
     uint8_t classic_key[16];
     memset(classic_key, 0xCC, 16u);
     assert(suf_bt_slot_save(slots, 0u, 0u, peer_addr, classic_key, SUF_PROFILE_SWITCH_PRO));
     uint8_t found_ltk[16];
-    uint8_t found_slot = 0xFFu;
-    assert(suf_ble_hogp_lookup_ltk(slots, peer_addr, found_ltk, &found_slot));
-    assert(found_slot == 2u && memcmp(found_ltk, log.pkts[0].data + 1u, 16u) == 0);
+    assert(suf_ble_hogp_lookup_ltk(slots, peer_addr, exp_ediv, exp_rand, found_ltk));
+    assert(memcmp(found_ltk, log.pkts[0].data + 1u, 16u) == 0);
+
+    uint8_t bad_rand[8];
+    memcpy(bad_rand, exp_rand, 8u);
+    bad_rand[0] ^= 0x01u;
+    uint8_t zero_rand[8] = { 0 };
+    assert(!suf_ble_hogp_lookup_ltk(slots, peer_addr, (uint16_t)(exp_ediv ^ 1u), exp_rand, found_ltk));
+    assert(!suf_ble_hogp_lookup_ltk(slots, peer_addr, exp_ediv, bad_rand, found_ltk));
+    assert(!suf_ble_hogp_lookup_ltk(slots, peer_addr, 0u, zero_rand, found_ltk));
+    assert(!suf_ble_hogp_lookup_ltk(slots, peer_addr, exp_ediv, NULL, found_ltk));
 
     /* 4. Entropy failure during LTK distribution fails closed. */
     suf_ble_hogp_on_disconnect(&ble);

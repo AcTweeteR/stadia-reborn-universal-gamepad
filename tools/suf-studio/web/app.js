@@ -346,6 +346,7 @@ const state = {
   mock: false,
   config: null,
   telemetry: null,
+  btStatus: null,
   uploadedB64: null,
   uploadedName: null,
 };
@@ -394,6 +395,7 @@ function setLang(lang) {
   updateStatusPill();
   inputMonitor?.translate();
   if (state.config) populateConfigUI(state.config);
+  if (state.btStatus) renderBtStatus(state.btStatus);
 }
 
 function updateStatusPill() {
@@ -860,6 +862,7 @@ async function runWifiAudit() {
 }
 
 function renderBtStatus(data) {
+  state.btStatus = data;
   const badge = $("bt-state-badge");
   badge.textContent = data.bt_state_name || String(data.bt_state);
   badge.className = `badge ${data.bt_connected ? "ok" : data.bt_state === 8 ? "bad" : "warn"}`;

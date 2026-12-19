@@ -16,7 +16,7 @@ El formato de este historial sigue [Keep a Changelog](https://keepachangelog.com
 
 ### Planificado (Fase 9 — bloqueado por `B-001`)
 - Certificación física en hardware real (`PASS_HARDWARE`) sobre mando Stadia experimental en macOS Apple Silicon, Windows y Linux.
-- Reubicación de `audio_rt.dma` a `.ocram_dma`, conexión de TRNG físico en `hal_rt1061.c`, persistencia NOR física (incluyendo `EDIV`/`Rand`) y firmware Wi-Fi SDIO nativo.
+- Conexión de clocks/TCD `SAI1`/eDMA y TRNG físico en `hal_rt1061.c`, persistencia NOR física de slots/claves y firmware Wi-Fi SDIO nativo.
 - Lanzamiento reproducible `v1.0` tras validación completa.
 
 ---
@@ -25,7 +25,7 @@ El formato de este historial sigue [Keep a Changelog](https://keepachangelog.com
 
 > **Pre-release `alpha` (`installation_allowed=false`, `hardware_certified=false` — pendiente de certificación física [`B-001`](BLOQUEOS.md) y `.hcd` [`B-002`](BLOQUEOS.md)).**
 
-### Añadido y Cambiado (Waves 1–5)
+### Añadido y Cambiado (Waves 1–6)
 - **Bluetooth Classic y BLE HOGP (`009be76`, `586efe0`):**
   - Despachador HCI (`hci_dispatch.c`), servicios SDP y HIDP Classic (`sdp_classic.c`, `hid_classic.c`) para `Switch Pro` (`057E:2009` + HD Rumble) y `Universal HID`.
   - Cifrado SMP (`ble_crypto.c`: AES-128 FIPS-197, `c1`, `s1`, comparación en tiempo constante) y servicio BLE HOGP (`ble_hogp.c`: ATT/GATT, SMP Legacy Pairing, `Xbox Series 045E:0B13` con descriptor MSD compatible con Samsung Tizen y fallback Universal BLE).
@@ -35,9 +35,10 @@ El formato de este historial sigue [Keep a Changelog](https://keepachangelog.com
   - Puente TinyUSB UAC2 (`usb_audio.c`, descriptor de `241` B, `SUF_BUILD_INTEGRATION=1`) y endurecimiento de perfiles USB `Switch Pro` y `DS4`.
 - **Runtime cooperativo y 6 variantes de compilación ARM (`f14e1e8`):**
   - `suf_runtime` (`core/runtime.c`) integrado en `main.c` y `hal_rt1061.c` con ticks `1/10/250 ms`, arranque BT HCD no bloqueante con USB activo, aislamiento de fallos (`SUF_FAULT_*`) y 6 artefactos ARM (`default`, `integration`, `minimal_usb` en XIP y DTCM RAM).
-- **Herramientas, Studio, StadiaCast y auditoría ARM (`29031c1`):**
-  - Protocolo Vendor `0xF8` redactado (diagnóstico BT/Audio sin filtrar LTK ni MAC completas), paneles BT/Audio/Wi-Fi en SUF Studio, validador `stadiacast_proto.py` y auditoría de alcanzabilidad `arm_linkage_audit.py`.
-  - Verificación integral en host (`203` C unitarios, `14` suites `audit-test` con Escenarios A–J + soak `10.000` ticks bajo ASan/UBSan, `clang --analyze` limpio, `76` pytest, `verify-layout` 6/6, `verify-manifest` 6/6).
+- **Herramientas, Studio, StadiaCast y auditoría ARM (`29031c1`, Wave 6):**
+  - Protocolo Vendor `0xF8` redactado (diagnóstico BT/Audio sin filtrar LTK ni MAC completas), paneles BT/Audio/Wi-Fi en SUF Studio (con re-renderizado instantáneo ES/EN de `state.btStatus` en `app.js`), paquete macOS `arm64` portátil (`PyInstaller==6.22.3`, `SUF-Studio-macOS-arm64.zip`, `15,392,044 B`), validador `stadiacast_proto.py` y auditoría de alcanzabilidad `arm_linkage_audit.py`.
+  - **Wave 6 (endurecimiento DMA y SMP):** reubicación de `g_sai_dma_buffers` (`576 B`, alineado 32 B) en `.ocram_dma` (`0x20200060` en `suf-xip-integ.elf`, reduciendo `suf_sai_edma_t` a `48 B` ARM; `15/15` en `test_audio_integration` incl. `NULL` fail-closed) y derivación determinista de `EDIV`/`Rand` (`suf_ble_hogp_derive_ediv_rand` vía `suf_smp_e`) con verificación en reinicio simulado y respuesta negativa `0x201B` en desacuerdo.
+  - Verificación integral en host (`203` C unitarios, `14` suites `audit-test` con Escenarios A–J + soak `10.000` ticks bajo ASan/UBSan, `clang --analyze` limpio, `77` pytest, `verify-layout` 6/6, `verify-manifest` 6/6).
 
 ---
 

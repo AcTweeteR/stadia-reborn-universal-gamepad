@@ -7,13 +7,13 @@ La versión permanece en canal experimental con `installation_allowed=false` y `
 | Subsistema | `audit1` | `0.2.0-alpha` (`0433e0a`) | `0.3.0-alpha` | Evidencia verificada | Pendiente físico / host |
 |---|---|---|---|---|---|
 | **Bluetooth Classic** | Parser básico y plantillas | H4 incremental, bootstrap con ACK/créditos, UART RT1061, ACL RX/TX y señalización L2CAP | `hci_dispatch`, `sdp_classic`, `hid_classic` y `bt_runtime` integrados: flujo completo de 17 pasos `Switch Pro` (`057E:2009`) con HD Rumble y `Universal HID` | `test_hci_dispatch`, `test_bt_classic_services`, `test_bt_session` (`test_classic_17_step_switch_pro`), Escenario B | `.hcd` local (`B-002`), UART/radio física y pruebas de campo |
-| **Bluetooth BLE / HOGP** | No implementado | No implementado | `ble_crypto` (AES-128 FIPS-197, `c1`/`s1`), `ble_hogp` (ATT/GATT, SMP Legacy Pairing, Xbox Series `045E:0B13` con descriptor MSD Tizen y fallback Universal BLE) y 4 slots en `bt_runtime` | `test_ble_hogp` (7 suites), `test_bt_session` (`test_ble_hogp_xbox_session`), Escenario C + 25 ciclos de reconexión | TRNG real (`hal_rt1061` `.get_entropy=NULL`), persistencia `EDIV`/`Rand` en NOR, LE Secure Connections P-256 |
-| **Audio y TinyUSB UAC2** | Control parcial de códec | PCM estéreo/mono, consentimiento por sesión, realimentación UAC1/UAC2 y detección de jack | `sai_edma` (ping-pong 48 frames + rechazo de tokens obsoletos), `audio_runtime` (estados 4 polos/mute/consentimiento) y `usb_audio` (descriptor UAC2 de 241 B + callbacks TinyUSB) en variante `integration` | `test_audio_integration` (14/14), Escenario D y Escenario G (`SUF_FAULT_AUDIO` aislado) | Mover `audio_rt.dma` a `.ocram_dma`, clocks `SAI1`/`eDMA` y códec `WM8904`/`TS3A227E` en placa |
+| **Bluetooth BLE / HOGP** | No implementado | No implementado | `ble_crypto` (AES-128 FIPS-197, `c1`/`s1`), `ble_hogp` (ATT/GATT, SMP Legacy Pairing, `EDIV`/`Rand` deterministas vía `suf_smp_e` con rechazo `0x201B` en desacuerdo, Xbox Series `045E:0B13` con descriptor MSD Tizen y fallback Universal BLE) y 4 slots en `bt_runtime` | `test_ble_hogp` (7 suites), `test_bt_session` (`test_ble_hogp_xbox_session`), Escenario C + 25 ciclos de reconexión | TRNG real (`hal_rt1061` `.get_entropy=NULL`), persistencia NOR de slots/claves, LE Secure Connections P-256 |
+| **Audio y TinyUSB UAC2** | Control parcial de códec | PCM estéreo/mono, consentimiento por sesión, realimentación UAC1/UAC2 y detección de jack | `sai_edma` (ping-pong 48 frames, `g_sai_dma_buffers` `576 B` en `.ocram_dma` @ `0x20200060`, `suf_sai_edma_t = 48 B` ARM, rechazo de tokens obsoletos y `NULL` fail-closed), `audio_runtime` y `usb_audio` (descriptor UAC2 de 241 B) en `integration` | `test_audio_integration` (15/15), Escenario D y Escenario G (`SUF_FAULT_AUDIO` aislado) | Clocks `SAI1`/`eDMA`, ops TCD/D-cache en `hal_rt1061` y códec `WM8904`/`TS3A227E` en placa |
 | **Runtime cooperativo** | Bucle simple sin BT/Audio integrados | Módulos aislados (el enlazador descartaba código sin llamador) | `suf_runtime` (`core/runtime.c`) enlazado en `main.c`: ticks `1/10/250 ms`, arranque BT HCD no bloqueante con USB activo, degradación `NO_HCD`, aislamiento de fallos (`SUF_FAULT_*`) | `test_runtime_integration` (Escenarios A–J + soak de 10.000 ticks: `HID=10000`, `ACL=1254`), `arm_linkage_audit.py --check` | Medición de latencia real e ISR concurrentes en RT1061 |
 | **Perfiles USB y controles** | 5 perfiles + calibración básica | Inversión por eje, telemetría ADC y correcciones de sesión USB | Endurecimiento `Switch Pro` y `DS4` en USB, estado unificado con `bt_runtime` y `suf_runtime` | `test_usb` (60 casos), `test_suf_firmware` (203 checks), Escenarios A/I | Certificación por SO/consola (`B-001`) |
 | **Ajustes y NOR** | Diario lógico | Migración v1->v2, recuperación de primera escritura, geometría/páginas NOR | Integrado en `suf_runtime` con detección de corrupción NOR y fallback seguro (`SUF_FAULT_NOR`) | `test_journal`, `test_nor_store`, Escenario J | Backend físico `FlexSPI` en RT1061 y guardado persistente NOR verificado |
-| **SUF Studio y Vendor `0xF8`** | Diagnóstico y simulación básica | Monitor ES/EN y paquete macOS `arm64` ad-hoc | Comando Vendor `0xF8` con diagnóstico BT/Audio redactado (máscara de slots y prefijos/sufijos parciales de MAC sin exponer LTK), paneles BT/Audio/Wi-Fi en Studio | `pytest` (76 passed), `node --check` (`app.js`, `input-monitor.js`) | Probar mando físico en navegador/SO; firma y notarización Apple Developer ID |
-| **Wi-Fi / StadiaCast** | Política local | Evaluación del receptor y rutas (`suf_wifi_guard.py`) | `stadiacast_proto.py`: validación BLE provisioning WPA2-PSK/AES RSA-2048, bloqueo Clearcut (`play.googleapis.com`) y parser `WireHeader2` | `tests/tools/test_v030_runtime_and_wifi.py`, `pytest` (76 passed) | Radio nativa SDIO y firmware WLAN en RT1061 |
+| **SUF Studio y Vendor `0xF8`** | Diagnóstico y simulación básica | Monitor ES/EN y paquete macOS `arm64` ad-hoc | Comando Vendor `0xF8` redactado, paneles BT/Audio/Wi-Fi (re-renderizado instantáneo ES/EN de `state.btStatus`), paquete portátil macOS `arm64` (`PyInstaller==6.22.3`, `SUF-Studio-macOS-arm64.zip`, `15,392,044 B`) | `pytest` (77 passed), `node --check` (`app.js`, `input-monitor.js`), smoke HTTP `200` | Probar mando físico en navegador/SO; firma y notarización Apple Developer ID |
+| **Wi-Fi / StadiaCast** | Política local | Evaluación del receptor y rutas (`suf_wifi_guard.py`) | `stadiacast_proto.py` (incluido en el paquete macOS): validación BLE provisioning WPA2-PSK/AES RSA-2048, bloqueo Clearcut (`play.googleapis.com`) y parser `WireHeader2` | `tests/tools/test_v030_runtime_and_wifi.py`, `pytest` (77 passed) | Radio nativa SDIO y firmware WLAN en RT1061 |
 | **Auditoría ARM y empaquetado** | 2 builds (`xip`, `ram`) | 2 builds reproducibles (`xip`, `ram`) | 6 builds (`default`, `integration`, `minimal_usb` en XIP y DTCM RAM), `arm_linkage_audit.py --check` (`PASS`) y `verify_layout.py` (6/6 OK) | `make -C firmware verify-layout`, `hygiene_check.py`, `verify-manifest` (6/6) | Carga autorizada en unidad experimental |
 
 ## Detalle de compilación cruzada ARM (`arm-none-eabi-gcc 16.2.0`) y alcanzabilidad
@@ -22,10 +22,10 @@ La compilación cruzada para `MIMXRT1061` genera 6 artefactos verificados por `v
 
 | Variante | ELF | `.text` (B) | `.data` (B) | `.bss` (B) | `.bin` (B) | Delta vs `0.2.0-alpha` | Funciones alcanzables |
 |---|---|---:|---:|---:|---:|---:|---:|
-| `default` | `suf-ram` | 52284 | 76 | 14296 | 52720 | +29492 | 408 / 409 |
-| `default` | `suf-xip` | 52540 | 76 | 14296 | 54376 | +29492 | 408 / 409 |
-| `integration` | `suf-ram-integ` | 59620 | 76 | 14916 | 60056 | +36828 | 481 / 489 |
-| `integration` | `suf-xip-integ` | 59876 | 76 | 14916 | 61712 | +36828 | 481 / 489 |
+| `default` | `suf-ram` | 52712 | 76 | 13552 | 53148 | +29920 | 412 / 413 |
+| `default` | `suf-xip` | 52968 | 76 | 13552 | 54804 | +29920 | 412 / 413 |
+| `integration` | `suf-ram-integ` | 60048 | 76 | 14212 | 60484 | +37256 | 485 / 493 |
+| `integration` | `suf-xip-integ` | 60304 | 76 | 14212 | 62140 | +37256 | 485 / 493 |
 | `minimal_usb` | `suf-ram-minimal` | 28244 | 76 | 5212 | 28680 | +5452 | 235 / 239 |
 | `minimal_usb` | `suf-xip-minimal` | 28500 | 76 | 5212 | 30336 | +5452 | 235 / 239 |
 
@@ -35,8 +35,8 @@ En `suf-xip` y `suf-ram`, todos los módulos de `settings`, `input`, `haptics`, 
 
 1. **Bloqueo de placa (`B-001`) y patchram `.hcd` (`B-002`):** no hay ejecución en silicio ni extracción de `BCM43458F`.
 2. **Entropía BLE fail-closed:** `hal_rt1061.c` mantiene `.get_entropy = NULL` hasta conectar el TRNG físico del `MIMXRT1061`.
-3. **Ubicación DMA de audio:** en `suf_runtime_t`, `audio_rt.dma` reside actualmente en `.bss` (DTCM); antes de activar `SAI1`/`eDMA` físico deben reubicarse los buffers `tx_buf`/`rx_buf` a `.ocram_dma` (`SUF_DMA_SECTION`).
-4. **Persistencia `EDIV`/`Rand` y NOR real:** el almacenamiento NOR sigue simulado y falta persistir `EDIV`/`Rand` en las ranuras de bonding BLE.
+3. **Ops físicas `SAI1`/eDMA pendientes:** `g_sai_dma_buffers` (`576 B`, alineado a 32 B) ya está ubicado en `.ocram_dma` (`0x20200060`, Wave 6); faltan la configuración TCD/clocks y ops D-cache en `hal_rt1061.c`.
+4. **Persistencia NOR real:** el almacenamiento NOR sigue simulado (la derivación determinista de `EDIV`/`Rand` y verificación ante reinicio simulado quedaron resueltas en Wave 6, pero siguen en RAM hasta habilitar `nor_ops`).
 5. **Wi-Fi nativo, P-256 y notarización:** pendientes el driver SDIO + firmware WLAN, LE Secure Connections P-256, notarización Developer ID en macOS y la validación por plataforma.
 
 Para reproducir todas las comprobaciones de `v0.3.0-alpha`:

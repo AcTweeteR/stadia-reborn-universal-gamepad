@@ -322,6 +322,18 @@ bool suf_runtime_init(suf_runtime_t *rt, const suf_board_ops_t *board) {
     return true;
 }
 
+void suf_runtime_attach_sai_dma_buffers(suf_runtime_t *rt, suf_sai_dma_buffers_t *bufs) {
+#if !defined(SUF_BUILD_MINIMAL_USB)
+    if (rt == NULL) {
+        return;
+    }
+    suf_sai_edma_attach_buffers(&rt->audio_rt.dma, bufs);
+#else
+    (void)rt;
+    (void)bufs;
+#endif
+}
+
 void suf_runtime_tick(suf_runtime_t *rt) {
     if (rt == NULL || !rt->initialized || rt->board == NULL) {
         return;

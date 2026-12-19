@@ -898,6 +898,12 @@ static void test_ble_hogp_xbox_session(void) {
     assert(slots[0].valid == 1u && slots[0].addr_type == 1u);
     assert(memcmp(slots[0].link_key, enc_info + 1u, 16u) == 0);
 
+    uint16_t exp_ediv = 0u;
+    uint8_t exp_rand[8];
+    suf_ble_hogp_derive_ediv_rand(enc_info + 1u, peer, &exp_ediv, exp_rand);
+    assert(suf_read_le16(mid + 1u) == exp_ediv);
+    assert(memcmp(mid + 3u, exp_rand, 8u) == 0);
+
     /* Read Report Map via Read_Blob (MTU 247 or chunked offset walk). */
     size_t expected_map_len = 0u;
     const uint8_t *expected_map = suf_ble_hogp_report_map(SUF_PROFILE_XINPUT, &expected_map_len);
@@ -986,15 +992,59 @@ static void test_ble_hogp_xbox_session(void) {
     suf_bt_runtime_tick(&rt, now_ms);
     assert(rt.state == SUF_BT_STATE_READY && !hap.active && sim.last_adv_enable == 0x01u);
 
-    /* Fast bonded reconnect: LE LTK Request hits saved slot LTK! */
-    sim.last_ltk_op = 0u;
-    memset(sim.last_ltk_reply, 0, 16u);
-    sim_emit_event(&sim, 0x3Eu, le_cc, sizeof(le_cc));
-    sim_emit_event(&sim, 0x3Eu, ltk_req, sizeof(ltk_req));
-    now_ms += 5u;
-    suf_bt_runtime_tick(&rt, now_ms);
-    assert(sim.last_ltk_op == SUF_HCI_OP_LE_LTK_RPLY);
-    assert(memcmp(sim.last_ltk_reply, enc_info + 1u, 16u) == 0);
+    /* Simulated reboot preserving only slots[]: verify derived (EDIV, Rand) fast reconnect & mismatches. */
+    suf_bt_host_slot_t reboot_slots[SUF_BT_SLOT_COUNT];
+    memcpy(reboot_slots, slots, sizeof(reboot_slots));
+    sim_ctrl_t sim2;
+    sim_init(&sim2, true);
+    suf_bt_transport_ops_t ops2 = make_ops(&sim2);
+    uint8_t active_slot2 = 0u;
+    suf_profile_runtime_t prt2;
+    memset(&prt2, 0, sizeof(prt2));
+    suf_haptics_ctx_t hap2;
+    suf_haptics_init(&hap2);
+    suf_bt_runtime_t rt2;
+    suf_bt_runtime_init(&rt2, &ops2, SUF_BT_MODE_BLE, SUF_PROFILE_XINPUT, reboot_slots, &active_slot2, &prt2, &hap2);
+    assert(suf_bt_runtime_start(&rt2, 0u));
+    uint32_t t2 = run_until_ready(&rt2, &sim2, 0u);
+
+    uint8_t ltk_req_id[13] = { 0 };
+    ltk_req_id[0] = 0x05u;
+    suf_write_le16(ltk_req_id + 1u, handle);
+    memcpy(ltk_req_id + 3u, exp_rand, 8u);
+    suf_write_le16(ltk_req_id + 11u, exp_ediv);
+
+    sim_emit_event(&sim2, 0x3Eu, le_cc, sizeof(le_cc));
+    sim_emit_event(&sim2, 0x3Eu, ltk_req_id, sizeof(ltk_req_id));
+    t2 += 5u;
+    suf_bt_runtime_tick(&rt2, t2);
+    assert(sim2.last_ltk_op == SUF_HCI_OP_LE_LTK_RPLY);
+    assert(memcmp(sim2.last_ltk_reply, enc_info + 1u, 16u) == 0);
+
+    /* Mismatched EDIV -> LE_LTK_Request_Negative_Reply (0x201B). */
+    sim2.last_ltk_op = 0u;
+    memset(sim2.last_ltk_reply, 0, 16u);
+    suf_write_le16(ltk_req_id + 11u, (uint16_t)(exp_ediv ^ 1u));
+    sim_emit_event(&sim2, 0x3Eu, ltk_req_id, sizeof(ltk_req_id));
+    t2 += 5u;
+    suf_bt_runtime_tick(&rt2, t2);
+    assert(sim2.last_ltk_op == SUF_HCI_OP_LE_LTK_NEG_RPLY);
+
+    /* Mismatched Rand -> LE_LTK_Request_Negative_Reply (0x201B). */
+    sim2.last_ltk_op = 0u;
+    suf_write_le16(ltk_req_id + 11u, exp_ediv);
+    ltk_req_id[10] ^= 0x01u;
+    sim_emit_event(&sim2, 0x3Eu, ltk_req_id, sizeof(ltk_req_id));
+    t2 += 5u;
+    suf_bt_runtime_tick(&rt2, t2);
+    assert(sim2.last_ltk_op == SUF_HCI_OP_LE_LTK_NEG_RPLY);
+
+    /* Zero (EDIV, Rand) on non-STK reconnect -> LE_LTK_Request_Negative_Reply (0x201B). */
+    sim2.last_ltk_op = 0u;
+    sim_emit_event(&sim2, 0x3Eu, ltk_req, sizeof(ltk_req));
+    t2 += 5u;
+    suf_bt_runtime_tick(&rt2, t2);
+    assert(sim2.last_ltk_op == SUF_HCI_OP_LE_LTK_NEG_RPLY);
     printf("[PASS] test_ble_hogp_xbox_session\n");
 }
 

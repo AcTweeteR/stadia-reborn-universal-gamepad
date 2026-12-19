@@ -404,7 +404,13 @@ static bool handle_le_meta(suf_hci_dispatch_t *d, const uint8_t *p, uint8_t plen
         uint16_t handle = suf_read_le16(p + 1);
         if (handle > 0x0EFFu) return false;
         if (d->link_type == SUF_HCI_LINK_BLE && d->link_handle == handle) {
-            int idx = suf_bt_slot_find_by_addr(d->slots, d->peer_addr_type, d->peer_addr);
+            /* Standalone hci_dispatch lacks ble_crypto; reject non-zero EDIV/Rand (bt_runtime verifies). */
+            static const uint8_t k_zero_rand[8] = { 0 };
+            bool zero_id = (suf_read_le16(p + 11) == 0u &&
+                            suf_memcmp(p + 3, k_zero_rand, 8u) == 0);
+            int idx = zero_id
+                ? suf_bt_slot_find_by_addr(d->slots, d->peer_addr_type, d->peer_addr)
+                : -1;
             bool ok = (idx >= 0)
                 ? suf_hci_dispatch_reply_ltk(d, true, d->slots[idx].link_key)
                 : suf_hci_dispatch_reply_ltk(d, false, NULL);

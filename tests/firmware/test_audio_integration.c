@@ -485,7 +485,7 @@ static void test_10_unplug_mid_capture_and_stale_rx(void) {
     assert(!suf_sai_edma_submit_rx(&dma, 0u)); /* Zero token rejected. */
     assert(suf_sai_edma_submit_rx(&dma, 42u));
     for (size_t i = 0u; i < 48u; i++) {
-        dma.rx_buf[0][i] = 321;
+        dma.bufs->rx_buf[0][i] = 321;
     }
     int16_t out[48];
     uint32_t out_tok = 99u;
@@ -493,7 +493,7 @@ static void test_10_unplug_mid_capture_and_stale_rx(void) {
     assert(out_tok == 0u);
     assert(dma.stale_rx_discarded == 1u);
     for (size_t i = 0u; i < 48u; i++) {
-        assert(dma.rx_buf[0][i] == 0);
+        assert(dma.bufs->rx_buf[0][i] == 0);
     }
 }
 
@@ -694,6 +694,69 @@ static void test_14_recovery_drift_feedback_and_i2c_fault(void) {
     assert(f.dma_state.start_calls == 0u);
 }
 
+/* Signal 15: Detached DMA buffers fail closed; attaching external buffers restores TX/RX. */
+static void test_15_external_dma_buffers_attach(void) {
+    harness_t h;
+    harness_setup(&h, true);
+
+    suf_sai_edma_t dma;
+    suf_sai_edma_init(&dma, &h.dma_ops, true);
+    assert(dma.bufs == &dma.fallback_bufs);
+
+    suf_sai_edma_attach_buffers(&dma, NULL);
+    assert(dma.bufs == NULL);
+    assert(!suf_sai_edma_start(&dma, true, true));
+    assert(!dma.tx_running && !dma.rx_running);
+    assert(h.dma_state.start_calls == 0u);
+
+    suf_pcm_stereo_t tx_in[48];
+    int16_t rx_out[48];
+    uint32_t out_tok = 55u;
+    for (size_t i = 0u; i < 48u; i++) {
+        tx_in[i].left = (int16_t)(100 + (int)i);
+        tx_in[i].right = (int16_t)(-200 - (int)i);
+    }
+    assert(!suf_sai_edma_submit_tx(&dma, tx_in, 48u));
+    assert(!suf_sai_edma_submit_rx(&dma, 77u));
+    assert(suf_sai_edma_on_rx_done(&dma, 0u, 77u, 48u, rx_out, &out_tok) == 0u);
+    assert(out_tok == 0u);
+
+    suf_sai_dma_buffers_t ext_bufs;
+    memset(&ext_bufs, 0x5A, sizeof(ext_bufs));
+    suf_sai_edma_attach_buffers(&dma, &ext_bufs);
+    assert(dma.bufs == &ext_bufs);
+    assert(ext_bufs.tx_buf[0][0] == 0 && ext_bufs.rx_buf[0][0] == 0);
+
+    assert(suf_sai_edma_start(&dma, true, true));
+    /* Ignored while TX or RX is running. */
+    suf_sai_edma_attach_buffers(&dma, NULL);
+    assert(dma.bufs == &ext_bufs);
+
+    assert(suf_sai_edma_submit_tx(&dma, tx_in, 48u));
+    assert(ext_bufs.tx_buf[0][0] == 100 && ext_bufs.tx_buf[0][1] == -200);
+    assert(h.dma_state.last_tx[0] == 100 && h.dma_state.last_tx[1] == -200);
+    suf_sai_edma_on_tx_done(&dma, 0u, 48u);
+    assert(dma.completed_tx_frames == 48u);
+
+    assert(suf_sai_edma_submit_rx(&dma, 77u));
+    assert(h.dma_state.rx_slot_ptr[0] == ext_bufs.rx_buf[0]);
+    for (size_t i = 0u; i < 48u; i++) {
+        ext_bufs.rx_buf[0][i] = (int16_t)(500 + (int)i);
+    }
+    assert(suf_sai_edma_on_rx_done(&dma, 0u, 77u, 48u, rx_out, &out_tok) == 48u);
+    assert(out_tok == 77u);
+    assert(dma.completed_rx_frames == 48u);
+    for (size_t i = 0u; i < 48u; i++) {
+        assert(rx_out[i] == (int16_t)(500 + (int)i));
+        assert(ext_bufs.rx_buf[0][i] == 0);
+    }
+
+    suf_sai_edma_stop(&dma, true, true);
+    suf_sai_edma_attach_buffers(&dma, NULL);
+    assert(dma.bufs == NULL);
+    assert(!suf_sai_edma_start(&dma, true, true));
+}
+
 int main(void) {
     test_01_unverified_safety_gate();
     test_02_deterministic_pattern_roundtrip();
@@ -709,8 +772,9 @@ int main(void) {
     test_12_adaptive_48_49_packets();
     test_13_overrun_accounting();
     test_14_recovery_drift_feedback_and_i2c_fault();
+    test_15_external_dma_buffers_attach();
 
-    printf("PASS: 14/14 audio integration tests | sizeof(suf_sai_edma_t)=%zu | sizeof(suf_audio_runtime_t)=%zu\n",
-           sizeof(suf_sai_edma_t), sizeof(suf_audio_runtime_t));
+    printf("PASS: 15/15 audio integration tests | sizeof(suf_sai_edma_t)=%zu | sizeof(suf_sai_dma_buffers_t)=%zu | sizeof(suf_audio_runtime_t)=%zu\n",
+           sizeof(suf_sai_edma_t), sizeof(suf_sai_dma_buffers_t), sizeof(suf_audio_runtime_t));
     return 0;
 }

@@ -339,7 +339,11 @@ static void on_h4_packet(void *ctx, uint8_t type, const uint8_t *pkt, size_t len
             uint16_t handle = suf_read_le16(pkt + 3);
             if (handle <= 0x0EFFu && rt->hci.link_type == SUF_HCI_LINK_BLE &&
                 rt->hci.link_handle == handle) {
-                if (rt->stk_valid) {
+                static const uint8_t k_zero_rand[8] = { 0 };
+                const uint8_t *rand_num = pkt + 5u;
+                uint16_t ediv = suf_read_le16(pkt + 13u);
+                bool zero_id = (ediv == 0u && suf_memcmp(rand_num, k_zero_rand, 8u) == 0);
+                if (rt->stk_valid && zero_id) {
                     bool ok = suf_hci_dispatch_reply_ltk(&rt->hci, true, rt->pending_stk);
                     suf_ble_secure_zero(rt->pending_stk, sizeof(rt->pending_stk));
                     rt->stk_valid = false;
@@ -349,14 +353,14 @@ static void on_h4_packet(void *ctx, uint8_t type, const uint8_t *pkt, size_t len
                     return;
                 }
                 uint8_t ltk[16];
-                if (suf_ble_hogp_lookup_ltk(rt->slots, rt->hci.peer_addr, ltk, NULL)) {
-                    bool ok = suf_hci_dispatch_reply_ltk(&rt->hci, true, ltk);
-                    suf_ble_secure_zero(ltk, sizeof(ltk));
-                    if (!ok) {
-                        enter_fault(rt, SUF_BT_ERR_HCI_FAULT, rt->now_ms);
-                    }
-                    return;
+                bool found = suf_ble_hogp_lookup_ltk(
+                    rt->slots, rt->hci.peer_addr, ediv, rand_num, ltk);
+                bool ok = suf_hci_dispatch_reply_ltk(&rt->hci, found, found ? ltk : NULL);
+                suf_ble_secure_zero(ltk, sizeof(ltk));
+                if (!ok) {
+                    enter_fault(rt, SUF_BT_ERR_HCI_FAULT, rt->now_ms);
                 }
+                return;
             }
         }
         (void)suf_hci_dispatch_event(&rt->hci, pkt, len, rt->now_ms);

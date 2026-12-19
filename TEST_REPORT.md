@@ -31,18 +31,19 @@ tools/.venv/bin/python -m tools.flasher.cli verify-manifest releases/v0.3.0-alph
 | `test_hci_dispatch` | Despacho HCI y L2CAP saliente (`sizeof(suf_hci_dispatch_t)=624`) | **PASS** |
 | `test_bt_classic_services` | SDP Classic + HIDP (`Switch Pro` / `Universal HID`) | **PASS: 4 test groups** |
 | `test_ble_hogp` | `ble_crypto` + `ble_hogp` GATT/ATT/SMP (`sizeof(suf_ble_hogp_t)=168`) | **PASS (7 suites)** |
-| `test_audio_integration` | `sai_edma` (`672 B`) + `audio_runtime` (`2400 B`) | **PASS: 14/14** |
-| `test_bt_session` | `bt_runtime` (`6824 B`): `NO_HCD`, 17 pasos Classic Switch Pro, BLE Xbox, slots/sleep/faults | **ALL BT SESSION TESTS PASSED** |
-| `test_runtime_integration` | `suf_runtime` completo: Escenarios **A–J** + soak de **10.000 ticks** (`HID=10000`, `ACL=1254`) | **ALL runtime integration scenarios A-J + 10k soak PASSED** |
+| `test_audio_integration` | `sai_edma` (`48 B` ARM / `640 B` host; `g_sai_dma_buffers` `576 B` en `.ocram_dma`, `NULL` fail-closed) + `audio_runtime` (`2368 B` host) | **PASS: 15/15** |
+| `test_bt_session` | `bt_runtime` (`6824 B`): `NO_HCD`, 17 pasos Classic Switch Pro, BLE Xbox (`EDIV`/`Rand` determinista + `0x201B`), slots/sleep/faults | **ALL BT SESSION TESTS PASSED** |
+| `test_runtime_integration` | `suf_runtime` completo: Escenarios **A–J** (incl. Escenario C reinicio BLE `EDIV`/`Rand`) + soak de **10.000 ticks** (`HID=10000`, `ACL=1254`) | **ALL runtime integration scenarios A-J + 10k soak PASSED** |
 
 ### 2. Análisis estático, compilación ARM y herramientas Python/JS
 
 | Verificación | Resultado observado |
 |---|---|
 | `clang --analyze` (módulos C del firmware incluido `runtime.c`, `bluetooth/*`, `audio/*`, `sai_edma.c`) | **0 errores, 0 diagnósticos** (exit code `0`) |
-| `arm_linkage_audit.py --check` (`arm-none-eabi-gcc 16.2.0`) | **PASS**: `suf-ram` `408/409`, `suf-xip` `408/409`, `suf-ram-integ` `481/489`, `suf-xip-integ` `481/489`, `suf-ram-minimal` `235/239`, `suf-xip-minimal` `235/239` |
-| `firmware/linker/verify_layout.py` (6 imágenes) | **6/6 layout OK** (`52720`, `54376`, `60056`, `61712`, `28680`, `30336` bytes; `.ocram_dma = 3584 bytes` en todas) |
+| `arm_linkage_audit.py --check` (`arm-none-eabi-gcc 16.2.0`) | **PASS**: `suf-ram` `412/413`, `suf-xip` `412/413`, `suf-ram-integ` `485/493`, `suf-xip-integ` `485/493`, `suf-ram-minimal` `235/239`, `suf-xip-minimal` `235/239` |
+| `firmware/linker/verify_layout.py` (6 imágenes) | **6/6 layout OK** (`53148`, `54804`, `60484`, `62140`, `28680`, `30336` bytes; `.ocram_dma = 3584 bytes` en todas) |
 | `pytest` (`tests/`) | **77 passed**, 1 aviso (`StarletteDeprecationWarning` en `TestClient`; incluye regresión `build_macos.py` para `stadiacast_proto.py`) |
+| `build_macos.py` (`PyInstaller==6.22.3`, `SUF-Studio-macOS-arm64.zip`) | **PASS**: `15,392,044 B`, SHA-256 `01064c9e9437ae0a06ea593814ec70804c0b9aafdd99ab4546acc412818872d9`, `codesign --verify --strict` exit 0, HTTP `200` en `/api/health`, `/api/bt/status`, `/api/audio/telemetry`, `/api/wifi-guard/validate-frame` (puerto `18766`) |
 | `node --check` (`app.js`, `input-monitor.js`) | **OK** |
 | `hygiene_check.py` | **PASSED** (`0 proprietary blobs or forbidden binaries in source tree`) |
 | `verify-manifest releases/v0.3.0-alpha/manifest.json` | **`valid: true`, `checked: 6`, `errors: []`** (`installation_allowed: false`, `hardware_certified: false`) |

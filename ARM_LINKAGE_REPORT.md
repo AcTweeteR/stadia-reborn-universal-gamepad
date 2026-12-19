@@ -11,16 +11,16 @@ Todos los ELF presentan los **5 símbolos raíz** esperados (`Reset_Handler`, `S
 
 | ELF | `text` | `data` | `bss` (`*`) | `dec` | `.bin` (bytes) | Delta vs `v0.2.0-alpha` | Alcanzables / Total fn | SHA-256 (`.bin`) |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| `suf-ram` | 52284 | 76 | 14296 | 66656 | 52720 | +29492 | 408 / 409 | `5d25f689d28c72a5900a4fa5121832ae875a664576889303da1dd5c54cb93438` |
-| `suf-xip` | 52540 | 76 | 14296 | 66912 | 54376 | +29492 | 408 / 409 | `3d92f7cf4f913c56640590ccebc1630f79c7dca409bb597ad5e00195296b8890` |
-| `suf-ram-integ` | 59620 | 76 | 14916 | 74612 | 60056 | +36828 | 481 / 489 | `6bdd978d18e9c3c040ae0431aaf4b21e73b05b40d1118cb195449b71f3188ca3` |
-| `suf-xip-integ` | 59876 | 76 | 14916 | 74868 | 61712 | +36828 | 481 / 489 | `c322d43d142281920ece3bdafc9ef0c2b0060dc20395542304cb45867b5aef84` |
+| `suf-ram` | 52712 | 76 | 13552 | 66340 | 53148 | +29920 | 412 / 413 | `df9d157e4a33cd7a50e863b46ae3b11fb998359911dc5a307ab0775e7b186525` |
+| `suf-xip` | 52968 | 76 | 13552 | 66596 | 54804 | +29920 | 412 / 413 | `65435e0752228d24f2c9745db2d2cbf8d6a38c914e7d60a237c20c57e9b2dfb8` |
+| `suf-ram-integ` | 60048 | 76 | 14212 | 74336 | 60484 | +37256 | 485 / 493 | `729fbfa82de53583837cb1031aa37a666acd414f8a54d86d5a1fb89097e96848` |
+| `suf-xip-integ` | 60304 | 76 | 14212 | 74592 | 62140 | +37256 | 485 / 493 | `b02ca4f594f970c18225f086414044b4841e4a18ea567494826a1c1e609d5e60` |
 | `suf-ram-minimal` | 28244 | 76 | 5212 | 33532 | 28680 | +5452 | 235 / 239 | `283e9f4aae67ad98513203db4e70f2f8103a48a47fdd6a1a1b0deb71a8847969` |
 | `suf-xip-minimal` | 28500 | 76 | 5212 | 33788 | 30336 | +5452 | 235 / 239 | `47ead85fc6372a33ad7121fa1c153d87f7cc054d8f57c2086bd86d78dce4af01` |
 
 `(*)` `arm-none-eabi-size` suma `.bss` + `.ocram_dma` (`3584 B`) en la columna `bss`.  
 Línea base `v0.2.0-alpha` (`0433e0a`): `suf-ram.bin = 23228 B` (`11409678bc4ad903d8c6ff77ef5d8a91632f2f4e4ce0a9405bb40ad9e4c1fd25`), `suf-xip.bin = 24884 B` (`9dfeb76af639ee170835e76ccf264c138f986da354d901f4a4be36350ccdcc0a`).  
-`manifest.json` SHA-256: `7c0cd4ddc09de8eb90d0105a5a28dd0cbede220c9dc3830e77e5590fdbcb4910`.
+`manifest.json` SHA-256: `d55e2526337a1bdd3f917e5d76944a08983704ed62bf2d749216df49ccad1472`.
 
 ---
 
@@ -56,7 +56,7 @@ En las columnas *Enlazado* y *Alcanzable desde runtime* se indican las cifras ex
 | `uac_bridge` | Sí (default/integ) | Sí (`4` / `11`; `0` min) | Sí (`4` / `11`; `0` min) | Sí (`test_pcm_stream`, `test_audio_integration`) | No (`audio_hw_verified=false`, `CFG_TUD_AUDIO=0` default) | Bring-up SAI1/eDMA y prueba UAC2 en USB real |
 | `pcm_stream` | Sí (default/integ) | Sí (`3` / `6`; `0` min) | Sí (`3` / `6`; `0` min) | Sí (`test_pcm_stream`, `test_audio_integration`) | No (`audio_hw_verified=false`) | Medición de deriva reloj real SAI1 vs SOF |
 | `audio_runtime` | Sí (default/integ) | Sí (`7` / `15`; `0` min) | Sí (`7` / `15`; `0` min) | Sí (`test_audio_integration`, `test_runtime_integration`) | No (`audio_hw_verified=false`, `usb_audio_enable=0`) | Bring-up físico I2C1 + SAI1/eDMA + consentimiento en placa |
-| `sai_edma` | Sí (default/integ) | Sí (`4` / `4`; `0` min) | Sí (`4` / `4`; `0` min) | Sí (`test_audio_integration`, `test_runtime_integration`) | No (`audio_hw_verified=false`, ops TX/RX/cache `NULL`) | Implementar eDMA TCD + caché D-cache en `hal_rt1061.c` |
+| `sai_edma` | Sí (default/integ) | Sí (`5` / `5`; `0` min) | Sí (`5` / `5`; `0` min) | Sí (`test_audio_integration` 15/15, `test_runtime_integration`) | No (`audio_hw_verified=false`, ops TX/RX/cache `NULL`) | Implementar eDMA TCD + caché D-cache en `hal_rt1061.c` (`g_sai_dma_buffers` ya en `.ocram_dma`) |
 | `bt_protocol` | Sí (default/integ) | Sí (`12` / `12`; `0` min) | Sí (`12` / `12`; `0` min) | Sí (`host-test`, `test_hci`, `test_bt_session`) | No (`get_hcd=false -> NO_HCD`) | Provisión de blob HCD BCM43458F autorizado |
 | `hci_h4` | Sí (default/integ) | Sí (`2` / `2`; `0` min) | Sí (`2` / `2`; `0` min) | Sí (`test_hci`, `test_bt_session`) | No (`NO_HCD`) | Tráfico LPUART3 real con BCM43458F |
 | `hci_boot` | Sí (default/integ) | Sí (`7` / `7`; `0` min) | Sí (`7` / `7`; `0` min) | Sí (`test_hci`, `test_bt_session`) | No (`NO_HCD`) | Blob HCD local y validación de arranque BCM43458F |
@@ -66,8 +66,8 @@ En las columnas *Enlazado* y *Alcanzable desde runtime* se indican las cifras ex
 | `l2cap_classic` | Sí (default/integ) | Sí (`8` / `8`; `0` min) | Sí (`8` / `8`; `0` min) | Sí (`test_l2cap_classic`, `test_bt_session`) | No (`NO_HCD`) | Enlace L2CAP Classic real con host |
 | `sdp_classic` | Sí (default/integ) | Sí (`16` / `16`; `0` min) | Sí (`16` / `16`; `0` min) | Sí (`test_bt_classic_services`, `test_bt_session`) | No (`NO_HCD`) | Descubrimiento SDP real desde macOS/Linux/Switch |
 | `hid_classic` | Sí (default/integ) | Sí (`10` / `10`; `0` min) | Sí (`10` / `10`; `0` min) | Sí (`test_bt_classic_services`, `test_bt_session`) | No (`NO_HCD`) | Sesión HIDP Classic real |
-| `ble_crypto` | Sí (default/integ) | Sí (`8` / `8`; `0` min) | Sí (`8` / `8`; `0` min) | Sí (`test_ble_hogp`, `test_bt_session`) | No (`get_entropy=NULL`) | Driver TRNG hardware validado en RT1061 |
-| `ble_hogp` | Sí (default/integ) | Sí (`23` / `23`; `0` min) | Sí (`23` / `23`; `0` min) | Sí (`test_ble_hogp`, `test_bt_session`) | No (`NO_HCD`, `get_entropy=NULL`) | HCD BCM43458F + TRNG + prueba BLE con host/Tizen |
+| `ble_crypto` | Sí (default/integ) | Sí (`9` / `9`; `0` min) | Sí (`9` / `9`; `0` min) | Sí (`test_ble_hogp`, `test_bt_session`) | No (`get_entropy=NULL`) | Driver TRNG hardware validado en RT1061 |
+| `ble_hogp` | Sí (default/integ) | Sí (`24` / `24`; `0` min) | Sí (`24` / `24`; `0` min) | Sí (`test_ble_hogp`, `test_bt_session`) | No (`NO_HCD`, `get_entropy=NULL`) | HCD BCM43458F + TRNG + prueba BLE con host/Tizen (incl. `EDIV`/`Rand` determinista) |
 | `bt_runtime` | Sí (default/integ) | Sí (`28` / `28`; `0` min) | Sí (`28` / `28`; `0` min) | Sí (`test_bt_session`, `test_runtime_integration`) | No (`NO_HCD`, `get_entropy=NULL`, `nor_ops=NULL`) | HCD + TRNG + NOR persistente |
 | `power` | Sí (todas) | Sí (`9` / `9` fn) | Sí (`9` / `9`) | Sí (`host-test`, `test_runtime_integration`) | No (`installation_allowed=false`) | Pruebas reales LPI2C1/2 (`BQ2742X`/`BQ25601`/`LP5562`) y `STOP` |
 | `recovery` | Sí (todas) | Sí (`1` / `1` fn) | Sí (`1` / `1`) | Sí (`host-test`) | No (`installation_allowed=false`) | Validación de combos físicos y entrada ROM/SDP |
@@ -77,5 +77,5 @@ En las columnas *Enlazado* y *Alcanzable desde runtime* se indican las cifras ex
 | `usb_audio` | Sí (todas) | Sí (`1` / `14`; `1` min) | Sí (`1` / `14`; `1` min) | No (integrado solo en `usb_audio.c` / ELF) | No (`CFG_TUD_AUDIO=0` default, `audio_hw_verified=false`) | Bring-up USB UAC2 real en `integ` y revisión TinyUSB `audio_device.c:2673` |
 | `tud_xinput` | Sí (todas) | Sí (`9` / `9` fn) | Sí (`9` / `9`) | No (driver de clase TinyUSB MCU) | No (`installation_allowed=false`) | Enumeración XInput + MS OS 1.0 real en USB |
 | `audio_device` | Solo en `integ` (`CFG_TUD_AUDIO=1`) | No (`0` default/min) / Sí (`27` integ) | No (`0`) / Sí (`27` integ) | No (código TinyUSB 0.17.0 MCU) | No (`CFG_TUD_AUDIO=0` default, `audio_hw_verified=false`) | Pruebas isócronas reales EP `0x02`/`0x82`/`0x87` (`ERR050101`) |
-| `runtime` | Sí (todas) | Sí (`5` / `5` fn) | Sí (`5` / `5`) | Sí (`test_runtime_integration`, A–J + 10k soak) | No (`installation_allowed=false`) | Pruebas integrales sobre silicio RT1061 |
+| `runtime` | Sí (todas) | Sí (`6` / `6` fn) | Sí (`6` / `6`) | Sí (`test_runtime_integration`, A–J + 10k soak) | No (`installation_allowed=false`) | Pruebas integrales sobre silicio RT1061 |
 | `hal_rt1061` | Sí (todas) | Sí (`48` / `50` fn) | Sí (`48` / `50`) | Parcial (`uart_h4_io.c` probado en `test_uart_h4_io`; registros MMIO no simulados) | No (barreras `false`/`NULL` activas) | Bring-up de hardware RT1061 y habilitación controlada de drivers |

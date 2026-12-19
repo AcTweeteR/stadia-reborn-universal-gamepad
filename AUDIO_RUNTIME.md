@@ -21,7 +21,7 @@ Host USB ◄─► TinyUSB UAC2 (audio_device.c)
              ├──► uac_bridge.c  ◄──► pcm_stream.c (anillos 256 frames, sin DMA directo)
              │      (tokens monotónicos, medición SOF/frames cada 128..256 SOF)
              └──► sai_edma.c    ◄──► hal_rt1061.c (SAI1 + DMAMUX + eDMA, ping-pong 48 frames)
-                    │  buffers tx_buf[2][96] / rx_buf[2][48] alineados a 32 B (.ocram_dma)
+                    │  g_sai_dma_buffers (576 B, 32 B aligned en .ocram_dma @ 0x20200060; suf_sai_edma_t = 48 B ARM)
                     ▼
           LPI2C1: WM8904 (0x1A) + TS3A227E (0x3B, debounce 50 ms)
 ```

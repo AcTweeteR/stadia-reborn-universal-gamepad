@@ -9,8 +9,8 @@ La sesión de simulación usa una señal sintética explícitamente etiquetada y
 | Separación de orígenes, selección, lecturas numéricas, desconexión, ocultación y acceso denegado | PASS_SIMULATED. Fixture independiente de la API Gamepad con Node.js |
 | Navegación, renderizado, cambio ES/EN y parada al cambiar de pestaña | PASS_AUTOMATED en Chrome, Studio servido en macOS arm64, modo simulación |
 | Entradas físicas del Stadia y mapeo de Assistant/Capture | BLOCKED_HARDWARE. Dependen también del SO y del navegador |
-| Paquete macOS arm64 portátil | PASS_AUTOMATED. Arranque desde ZIP extraído con firma ad hoc, Python incluido y pruebas HTTP en simulación. No notarizado |
-| Operaciones de hardware y asistente de instalación | PARTIAL. El monitor no cambia la disponibilidad del flasheador |
+| Paquete macOS arm64 portátil | PASS_AUTOMATED. `PyInstaller==6.22.3` (`SUF-Studio-macOS-arm64.zip`, `15,392,044` B, SHA-256 `01064c9e9437ae0a06ea593814ec70804c0b9aafdd99ab4546acc412818872d9`, `codesign --verify --strict` exit 0, incluye `stadiacast_proto.py`); smoke HTTP `200` en `/api/health`, `/api/bt/status`, `/api/audio/telemetry`, `/api/wifi-guard/validate-frame`. No notarizado |
+| Operaciones de hardware y asistente de instalación | PARTIAL. El monitor no cambia la disponibilidad del flasheador (`installation_allowed=false`) |
 
 Para repetir, ejecuta \`tools/.venv/bin/python -m pytest -q tests/tools/test_studio_input_monitor.py\` con Node.js. Después, ejecuta \`tools/.venv/bin/python tools/suf-studio/app.py --mock\` y abre **Entradas**, **Iniciar monitor**. La captura de la ejecución en Chrome acompaña la entrega con el nombre \`SUF-Studio-monitor-simulacion.png\`.
 
@@ -18,4 +18,4 @@ La exposición inicial de mandos puede requerir que se pulse un botón con la p�
 
 Para reconstruir el ZIP, instala las dependencias de tools/requirements-audit.txt y tools/suf-studio/requirements-package.txt en un entorno CPython 3.13 arm64. Ejecuta su intérprete con tools/suf-studio/build_macos.py y una ruta de salida nueva. El paquete se comprobó tras extraerlo en otra ruta, usando el lanzador de simulación con --no-browser. Devolvió la página, el JavaScript del monitor y la configuración, y rechazó un origen cruzado con 403. El ZIP no incluye libusb.
 
-Se reconstruyó el portable tras vincular la telemetría OEM a la serie. La comprobación de la entrega extraída verificó firma ad hoc, modo simulación, HTML, recurso del monitor, lectura de ajustes y rechazo de origen externo. La suma SHA-256 se entrega al lado del ZIP.
+En Wave 6 se actualizó `tools/suf-studio/web/app.js` con re-renderizado instantáneo ES/EN de `state.btStatus` (4 tarjetas de slot y botones) al llamar a `setLang`, y se reconstruyó y verificó el paquete portable macOS `arm64` (`PyInstaller==6.22.3`, `SUF-Studio-macOS-arm64.zip`, `15,392,044` B, SHA-256 `01064c9e9437ae0a06ea593814ec70804c0b9aafdd99ab4546acc412818872d9`, `codesign --verify --strict` OK y HTTP `200` en `/api/health`, `/api/bt/status`, `/api/audio/telemetry` y `/api/wifi-guard/validate-frame` en puerto `18766`; directorios temporales eliminados).

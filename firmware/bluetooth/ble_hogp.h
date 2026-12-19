@@ -183,12 +183,20 @@ size_t suf_ble_hogp_build_scan_rsp(const suf_ble_hogp_t *ble, uint8_t *out, size
 /* Accessors for Report Map verification / host integration. */
 const uint8_t *suf_ble_hogp_report_map(suf_profile_id_t profile, size_t *len_out);
 
-/* Looks up a bonded BLE LTK (addr_type == 1) for fast reconnect. */
+/* Derives deterministic BLE EDIV/Rand from LTK and peer address (no extra flash fields). */
+void suf_ble_hogp_derive_ediv_rand(
+    const uint8_t ltk[16],
+    const uint8_t peer_addr[6],
+    uint16_t *ediv_out,
+    uint8_t rand_out[8]);
+
+/* Looks up a bonded BLE LTK (addr_type == 1) matching peer_addr and derived (EDIV, Rand). */
 bool suf_ble_hogp_lookup_ltk(
     const suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT],
     const uint8_t peer_addr[6],
-    uint8_t ltk_out[16],
-    uint8_t *slot_idx_out);
+    uint16_t ediv,
+    const uint8_t rand[8],
+    uint8_t ltk_out[16]);
 
 #ifdef __cplusplus
 }

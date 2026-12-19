@@ -33,13 +33,21 @@ typedef struct {
     bool (*submit_rx)(void *ctx, uint8_t buf_idx, int16_t *mono_frames, size_t frames);
 } suf_sai_dma_ops_t;
 
+/* 192 B and 96 B per slot: exact multiples of 32-byte Cortex-M7 D-cache lines. */
+typedef struct {
+    SUF_DMA_ALIGN int16_t tx_buf[SUF_SAI_PING_PONG][SUF_SAI_BLOCK_FRAMES * 2u];
+    SUF_DMA_ALIGN int16_t rx_buf[SUF_SAI_PING_PONG][SUF_SAI_BLOCK_FRAMES];
+} suf_sai_dma_buffers_t;
+
 /* RT1061 SAI1 + DMAMUX + eDMA ping-pong transfer controller.
  * Run from one serialized context; completion callbacks may execute from the
  * foreground pump after ISR/DMA handoff. Completed frame counters advance only
- * in completion callbacks, never on submission. Place board instances in
- * .ocram_dma using SUF_DMA_SECTION when running on ARM targets. */
+ * in completion callbacks, never on submission. Place suf_sai_dma_buffers_t
+ * instances in .ocram_dma using SUF_DMA_SECTION and attach them via
+ * suf_sai_edma_attach_buffers() on ARM targets. */
 typedef struct {
     const suf_sai_dma_ops_t *ops;
+    suf_sai_dma_buffers_t *bufs;
     bool hw_verified;
     bool tx_running;
     bool rx_running;
@@ -50,16 +58,17 @@ typedef struct {
     uint32_t cache_cleans;
     uint32_t cache_invalidations;
     uint32_t rx_token[SUF_SAI_PING_PONG];
-    /* 192 B and 96 B per slot: exact multiples of 32-byte Cortex-M7 D-cache lines. */
-    SUF_DMA_ALIGN int16_t tx_buf[SUF_SAI_PING_PONG][SUF_SAI_BLOCK_FRAMES * 2u];
-    SUF_DMA_ALIGN int16_t rx_buf[SUF_SAI_PING_PONG][SUF_SAI_BLOCK_FRAMES];
     uint8_t next_tx_buf;
     uint8_t next_rx_buf;
     bool tx_busy[SUF_SAI_PING_PONG];
     bool rx_busy[SUF_SAI_PING_PONG];
+#if defined(SUF_HOST_TEST)
+    suf_sai_dma_buffers_t fallback_bufs;
+#endif
 } suf_sai_edma_t;
 
 void suf_sai_edma_init(suf_sai_edma_t *dma, const suf_sai_dma_ops_t *ops, bool hw_verified);
+void suf_sai_edma_attach_buffers(suf_sai_edma_t *dma, suf_sai_dma_buffers_t *bufs);
 bool suf_sai_edma_start(suf_sai_edma_t *dma, bool tx, bool rx);
 void suf_sai_edma_stop(suf_sai_edma_t *dma, bool tx, bool rx);
 bool suf_sai_edma_submit_tx(suf_sai_edma_t *dma, const suf_pcm_stereo_t *frames, size_t count);

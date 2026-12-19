@@ -21,29 +21,29 @@
       "target_slot": "app_a",
       "variant": "default",
       "path": "suf-xip.bin",
-      "size": 54376,
-      "sha256": "3d92f7cf4f913c56640590ccebc1630f79c7dca409bb597ad5e00195296b8890"
+      "size": 54804,
+      "sha256": "65435e0752228d24f2c9745db2d2cbf8d6a38c914e7d60a237c20c57e9b2dfb8"
     },
     {
       "target_slot": "dtcm_ram",
       "variant": "default",
       "path": "suf-ram.bin",
-      "size": 52720,
-      "sha256": "5d25f689d28c72a5900a4fa5121832ae875a664576889303da1dd5c54cb93438"
+      "size": 53148,
+      "sha256": "df9d157e4a33cd7a50e863b46ae3b11fb998359911dc5a307ab0775e7b186525"
     },
     {
       "target_slot": "app_a",
       "variant": "integration",
       "path": "suf-xip-integ.bin",
-      "size": 61712,
-      "sha256": "c322d43d142281920ece3bdafc9ef0c2b0060dc20395542304cb45867b5aef84"
+      "size": 62140,
+      "sha256": "b02ca4f594f970c18225f086414044b4841e4a18ea567494826a1c1e609d5e60"
     },
     {
       "target_slot": "dtcm_ram",
       "variant": "integration",
       "path": "suf-ram-integ.bin",
-      "size": 60056,
-      "sha256": "6bdd978d18e9c3c040ae0431aaf4b21e73b05b40d1118cb195449b71f3188ca3"
+      "size": 60484,
+      "sha256": "729fbfa82de53583837cb1031aa37a666acd414f8a54d86d5a1fb89097e96848"
     },
     {
       "target_slot": "app_a",

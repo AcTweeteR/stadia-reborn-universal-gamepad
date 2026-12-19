@@ -967,13 +967,15 @@ void suf_ble_hogp_on_encryption_change(suf_ble_hogp_t *ble, bool encrypted) {
         uint8_t enc_info[17];
         uint8_t master_id[11];
         if (ble->entropy_cb == NULL ||
-            !ble->entropy_cb(ble->entropy_ctx, enc_info + 1u, 16u) ||
-            !ble->entropy_cb(ble->entropy_ctx, master_id + 1u, 10u)) {
+            !ble->entropy_cb(ble->entropy_ctx, enc_info + 1u, 16u)) {
             (void)smp_send_failed(ble, SUF_SMP_ERR_NOT_SUPPORTED);
             return;
         }
+        uint16_t ediv = 0u;
+        suf_ble_hogp_derive_ediv_rand(enc_info + 1u, ble->peer_addr, &ediv, master_id + 3u);
         enc_info[0] = SUF_SMP_ENCRYPTION_INFO;
         master_id[0] = SUF_SMP_MASTER_IDENT;
+        suf_write_le16(master_id + 1u, ediv);
         (void)smp_send(ble, enc_info, sizeof(enc_info));
         (void)smp_send(ble, master_id, sizeof(master_id));
 
@@ -987,6 +989,7 @@ void suf_ble_hogp_on_encryption_change(suf_ble_hogp_t *ble, bool encrypted) {
                 enc_info + 1u,
                 (suf_profile_id_t)ble->profile);
         }
+        suf_ble_secure_zero(&ediv, sizeof(ediv));
         suf_ble_secure_zero(enc_info, sizeof(enc_info));
         suf_ble_secure_zero(master_id, sizeof(master_id));
         ble->smp_state = (uint8_t)SUF_SMP_BONDED;
@@ -1168,24 +1171,55 @@ size_t suf_ble_hogp_build_scan_rsp(const suf_ble_hogp_t *ble, uint8_t *out, size
     return total;
 }
 
+void suf_ble_hogp_derive_ediv_rand(
+    const uint8_t ltk[16],
+    const uint8_t peer_addr[6],
+    uint16_t *ediv_out,
+    uint8_t rand_out[8]) {
+    if (ltk == NULL || peer_addr == NULL) {
+        return;
+    }
+    uint8_t block[16] = {
+        'S', 'U', 'F', 'B', 'L', 'E', 'I', 'D',
+        0u, 0u,
+        peer_addr[0], peer_addr[1], peer_addr[2],
+        peer_addr[3], peer_addr[4], peer_addr[5]
+    };
+    uint8_t out[16];
+    suf_smp_e(ltk, block, out);
+    if (ediv_out != NULL) {
+        *ediv_out = suf_read_le16(out);
+    }
+    if (rand_out != NULL) {
+        suf_memcpy(rand_out, out + 2u, 8u);
+    }
+    suf_ble_secure_zero(out, sizeof(out));
+}
+
 bool suf_ble_hogp_lookup_ltk(
     const suf_bt_host_slot_t slots[SUF_BT_SLOT_COUNT],
     const uint8_t peer_addr[6],
-    uint8_t ltk_out[16],
-    uint8_t *slot_idx_out) {
-    if (slots == NULL || peer_addr == NULL) {
+    uint16_t ediv,
+    const uint8_t rand[8],
+    uint8_t ltk_out[16]) {
+    if (slots == NULL || peer_addr == NULL || rand == NULL) {
         return false;
     }
     for (uint8_t i = 0u; i < SUF_BT_SLOT_COUNT; i++) {
         if (slots[i].valid && slots[i].addr_type == 1u &&
             suf_memcmp(slots[i].bd_addr, peer_addr, 6u) == 0) {
-            if (ltk_out != NULL) {
-                suf_memcpy(ltk_out, slots[i].link_key, 16u);
+            uint16_t exp_ediv = 0u;
+            uint8_t exp_rand[8];
+            suf_ble_hogp_derive_ediv_rand(slots[i].link_key, peer_addr, &exp_ediv, exp_rand);
+            bool match = (ediv == exp_ediv) && suf_ble_ct_equal(rand, exp_rand, 8u);
+            suf_ble_secure_zero(&exp_ediv, sizeof(exp_ediv));
+            suf_ble_secure_zero(exp_rand, sizeof(exp_rand));
+            if (match) {
+                if (ltk_out != NULL) {
+                    suf_memcpy(ltk_out, slots[i].link_key, 16u);
+                }
+                return true;
             }
-            if (slot_idx_out != NULL) {
-                *slot_idx_out = i;
-            }
-            return true;
         }
     }
     return false;

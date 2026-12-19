@@ -99,6 +99,7 @@ typedef struct {
 } suf_runtime_t;
 
 bool suf_runtime_init(suf_runtime_t *rt, const suf_board_ops_t *board);
+void suf_runtime_attach_sai_dma_buffers(suf_runtime_t *rt, suf_sai_dma_buffers_t *bufs);
 void suf_runtime_tick(suf_runtime_t *rt);
 void suf_runtime_sync_vendor(suf_runtime_t *rt);
 

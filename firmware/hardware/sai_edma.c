@@ -8,10 +8,33 @@ void suf_sai_edma_init(suf_sai_edma_t *dma, const suf_sai_dma_ops_t *ops, bool h
     suf_memset(dma, 0u, sizeof(*dma));
     dma->ops = ops;
     dma->hw_verified = hw_verified;
+#if defined(SUF_HOST_TEST)
+    dma->bufs = &dma->fallback_bufs;
+#else
+    dma->bufs = NULL;
+#endif
+}
+
+void suf_sai_edma_attach_buffers(suf_sai_edma_t *dma, suf_sai_dma_buffers_t *bufs) {
+    if (dma == NULL || dma->tx_running || dma->rx_running) {
+        return;
+    }
+    dma->next_tx_buf = 0u;
+    dma->next_rx_buf = 0u;
+    dma->tx_busy[0] = false;
+    dma->tx_busy[1] = false;
+    dma->rx_busy[0] = false;
+    dma->rx_busy[1] = false;
+    dma->rx_token[0] = 0u;
+    dma->rx_token[1] = 0u;
+    dma->bufs = bufs;
+    if (bufs != NULL) {
+        suf_memset(bufs, 0u, sizeof(*bufs));
+    }
 }
 
 bool suf_sai_edma_start(suf_sai_edma_t *dma, bool tx, bool rx) {
-    if (dma == NULL || !dma->hw_verified || dma->ops == NULL || dma->fault) {
+    if (dma == NULL || !dma->hw_verified || dma->ops == NULL || dma->bufs == NULL || dma->fault) {
         return false;
     }
     bool start_tx = tx && !dma->tx_running;
@@ -49,7 +72,9 @@ void suf_sai_edma_stop(suf_sai_edma_t *dma, bool tx, bool rx) {
         dma->next_tx_buf = 0u;
         dma->tx_busy[0] = false;
         dma->tx_busy[1] = false;
-        suf_memset(dma->tx_buf, 0u, sizeof(dma->tx_buf));
+        if (dma->bufs != NULL) {
+            suf_memset(dma->bufs->tx_buf, 0u, sizeof(dma->bufs->tx_buf));
+        }
     }
     if (rx) {
         dma->rx_running = false;
@@ -58,7 +83,9 @@ void suf_sai_edma_stop(suf_sai_edma_t *dma, bool tx, bool rx) {
         dma->rx_busy[1] = false;
         dma->rx_token[0] = 0u;
         dma->rx_token[1] = 0u;
-        suf_memset(dma->rx_buf, 0u, sizeof(dma->rx_buf));
+        if (dma->bufs != NULL) {
+            suf_memset(dma->bufs->rx_buf, 0u, sizeof(dma->bufs->rx_buf));
+        }
     }
 }
 
@@ -67,7 +94,7 @@ bool suf_sai_edma_submit_tx(suf_sai_edma_t *dma, const suf_pcm_stereo_t *frames,
         return false;
     }
     if (!dma->hw_verified || !dma->tx_running || dma->fault ||
-        dma->ops == NULL || dma->ops->submit_tx == NULL) {
+        dma->ops == NULL || dma->ops->submit_tx == NULL || dma->bufs == NULL) {
         return false;
     }
     uint8_t idx = dma->next_tx_buf;
@@ -75,14 +102,14 @@ bool suf_sai_edma_submit_tx(suf_sai_edma_t *dma, const suf_pcm_stereo_t *frames,
         return false;
     }
     for (size_t i = 0u; i < count; i++) {
-        dma->tx_buf[idx][2u * i] = frames[i].left;
-        dma->tx_buf[idx][2u * i + 1u] = frames[i].right;
+        dma->bufs->tx_buf[idx][2u * i] = frames[i].left;
+        dma->bufs->tx_buf[idx][2u * i + 1u] = frames[i].right;
     }
     if (dma->ops->clean_dcache != NULL) {
-        dma->ops->clean_dcache(dma->ops->ctx, dma->tx_buf[idx], count * 2u * sizeof(int16_t));
+        dma->ops->clean_dcache(dma->ops->ctx, dma->bufs->tx_buf[idx], count * 2u * sizeof(int16_t));
         dma->cache_cleans++;
     }
-    if (!dma->ops->submit_tx(dma->ops->ctx, idx, dma->tx_buf[idx], count)) {
+    if (!dma->ops->submit_tx(dma->ops->ctx, idx, dma->bufs->tx_buf[idx], count)) {
         return false;
     }
     dma->tx_busy[idx] = true;
@@ -95,7 +122,7 @@ bool suf_sai_edma_submit_rx(suf_sai_edma_t *dma, uint32_t token) {
         return false;
     }
     if (!dma->hw_verified || !dma->rx_running || dma->fault ||
-        dma->ops == NULL || dma->ops->submit_rx == NULL) {
+        dma->ops == NULL || dma->ops->submit_rx == NULL || dma->bufs == NULL) {
         return false;
     }
     uint8_t idx = dma->next_rx_buf;
@@ -104,7 +131,7 @@ bool suf_sai_edma_submit_rx(suf_sai_edma_t *dma, uint32_t token) {
     }
     /* Do not write rx_buf before DMA without cleaning D-cache; leave prior zeroed state. */
     dma->rx_token[idx] = token;
-    if (!dma->ops->submit_rx(dma->ops->ctx, idx, dma->rx_buf[idx], SUF_SAI_BLOCK_FRAMES)) {
+    if (!dma->ops->submit_rx(dma->ops->ctx, idx, dma->bufs->rx_buf[idx], SUF_SAI_BLOCK_FRAMES)) {
         dma->rx_token[idx] = 0u;
         return false;
     }
@@ -126,15 +153,15 @@ void suf_sai_edma_on_tx_done(suf_sai_edma_t *dma, uint8_t buf_idx, size_t actual
 
 size_t suf_sai_edma_on_rx_done(suf_sai_edma_t *dma, uint8_t buf_idx, uint32_t active_token,
                                size_t actual_frames, int16_t *out_frames, uint32_t *out_token) {
-    if (dma == NULL || buf_idx >= SUF_SAI_PING_PONG) {
-        return 0u;
-    }
     if (out_token != NULL) {
         *out_token = 0u;
     }
+    if (dma == NULL || dma->bufs == NULL || buf_idx >= SUF_SAI_PING_PONG) {
+        return 0u;
+    }
     if (dma->ops != NULL && dma->ops->invalidate_dcache != NULL) {
-        dma->ops->invalidate_dcache(dma->ops->ctx, dma->rx_buf[buf_idx],
-                                    sizeof(dma->rx_buf[buf_idx]));
+        dma->ops->invalidate_dcache(dma->ops->ctx, dma->bufs->rx_buf[buf_idx],
+                                    sizeof(dma->bufs->rx_buf[buf_idx]));
         dma->cache_invalidations++;
     }
     uint32_t token = dma->rx_token[buf_idx];
@@ -143,7 +170,7 @@ size_t suf_sai_edma_on_rx_done(suf_sai_edma_t *dma, uint8_t buf_idx, uint32_t ac
     dma->rx_token[buf_idx] = 0u;
 
     if (!was_busy || token == 0u || token != active_token) {
-        suf_memset(dma->rx_buf[buf_idx], 0u, sizeof(dma->rx_buf[buf_idx]));
+        suf_memset(dma->bufs->rx_buf[buf_idx], 0u, sizeof(dma->bufs->rx_buf[buf_idx]));
         dma->stale_rx_discarded++;
         return 0u;
     }
@@ -151,12 +178,12 @@ size_t suf_sai_edma_on_rx_done(suf_sai_edma_t *dma, uint8_t buf_idx, uint32_t ac
         actual_frames = SUF_SAI_BLOCK_FRAMES;
     }
     if (out_frames != NULL && actual_frames > 0u) {
-        suf_memcpy(out_frames, dma->rx_buf[buf_idx], actual_frames * sizeof(int16_t));
+        suf_memcpy(out_frames, dma->bufs->rx_buf[buf_idx], actual_frames * sizeof(int16_t));
     }
     if (out_token != NULL) {
         *out_token = token;
     }
-    suf_memset(dma->rx_buf[buf_idx], 0u, sizeof(dma->rx_buf[buf_idx]));
+    suf_memset(dma->bufs->rx_buf[buf_idx], 0u, sizeof(dma->bufs->rx_buf[buf_idx]));
     dma->completed_rx_frames += (uint32_t)actual_frames;
     return actual_frames;
 }

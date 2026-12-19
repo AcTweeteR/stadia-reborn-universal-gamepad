@@ -930,13 +930,20 @@ static void test_scenario_c_ble_xbox_bond_reconnect(void) {
     }
     assert(saw_in && saw_bat);
 
-    /* Disconnect and reconnect using bonded LTK. */
+    /* Disconnect and reconnect using bonded LTK with derived (EDIV, Rand). */
     emit_disconnect(&rt, &b, handle);
     assert(rt.bt_rt.state == SUF_BT_STATE_READY);
     b.radio.last_ltk_op = 0u;
     memset(b.radio.last_ltk_reply, 0, 16u);
     connect_le(&rt, &b, handle, peer);
-    sim_emit_event(&b.radio, 0x3Eu, ltk_req, sizeof(ltk_req));
+    uint16_t bond_ediv = 0u;
+    uint8_t bond_rand[8] = {0};
+    suf_ble_hogp_derive_ediv_rand(saved_ltk, peer, &bond_ediv, bond_rand);
+    uint8_t bond_ltk_req[13] = { 0x05u };
+    suf_write_le16(bond_ltk_req + 1u, handle);
+    memcpy(bond_ltk_req + 3u, bond_rand, 8u);
+    suf_write_le16(bond_ltk_req + 11u, bond_ediv);
+    sim_emit_event(&b.radio, 0x3Eu, bond_ltk_req, sizeof(bond_ltk_req));
     step_ms(&rt, &b, 1u);
     assert(b.radio.last_ltk_op == SUF_HCI_OP_LE_LTK_RPLY);
     assert(memcmp(b.radio.last_ltk_reply, saved_ltk, 16u) == 0);
