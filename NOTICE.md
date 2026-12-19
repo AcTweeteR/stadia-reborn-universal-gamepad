@@ -64,3 +64,5 @@ El código de los siguientes proyectos **NO** se copia ni se incorpora en SUF (s
   - `libxsm3` (`LGPL-2.1`) en `joypad-ai/joypad-os`.
 - **Sin archivo `LICENSE` (*All Rights Reserved* por defecto):**
   - `erikb-lab/stadiacast-esp32`, `TommyLiu06/Stadia-Xbox-Firmware`, `Lodolala/Stadia-Xbox-Firmware`, `YUYEYU1412/Stadia-Xbox-Firmware`, `luannanxian/stadia-v23-recovered`, `ccdyx-001/stadia-hub`, `ChristopherKlay/stadiacontroller`, `hazrpg/stadia-flasher`, `Scyne/stadiaRawBtFw`, `4c304af/stadia-controller-reverse-engineering`.
+
+TinyUSB 0.17.0 (MIT): cambio local en third_party/tinyusb/src/class/audio/audio_device.c, búsqueda por descriptor de interfaz actual y validación de longitud. Véase VALIDACION_LOCAL.md.

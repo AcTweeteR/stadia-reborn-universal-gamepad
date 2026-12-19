@@ -1,3 +1,10 @@
+## Actualización posterior a b4bc084 — no instalar
+
+El estado de v0.3.0-alpha que sigue es histórico. Véase [validación local](VALIDACION_LOCAL.md).
+Se corrigió la búsqueda de interfaces TinyUSB, el bombeo por SOF y el rearme RX.
+La caché ya tiene callbacks en integración. Faltan transferencias físicas SAI/eDMA,
+inicialización y comprobación TRNG, placa y radio reales, NOR, PWM, Wi-Fi y recuperación.
+
 # Trabajo pendiente y estado tras `v0.3.0-alpha`
 
 En `v0.3.0-alpha` (`installation_allowed=false`, `hardware_certified=false`) la pila software principal queda implementada y verificada en simulación/host y compilación cruzada ARM (`arm_linkage_audit.py --check`: `PASS`). El trabajo restante se concentra en la habilitación física sobre placa real (`B-001` / `B-002`) y brechas de seguridad/radio específicas.
