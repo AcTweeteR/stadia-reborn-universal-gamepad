@@ -194,3 +194,27 @@ def test_private_hcd_provider_rejects_mismatches():
             private_hcd.provider(data, hashlib.sha256(data).hexdigest())
     with pytest.raises(ValueError):
         private_hcd.provider(raw, "0" * 64)
+
+
+def test_release_guard_archive_and_header(tmp_path):
+    import json
+    import hashlib
+    import package_release as release
+    import pytest
+    with pytest.raises(ValueError, match="header"):
+        release.build_release("99.9.9-alpha")
+    artifact = tmp_path / "test.bin"
+    artifact.write_bytes(b"fixture")
+    sources = [(artifact, "test.bin", "", "")]
+    folder = tmp_path / "releases" / "v0.5.0-alpha"
+    folder.mkdir(parents=True)
+    metadata = dict(version="0.5.0-alpha", created_at="2026-12-19T13:00:00Z",
+                    installation_allowed=False, hardware_certified=False,
+                    artifacts=[dict(path="test.bin", sha256=hashlib.sha256(b"fixture").hexdigest())])
+    target = folder / "manifest.json"
+    target.write_text(json.dumps(metadata))
+    assert release.release_date(tmp_path, "0.5.0-alpha", sources) == metadata["created_at"]
+    artifact.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="preserved"):
+        release.release_date(tmp_path, "0.5.0-alpha", sources)
+    assert json.loads(target.read_text()) == metadata

@@ -7,6 +7,7 @@ SUF sources + MIT TinyUSB (zero Google/Broadcom blobs, zero GPL-3.0 binaries).
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import importlib.util
 import shutil
@@ -35,9 +36,32 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def release_date(root: Path, version: str, sources) -> str:
+    """Get the firmware timestamp from Git, or reproduce an unmodified source archive."""
+    if (root / ".git").exists():
+        return subprocess.check_output(
+            ["git", "log", "-1", "--format=%cI", "--", "firmware", "third_party/tinyusb"],
+            cwd=root, text=True).strip()
+    path = root / "releases" / f"v{version}" / "manifest.json"
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    actual = {name: sha256_file(src) for src, name, _, _ in sources}
+    expected = {a["path"]: a["sha256"] for a in previous["artifacts"]}
+    if (previous.get("version") != version or actual != expected or not previous.get("created_at")
+            or previous.get("installation_allowed") is not False
+            or previous.get("hardware_certified") is not False):
+        raise ValueError("The rebuilt archive differs from its manifest. Original files preserved.")
+    return previous["created_at"]
+
+
 def build_release(version: str = "0.5.0-alpha") -> Path:
     if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+-alpha(?:[.]audit[0-9]+)?", version):
         raise ValueError("Use an experimental audit identifier")
+
+    header = (ROOT / "firmware/core/suf_types.h").read_text()
+    components = [int(re.search(rf"^#define SUF_FW_VERSION_{k} +([0-9]+)u$", header, re.M)[1])
+                  for k in ("MAJOR", "MINOR", "PATCH")]
+    if version.split("-")[0] != ".".join(map(str, components)):
+        raise ValueError("Release version disagrees with the firmware header")
 
     subprocess.run(
         ["make", "-B", "-C", str(ROOT / "firmware"), "all", "integ", "minimal", "verify-layout"],
@@ -61,6 +85,7 @@ def build_release(version: str = "0.5.0-alpha") -> Path:
         (ROOT / "firmware/build/suf-ram-minimal.bin", "suf-ram-minimal.bin", "dtcm_ram", "minimal_usb"),
     ]
 
+    timestamp = release_date(ROOT, version, artifacts_src)
     manifest_entries = []
     sha_lines = []
     for src, name, slot, variant in artifacts_src:
@@ -75,9 +100,7 @@ def build_release(version: str = "0.5.0-alpha") -> Path:
         artifacts=manifest_entries,
         version=version,
     )
-    manifest["created_at"] = subprocess.check_output(
-        ["git", "log", "-1", "--format=%cI", "--", "firmware", "third_party/tinyusb"],
-        cwd=ROOT, text=True).strip()
+    manifest["created_at"] = timestamp
     manifest["installation_allowed"] = False
     manifest["release_channel"] = "alpha"
     manifest["hardware_certified"] = False
