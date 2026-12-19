@@ -16,7 +16,7 @@ void suf_sai_edma_init(suf_sai_edma_t *dma, const suf_sai_dma_ops_t *ops, bool h
 }
 
 void suf_sai_edma_attach_buffers(suf_sai_edma_t *dma, suf_sai_dma_buffers_t *bufs) {
-    if (dma == NULL || dma->tx_running || dma->rx_running) {
+    if (dma == NULL || dma->fault || dma->tx_running || dma->rx_running) {
         return;
     }
     dma->next_tx_buf = 0u;
@@ -69,7 +69,15 @@ void suf_sai_edma_stop(suf_sai_edma_t *dma, bool tx, bool rx) {
     bool stop_tx = tx && dma->tx_running;
     bool stop_rx = rx && dma->rx_running;
     if ((stop_tx || stop_rx) && dma->ops != NULL && dma->ops->stop != NULL) {
-        dma->ops->stop(dma->ops->ctx, stop_tx, stop_rx);
+        if (!dma->ops->stop(dma->ops->ctx, stop_tx, stop_rx)) {
+            /* The peripheral may still own the memory. Never wipe or rearm
+             * a slot with unresolved ownership. Quarantine until reset. */
+            dma->fault = true;
+            if (stop_tx) dma->tx_running = false;
+            if (stop_rx) dma->rx_running = false;
+            dma->bufs = NULL;
+            return;
+        }
     }
     if (tx) {
         dma->tx_running = false;

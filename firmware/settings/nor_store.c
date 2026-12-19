@@ -23,7 +23,7 @@ static bool identity_matches(suf_nor_store_t *nor) {
 
 static bool read_record(void *ctx, unsigned slot, uint8_t *data) {
     suf_nor_store_t *nor = ctx;
-    return slot < 2 && identity_matches(nor) &&
+    return slot < 2 && data && identity_matches(nor) &&
         nor->ops.read(nor->ops.ctx, nor->slots[slot], data, SUF_RECORD_SIZE);
 }
 
@@ -37,12 +37,12 @@ static bool program_record(void *ctx, unsigned slot, size_t offset, const uint8_
     suf_nor_store_t *nor = ctx;
     if (slot >= 2 || !data || !length || offset >= SUF_RECORD_SIZE ||
         length > SUF_RECORD_SIZE - offset || offset % nor->geometry.program_unit ||
-        length % nor->geometry.program_unit || !identity_matches(nor)) return false;
+        length % nor->geometry.program_unit) return false;
     uint32_t address = nor->slots[slot] + (uint32_t)offset;
     while (length) {
         size_t chunk = nor->geometry.page_size - address % nor->geometry.page_size;
         if (chunk > length) chunk = length;
-        if (!nor->ops.program_page(nor->ops.ctx, address, data, chunk)) return false;
+        if (!identity_matches(nor) || !nor->ops.program_page(nor->ops.ctx, address, data, chunk)) return false;
         address += (uint32_t)chunk;
         data += chunk;
         length -= chunk;
@@ -57,6 +57,7 @@ bool suf_nor_store_open(suf_nor_store_t *nor, const suf_nor_ops_t *ops, const su
         !ops->program_page || !policy->protected_ranges || !policy->protected_count) return false;
     suf_nor_geometry_t geometry;
     if (!ops->identify(ops->ctx, &geometry) || !geometry.jedec_id ||
+        (geometry.jedec_id & 0xFFFFFFu) == 0xFFFFFFu ||
         !same_geometry(&geometry, &policy->expected) ||
         geometry.erase_size < SUF_RECORD_SIZE || !geometry.page_size ||
         !geometry.program_unit || !geometry.programs_per_page ||

@@ -344,6 +344,14 @@ void suf_runtime_tick(suf_runtime_t *rt) {
     rt->last_1ms = now_ms;
     rt->vendor.uptime_ms = now_ms;
 
+#if !defined(SUF_BUILD_MINIMAL_USB)
+    if (board->audio_hw_verified && board->poll_audio &&
+        rt->audio_rt.rt_state != SUF_AUDIO_STATE_FAULT &&
+        !board->poll_audio(board->ctx, &rt->audio_rt, now_ms)) {
+        suf_audio_runtime_transport_error(&rt->audio_rt);
+        rt->fault_mask |= SUF_FAULT_AUDIO;
+    }
+#endif
     if (board->usb_task != NULL) {
         board->usb_task(board->ctx, &rt->usb, now_ms);
     }

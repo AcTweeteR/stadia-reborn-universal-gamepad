@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 #define SUF_FW_VERSION_MAJOR 0u
-#define SUF_FW_VERSION_MINOR 3u
+#define SUF_FW_VERSION_MINOR 4u
 #define SUF_FW_VERSION_PATCH 0u
 #define SUF_SETTINGS_MAGIC   0x53554631u /* "SUF1" */
 #define SUF_SETTINGS_VERSION 2u

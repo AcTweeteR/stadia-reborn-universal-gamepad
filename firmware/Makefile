@@ -60,7 +60,7 @@ MCU_BASE_SRCS := \
 	core/startup.c \
 	core/main.c
 
-MCU_SRCS         := $(FULL_SRCS) $(MCU_BASE_SRCS)
+MCU_SRCS         := $(FULL_SRCS) $(MCU_BASE_SRCS) hardware/rt_audio_dma.c
 MINIMAL_MCU_SRCS := $(CORE_SRCS) core/runtime.c $(MCU_BASE_SRCS)
 
 TUSB_SRCS := \
@@ -193,7 +193,15 @@ uac-test:
 	$(HOST_CC) -std=c11 -O2 -ffunction-sections -fdata-sections -DSUF_HOST_TEST -DSUF_BUILD_INTEGRATION -Iusb -isystem $(TUSB_DIR) $(HOST_GC) $(CORE_SRCS) audio/audio_runtime.c hardware/sai_edma.c usb/usb_audio.c ../tests/firmware/test_usb_callbacks.c -o $(BUILD)/test_usb_callbacks
 	$(BUILD)/test_usb_callbacks
 
-audit-test: uac-test trng-test
+audit-test: uac-test trng-test dma-test
+
+.PHONY: dma-test
+dma-test:
+	@mkdir -p $(BUILD)
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all hardware/rt_audio_dma.c ../tests/firmware/test_rt_audio_dma.c -o $(BUILD)/test_rt_dma
+	$(BUILD)/test_rt_dma
+
+audit-test:
 	@mkdir -p $(BUILD)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_journal.c -o $(BUILD)/test_journal
 	$(BUILD)/test_journal

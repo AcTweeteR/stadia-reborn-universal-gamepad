@@ -6,7 +6,7 @@
 
 static suf_nor_geometry_t chip = {0xef4018, 4096, 1024, 64, 4, 2};
 static uint8_t flash[4096];
-static unsigned writes;
+static unsigned writes, change_id_after;
 static bool identify(void *ctx, suf_nor_geometry_t *out) {
     (void)ctx;
     *out = chip;
@@ -28,7 +28,7 @@ static bool program(void *ctx, uint32_t address, const uint8_t *data, size_t len
     (void)ctx;
     assert(address >= 1024 && address + length <= 3072 && address % 4 == 0);
     assert(length % 4 == 0 && address / 64 == (address + length - 1) / 64);
-    ++writes;
+    if (++writes == change_id_after) ++chip.jedec_id;
     for (size_t i = 0; i < length; ++i) flash[address+i] &= data[i];
     return true;
 }
@@ -80,6 +80,13 @@ int main(void) {
     assert(!suf_store_save(&nor.store, &s) && writes == 5);
     --chip.jedec_id;
     assert(suf_store_load(&nor.store, &loaded) && loaded.axis_invert_mask == 10);
+    change_id_after = writes + 1u;
+    assert(!suf_store_save(&nor.store, &s) && writes == change_id_after);
+    --chip.jedec_id;
+    assert(suf_store_load(&nor.store, &loaded) && loaded.axis_invert_mask == 10);
+    chip.jedec_id = 0xffffffu;
+    policy.expected = chip;
+    assert(!suf_nor_store_open(&nor, &ops, &policy));
     for (size_t n = 0; n < 1024; ++n)
         assert(flash[n] == 255 && flash[3072+n] == 255);
 }

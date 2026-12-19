@@ -2,6 +2,7 @@
 #include "hal_rt1061.h"
 #include "uart_h4_io.h"
 #include "trng_init.h"
+#include "rt_audio_dma.h"
 #include "fsl_device_registers.h"
 
 extern uint32_t __ocram_dma_start__;
@@ -513,6 +514,9 @@ bool hal_bt_reset_with_cts_strap(void) {
 /* -------- SAI1 48 kHz 16-bit I2S TX/RX init -------- */
 void hal_sai1_init_48k_16bit(void) {
     iomux_cfg(RT_MUX_GPIO_AD_B1_09, 3u, RT_PAD_OUT_STD); /* MCLK */
+    iomux_cfg(0x401F812cu, 3u, RT_PAD_OUT_STD); /* AD_B1_12: SAI1 RX_DATA00 */
+    SUF_REG32(0x401F8594u) = 1u;
+    SUF_REG32(0x401F85acu) = 1u; /* TX_SYNC daisy */
     iomux_cfg(RT_MUX_GPIO_AD_B1_13, 3u, RT_PAD_OUT_STD); /* TX_DATA00 */
     iomux_cfg(RT_MUX_GPIO_AD_B1_14, 3u, RT_PAD_OUT_STD); /* TX_BCLK */
     iomux_cfg(RT_MUX_GPIO_AD_B1_15, 3u, RT_PAD_OUT_STD); /* TX_SYNC */
@@ -526,7 +530,7 @@ void hal_sai1_init_48k_16bit(void) {
     RT_SAI1_RCSR = 0u;
 
     RT_SAI1_TCR1 = 4u; /* FIFO watermark */
-    RT_SAI1_TCR2 = (1u << 26) | (1u << 25) | (1u << 24); /* MSEL=1, BCP=1, BCD=1 (master BCLK) */
+    RT_SAI1_TCR2 = 3u | (1u << 26) | (1u << 25) | (1u << 24); /* MSEL=1, BCP=1, BCD=1 (master BCLK) */
     RT_SAI1_TCR3 = (1u << 16); /* TCE ch0 */
     RT_SAI1_TCR4 = (1u << 16) | (15u << 8) | (1u << 4) | (1u << 3) | (1u << 1) | (1u << 0); /* FRSZ=2, SYWD=16, MF, FSE, FSP, FSD */
     RT_SAI1_TCR5 = (15u << 24) | (15u << 16) | (15u << 8); /* WNW=16, W0W=16, FBT=15 */
@@ -537,7 +541,7 @@ void hal_sai1_init_48k_16bit(void) {
     RT_SAI1_RCR3 = (1u << 16); /* RCE ch0 */
     RT_SAI1_RCR4 = (1u << 16) | (15u << 8) | (1u << 4) | (1u << 3) | (1u << 1);
     RT_SAI1_RCR5 = (15u << 24) | (15u << 16) | (15u << 8);
-    RT_SAI1_RMR = 0u;
+    RT_SAI1_RMR = 2u; /* Receive first I2S slot only. */
 }
 
 /* -------- Power / Sleep / PMIC_KILL / Reboot -------- */
@@ -691,22 +695,92 @@ __attribute__((weak)) bool hal_bt_get_hcd_weak(
 }
 
 #if defined(SUF_BUILD_INTEGRATION) && !defined(SUF_BUILD_MINIMAL_USB)
+/* Integration backend, never armed without the runtime's board verification
+ * gate. Assumes SAI1 MCLK1 already routed at 12.288 MHz and stereo I2S.
+ * No global DMA reset. The two channels must also be idle and unclaimed. */
+static const suf_rt_dma_io_t audio_io = {
+    .mux = (volatile uint32_t *)0x400ec000u,
+    .errors = (volatile uint32_t *)0x400e802cu,
+    .requests = (volatile uint32_t *)0x400e800cu,
+    .disable = (volatile uint8_t *)0x400e801au,
+    .enable = (volatile uint8_t *)0x400e801bu,
+    .clear_done = (volatile uint8_t *)0x400e801cu,
+    .tcd = (volatile suf_rt_tcd_t *)0x400e9000u,
+};
+static suf_rt_lane_t speaker, microphone;
+enum { SAI_FRDE=1u, SAI_FIFO_ERROR=1u<<18, SAI_FIFO_RESET=1u<<25 };
+#define SAI_ENABLED 0x90000000u
+
 static bool hal_sai1_edma_start(void *ctx, bool tx, bool rx) {
     (void)ctx;
-    (void)tx;
-    (void)rx;
-    /* Guarded behind audio_hw_verified=false until physical bring-up. */
-    if (!hal_rt1061_board_ops()->audio_hw_verified) {
+    if ((!tx && !rx) || speaker.failed || microphone.failed) return false;
+    bool first = !speaker.running && !microphone.running;
+    if (first) {
+        RT_CCM_CCGR5 |= (3u << 6);
+        __DSB();
+        if ((RT_SAI1_TCSR | RT_SAI1_RCSR) & SAI_ENABLED) return false;
+    }
+    if (tx && !suf_rt_lane_start(&speaker,&audio_io,2,false)) return false;
+    if (rx && !suf_rt_lane_start(&microphone,&audio_io,3,true)) {
+        if (tx) (void)suf_rt_lane_stop(&speaker,&audio_io);
         return false;
     }
-    hal_sai1_init_48k_16bit();
-    return false;
+    if (first) hal_sai1_init_48k_16bit();
+    if (tx) RT_SAI1_TCSR = SAI_FIFO_RESET | SAI_FIFO_ERROR |
+                           (microphone.count ? SAI_ENABLED : 0u);
+    if (rx) RT_SAI1_RCSR = SAI_FIFO_RESET | SAI_FIFO_ERROR;
+    return true;
 }
 
-static void hal_sai1_edma_stop(void *ctx, bool tx, bool rx) {
+static bool hal_sai1_edma_stop(void *ctx, bool tx, bool rx) {
     (void)ctx;
-    (void)tx;
-    (void)rx;
+    bool ok = true;
+    if (rx) {
+        RT_SAI1_RCSR = 0u;
+        if (!suf_rt_lane_stop(&microphone,&audio_io)) ok=false;
+    }
+    if (tx) {
+        RT_SAI1_TMR = 3u;
+        RT_SAI1_TCSR = microphone.running ? SAI_ENABLED : 0u;
+        if (!suf_rt_lane_stop(&speaker,&audio_io)) ok=false;
+    }
+    if (!speaker.running && !microphone.running) RT_SAI1_TCSR = 0u;
+    return ok;
+}
+
+static bool hal_submit_tx(void *ctx,uint8_t slot,const int16_t *samples,size_t frames) {
+    (void)ctx;
+    if (!suf_rt_lane_submit(&speaker,&audio_io,slot,(uintptr_t)samples,frames,hal_millis()))
+        return false;
+    RT_SAI1_TMR = 0u;
+    RT_SAI1_TCSR = SAI_ENABLED | SAI_FRDE;
+    return true;
+}
+
+static bool hal_submit_rx(void *ctx,uint8_t slot,int16_t *samples,size_t frames) {
+    (void)ctx;
+    if (!suf_rt_lane_submit(&microphone,&audio_io,slot,(uintptr_t)samples,frames,hal_millis()))
+        return false;
+    RT_SAI1_RCSR = SAI_ENABLED | SAI_FRDE;
+    if (!speaker.count) {
+        RT_SAI1_TMR = 3u;
+        RT_SAI1_TCSR = SAI_ENABLED;
+    }
+    return true;
+}
+
+static bool hal_poll_audio(void *ctx, suf_audio_runtime_t *rt, uint32_t now) {
+    (void)ctx;
+    suf_rt_block_t b;
+    if ((speaker.running && (RT_SAI1_TCSR & SAI_FIFO_ERROR)) ||
+        (microphone.running && (RT_SAI1_RCSR & SAI_FIFO_ERROR))) return false;
+    int event = suf_rt_lane_poll(&speaker,&audio_io,now,&b);
+    if (event < 0) return false;
+    if (event) suf_audio_runtime_on_dma_tx_done(rt,b.slot,b.frames);
+    event = suf_rt_lane_poll(&microphone,&audio_io,now,&b);
+    if (event < 0) return false;
+    if (event) suf_audio_runtime_on_dma_rx_done(rt,b.slot,b.frames);
+    return true;
 }
 
 static void hal_sai_clean(void *ctx, const void *addr, size_t bytes) {
@@ -725,8 +799,8 @@ static const suf_sai_dma_ops_t g_hal_sai1_edma_ops = {
     .stop = hal_sai1_edma_stop,
     .clean_dcache = hal_sai_clean,
     .invalidate_dcache = hal_sai_invalidate,
-    .submit_tx = NULL,
-    .submit_rx = NULL
+    .submit_tx = hal_submit_tx,
+    .submit_rx = hal_submit_rx
 };
 #endif
 
@@ -821,6 +895,7 @@ static const suf_board_ops_t g_hal_board_ops = {
     },
 #if defined(SUF_BUILD_INTEGRATION) && !defined(SUF_BUILD_MINIMAL_USB)
     .sai_ops = &g_hal_sai1_edma_ops,
+    .poll_audio = hal_poll_audio,
 #else
     .sai_ops = NULL,
 #endif

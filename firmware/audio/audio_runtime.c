@@ -60,7 +60,8 @@ static void revoke_capture_state(suf_audio_runtime_t *rt) {
 }
 
 /* A rejected transfer leaves no reliable clock or capture pipeline. */
-static void fail_audio_transport(suf_audio_runtime_t *rt) {
+void suf_audio_runtime_transport_error(suf_audio_runtime_t *rt) {
+    if (!rt || rt->rt_state == SUF_AUDIO_STATE_FAULT) return;
     revoke_capture_state(rt);
     suf_sai_edma_stop(&rt->dma, true, false);
     (void)suf_uac_set_alt(&rt->uac, false, 0u);
@@ -161,7 +162,7 @@ bool suf_audio_runtime_set_alt(suf_audio_runtime_t *rt, bool capture, uint8_t al
     }
     if (alt == 1u) {
         if (!suf_sai_edma_start(&rt->dma, true, false)) {
-            fail_audio_transport(rt);
+            suf_audio_runtime_transport_error(rt);
             clear_feedback_cache(rt);
             return false;
         }
@@ -203,11 +204,11 @@ bool suf_audio_runtime_set_mic_muted(suf_audio_runtime_t *rt, bool muted) {
     /* Prime both ping-pong RX descriptors with the immutable capture token. */
     if (!suf_sai_edma_submit_rx(&rt->dma, token) ||
         !suf_sai_edma_submit_rx(&rt->dma, token)) {
-        fail_audio_transport(rt);
+        suf_audio_runtime_transport_error(rt);
         return false;
     }
     if (!suf_audio_set_mic_muted(&rt->mgr, false)) {
-        fail_audio_transport(rt);
+        suf_audio_runtime_transport_error(rt);
         return false;
     }
     rt->user_capture_consent = true;
@@ -274,7 +275,7 @@ void suf_audio_runtime_pump_playback(suf_audio_runtime_t *rt, size_t frames) {
         block[i].left = scale_sample(block[i].left, vol);
         block[i].right = scale_sample(block[i].right, vol);
     }
-    if (!suf_sai_edma_submit_tx(&rt->dma, block, frames)) fail_audio_transport(rt);
+    if (!suf_sai_edma_submit_tx(&rt->dma, block, frames)) suf_audio_runtime_transport_error(rt);
 }
 
 void suf_audio_runtime_on_dma_tx_done(suf_audio_runtime_t *rt, uint8_t buf_idx, size_t actual_frames) {
@@ -296,7 +297,7 @@ void suf_audio_runtime_on_dma_rx_done(suf_audio_runtime_t *rt, uint8_t buf_idx, 
     if (got > 0u && rx_token != 0u && rx_token == active_token) {
         (void)suf_uac_submit_capture(&rt->uac, rx_token, mono, got);
         if (rt->dma.rx_running && capture_authorized_now(rt)) {
-            if (!suf_sai_edma_submit_rx(&rt->dma, active_token)) fail_audio_transport(rt);
+            if (!suf_sai_edma_submit_rx(&rt->dma, active_token)) suf_audio_runtime_transport_error(rt);
         }
     }
     suf_memset(mono, 0u, sizeof(mono));

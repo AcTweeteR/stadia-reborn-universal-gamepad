@@ -412,10 +412,11 @@ static bool sb_sai_start(void *ctx, bool tx, bool rx) {
     return true;
 }
 
-static void sb_sai_stop(void *ctx, bool tx, bool rx) {
+static bool sb_sai_stop(void *ctx, bool tx, bool rx) {
     sim_board_t *b = (sim_board_t *)ctx;
     if (tx) b->sai_tx_active = false;
     if (rx) b->sai_rx_active = false;
+    return true;
 }
 
 static void sb_sai_clean(void *ctx, const void *addr, size_t len) {
@@ -790,7 +791,7 @@ static void test_scenario_a_usb_controls_battery_led(void) {
 
     uint8_t req[2] = { SUF_VENDOR_INFO_TELEMETRY, 0x00u }, resp[64];
     assert(suf_vendor_handle_packet(&rt.vendor, req, 2u, resp, sizeof(resp)) == 64u);
-    assert(resp[1] == 0u && resp[2] == 0u && resp[3] == 3u && resp[8] == 73u);
+    assert(resp[1] == 0u && resp[2] == 0u && resp[3] == 4u && resp[8] == 73u);
     assert(resp[40] == SUF_BT_STATE_NO_HCD && resp[46] == 0u && resp[47] == 0u);
     printf("[PASS] Scenario A: USB HID + controls + battery + LP5562\n");
 }
@@ -955,6 +956,13 @@ static void test_scenario_c_ble_xbox_bond_reconnect(void) {
 }
 
 /* ---------------- Scenario D: USB HID + audio playback + authorized 4-pole mic ---------------- */
+static bool fail_audio_poll(void *ctx, suf_audio_runtime_t *audio, uint32_t now_ms) {
+    (void)ctx;
+    (void)audio;
+    (void)now_ms;
+    return false;
+}
+
 static void test_scenario_d_usb_hid_plus_audio(void) {
     sim_board_t b;
     sim_board_init(&b, false, true);
@@ -1012,6 +1020,13 @@ static void test_scenario_d_usb_hid_plus_audio(void) {
     assert(suf_vendor_handle_packet(&rt.vendor, req, 2u, resp, sizeof(resp)) == 64u);
     assert(resp[28] == SUF_AUDIO_STATE_CAPTURE_AUTHORIZED);
     assert(suf_read_le32(resp + 44u) != 0u);
+    b.ops.poll_audio = fail_audio_poll;
+    unsigned before_fault = b.usb_input_calls;
+    step_ms(&rt, &b, 3u);
+    assert(rt.audio_rt.rt_state == SUF_AUDIO_STATE_FAULT);
+    assert(!rt.audio_rt.user_capture_consent && rt.audio_rt.fault_count == 1u);
+    assert(!rt.audio_rt.dma.tx_running && !rt.audio_rt.dma.rx_running);
+    assert(b.usb_input_calls == before_fault + 3u);
     printf("[PASS] Scenario D: USB HID + audio playback + authorized 4-pole mic\n");
 }
 

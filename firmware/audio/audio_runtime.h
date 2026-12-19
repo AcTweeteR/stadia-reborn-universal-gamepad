@@ -53,6 +53,7 @@ void suf_audio_runtime_set_volume(suf_audio_runtime_t *rt, uint8_t vol_0_63);
 void suf_audio_runtime_step_volume(suf_audio_runtime_t *rt, int8_t delta);
 size_t suf_audio_runtime_usb_out(suf_audio_runtime_t *rt, const uint8_t *pkt, size_t bytes);
 size_t suf_audio_runtime_usb_in(suf_audio_runtime_t *rt, uint32_t sof, uint8_t *pkt, size_t cap);
+void suf_audio_runtime_transport_error(suf_audio_runtime_t *rt);
 void suf_audio_runtime_pump_playback(suf_audio_runtime_t *rt, size_t frames);
 void suf_audio_runtime_on_dma_tx_done(suf_audio_runtime_t *rt, uint8_t buf_idx, size_t actual_frames);
 void suf_audio_runtime_on_dma_rx_done(suf_audio_runtime_t *rt, uint8_t buf_idx, size_t actual_frames);

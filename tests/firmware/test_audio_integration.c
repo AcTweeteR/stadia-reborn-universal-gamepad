@@ -82,11 +82,12 @@ static bool sim_dma_start(void *ctx, bool tx, bool rx) {
     return true;
 }
 
-static void sim_dma_stop(void *ctx, bool tx, bool rx) {
+static bool sim_dma_stop(void *ctx, bool tx, bool rx) {
     sim_dma_t *d = (sim_dma_t *)ctx;
     d->stop_calls++;
     if (tx) d->tx_active = false;
     if (rx) d->rx_active = false;
+    return true;
 }
 
 static void sim_dma_clean(void *ctx, const void *addr, size_t len) {
@@ -696,6 +697,13 @@ static void test_14_recovery_drift_feedback_and_i2c_fault(void) {
 }
 
 /* Signal 15: Detached DMA buffers fail closed; attaching external buffers restores TX/RX. */
+static bool reject_stop(void *ctx, bool tx, bool rx) {
+    (void)ctx;
+    (void)tx;
+    (void)rx;
+    return false;
+}
+
 static void test_15_external_dma_buffers_attach(void) {
     harness_t h;
     harness_setup(&h, true);
@@ -755,6 +763,17 @@ static void test_15_external_dma_buffers_attach(void) {
     suf_sai_edma_stop(&dma, true, true);
     suf_sai_edma_attach_buffers(&dma, NULL);
     assert(dma.bufs == NULL);
+    assert(!suf_sai_edma_start(&dma, true, true));
+
+    h.dma_ops.stop = reject_stop;
+    suf_sai_edma_attach_buffers(&dma, &ext_bufs);
+    assert(suf_sai_edma_start(&dma, true, true));
+    assert(suf_sai_edma_submit_rx(&dma, 55u));
+    ext_bufs.rx_buf[0][0] = 123;
+    suf_sai_edma_stop(&dma, true, true);
+    assert(dma.fault && dma.bufs == NULL);
+    suf_sai_edma_attach_buffers(&dma, &ext_bufs);
+    assert(dma.bufs == NULL && ext_bufs.rx_buf[0][0] == 123);
     assert(!suf_sai_edma_start(&dma, true, true));
 }
 

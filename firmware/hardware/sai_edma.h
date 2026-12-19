@@ -26,7 +26,7 @@ extern "C" {
 typedef struct {
     void *ctx;
     bool (*start)(void *ctx, bool tx, bool rx);
-    void (*stop)(void *ctx, bool tx, bool rx);
+    bool (*stop)(void *ctx, bool tx, bool rx);
     void (*clean_dcache)(void *ctx, const void *addr, size_t len);
     void (*invalidate_dcache)(void *ctx, void *addr, size_t len);
     bool (*submit_tx)(void *ctx, uint8_t buf_idx, const int16_t *stereo_frames, size_t frames);
