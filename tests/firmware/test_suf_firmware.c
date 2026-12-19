@@ -49,6 +49,7 @@ typedef struct {
 static int mock_i2c_write(void *ctx, uint8_t addr, uint8_t reg, const uint8_t *data, size_t len) {
     mock_i2c_t *m = (mock_i2c_t *)ctx;
     if (addr == SUF_WM8904_I2C_ADDR && len == 2u && reg < 128u) {
+        if (reg == 0x6fu && suf_read_be16(data)==0x100u) m->wm_regs[0x70] = 22u << 4;
         m->wm_regs[reg] = suf_read_be16(data);
         m->wm_write_count++;
         return 0;
@@ -530,7 +531,9 @@ static void test_audio(void) {
     CHECK(mgr.state.mic_muted && !suf_audio_is_mic_active(&mgr), "mic muted by default on boot");
     CHECK((m.wm_regs[SUF_WM8904_REG_INL_CTRL] & 0x0080u) != 0u, "WM8904 INL hardware muted");
     CHECK_EQ_U(m.wm_regs[SUF_WM8904_REG_AIF1], 0x0002u, "WM8904 16-bit I2S");
-    CHECK_EQ_U(m.wm_regs[SUF_WM8904_REG_CLK_R1], 0x0005u, "WM8904 48kHz");
+    CHECK_EQ_U(m.wm_regs[0x15], 0x0c05u, "WM8904 256fs 48kHz");
+    CHECK(m.wm_regs[0x0c]==0 && m.wm_regs[0x0e]==3u && m.wm_regs[0x12]==0,"WM8904 input power off");
+    CHECK(m.wm_regs[0x39]==0x12d && m.wm_regs[0x3a]==0x1ad,"WM8904 hardware output mute and VU");
 
     /* Plug 3-pole headphones: bounce at 10ms ignored, stable at 60ms */
     m.ts_reg_0b = 0x09u;
@@ -550,6 +553,8 @@ static void test_audio(void) {
 
     suf_audio_toggle_mic_mute(&mgr);
     CHECK(suf_audio_is_mic_active(&mgr), "mic active when 4-pole + unmuted");
+    CHECK(m.wm_regs[0x0c]==3 && m.wm_regs[0x12]==15,"ADC power after consent");
+    CHECK((m.wm_regs[0x39]&0x100)==0 && (m.wm_regs[0x3a]&0x180)==0x80,"stereo outputs unmuted");
     CHECK((m.wm_regs[SUF_WM8904_REG_INL_CTRL] & 0x0080u) == 0u, "WM8904 INL unmuted");
 
     /* Unplug forces mic mute back on */

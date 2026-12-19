@@ -14,6 +14,7 @@ typedef struct {
     suf_ts3a227e_t detector;
     suf_audio_state_t state;
     bool mic_default_muted;
+    bool route_fault;
 } suf_audio_manager_t;
 
 int suf_audio_init(

@@ -3,6 +3,7 @@
 #include "uart_h4_io.h"
 #include "trng_init.h"
 #include "rt_audio_dma.h"
+#include "rt_sai_clock.h"
 #include "rt_clock.h"
 #include "rt_pwm.h"
 
@@ -764,8 +765,29 @@ static suf_rt_lane_t speaker, microphone;
 enum { SAI_FRDE=1u, SAI_FIFO_ERROR=1u<<18, SAI_FIFO_RESET=1u<<25 };
 #define SAI_ENABLED 0x90000000u
 
+static void clock_barrier(void) { __DSB(); }
+static const suf_sai_clock_io_t sai_clock_io = {
+    .pll = &RT_CCM_ANALOG_PLL_AUDIO,
+    .num = &SUF_REG32(RT_USB_ANALOG_BASE + 0x80u),
+    .denom = &SUF_REG32(RT_USB_ANALOG_BASE + 0x90u),
+    .misc2 = &SUF_REG32(RT_USB_ANALOG_BASE + 0x170u),
+    .mux = &RT_CCM_CSCMR1, .div = &RT_CCM_CS1CDR,
+    .gpr1 = &SUF_REG32(0x400ac004u), .ccgr5 = &RT_CCM_CCGR5,
+    .wait_cycle = clock_barrier
+};
+
+static bool hal_prepare_audio_clock(void *ctx) {
+    (void)ctx;
+    if ((RT_SAI1_TCSR | RT_SAI1_RCSR) & SAI_ENABLED) return false;
+    if (!suf_sai_clock_prepare(&sai_clock_io)) return false;
+    SUF_REG32(RT_SEL_SAI1_MCLK) = 1u;
+    iomux_cfg(RT_MUX_GPIO_AD_B1_09, 3u, RT_PAD_OUT_STD);
+    return true;
+}
+
 static bool hal_sai1_edma_start(void *ctx, bool tx, bool rx) {
     (void)ctx;
+    if (!suf_sai_clock_valid(&sai_clock_io)) return false;
     if ((!tx && !rx) || speaker.failed || microphone.failed) return false;
     bool first = !speaker.running && !microphone.running;
     if (first) {
@@ -825,6 +847,7 @@ static bool hal_submit_rx(void *ctx,uint8_t slot,int16_t *samples,size_t frames)
 static bool hal_poll_audio(void *ctx, suf_audio_runtime_t *rt, uint32_t now) {
     (void)ctx;
     suf_rt_block_t b;
+    if ((speaker.running || microphone.running) && !suf_sai_clock_valid(&sai_clock_io)) return false;
     if ((speaker.running && (RT_SAI1_TCSR & SAI_FIFO_ERROR)) ||
         (microphone.running && (RT_SAI1_RCSR & SAI_FIFO_ERROR))) return false;
     int event = suf_rt_lane_poll(&speaker,&audio_io,now,&b);
@@ -948,6 +971,7 @@ static const suf_board_ops_t g_hal_board_ops = {
     },
 #if defined(SUF_BUILD_INTEGRATION) && !defined(SUF_BUILD_MINIMAL_USB)
     .sai_ops = &g_hal_sai1_edma_ops,
+    .prepare_audio_clock = hal_prepare_audio_clock,
     .poll_audio = hal_poll_audio,
 #else
     .sai_ops = NULL,

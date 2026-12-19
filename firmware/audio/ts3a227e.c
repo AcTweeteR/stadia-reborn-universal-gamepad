@@ -33,9 +33,12 @@ bool suf_ts3a227e_poll(suf_ts3a227e_t *dev, uint32_t now_ms) {
     uint8_t reg_0b = 0u;
     if (dev->bus->read(dev->bus->ctx, SUF_TS3A227E_I2C_ADDR,
                        SUF_TS3A227E_REG_ACCESSORY, &reg_0b, 1u) != 0) {
-        return false; /* Keep previous state on transient I2C error; never stall input. */
+        dev->pending_active = false;
+        dev->read_error = true;
+        return false;
     }
 
+    dev->read_error = false;
     suf_ts3a227e_sample_t sample;
     suf_ts3a227e_decode_status(reg_0b, &sample);
     dev->inline_buttons = sample.inline_buttons;

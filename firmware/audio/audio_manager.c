@@ -36,21 +36,26 @@ bool suf_audio_poll(suf_audio_manager_t *mgr, uint32_t now_ms) {
     }
     bool changed = suf_ts3a227e_poll(&mgr->detector, now_ms);
     mgr->state.inline_buttons = mgr->detector.inline_buttons;
+    /* Debounce plug-in, but revoke capture on the first sign of removal. */
     if (changed) {
         mgr->state.jack = mgr->detector.stable_jack;
-        (void)suf_wm8904_route_jack(&mgr->codec, mgr->state.jack);
-        if (mgr->state.jack != SUF_JACK_HEADSET_4POLE || mgr->mic_default_muted) {
-            /* Always re-mute mic on unplug or fresh plug when default-muted. */
-            mgr->state.mic_muted = true;
-            (void)suf_wm8904_set_mic_mute(&mgr->codec, true);
+        mgr->state.mic_muted = true;
+        if (suf_wm8904_route_jack(&mgr->codec, mgr->state.jack)) {
+            mgr->route_fault = true;
+            mgr->state.usb_uac_enabled = false;
         }
         sync_mic_active(mgr);
+    } else if ((mgr->detector.pending_active || mgr->detector.read_error) &&
+               !mgr->state.mic_muted && !suf_audio_set_mic_muted(mgr,true)) {
+        mgr->route_fault = true;
     }
     return changed;
 }
 
 bool suf_audio_set_mic_muted(suf_audio_manager_t *mgr, bool muted) {
     if (mgr == NULL) return false;
+    if (!muted && (mgr->route_fault || mgr->detector.read_error || mgr->detector.pending_active ||
+                   mgr->state.jack != SUF_JACK_HEADSET_4POLE)) return false;
     bool ok = suf_wm8904_set_mic_mute(&mgr->codec, muted) == 0;
     /* A partial I2C transaction must never grant capture permission. */
     if (!ok && !muted) (void)suf_wm8904_set_mic_mute(&mgr->codec, true);
@@ -73,8 +78,8 @@ void suf_audio_set_volume(suf_audio_manager_t *mgr, uint8_t vol_0_63) {
     if (vol_0_63 > 63u) {
         vol_0_63 = 63u;
     }
-    mgr->state.volume = vol_0_63;
-    (void)suf_wm8904_set_hp_volume(&mgr->codec, vol_0_63);
+    if (suf_wm8904_set_hp_volume(&mgr->codec, vol_0_63)) mgr->route_fault = true;
+    else mgr->state.volume = vol_0_63;
 }
 
 void suf_audio_step_volume(suf_audio_manager_t *mgr, int8_t delta) {

@@ -349,6 +349,7 @@ static int sb_i2c1_write(void *ctx, uint8_t addr, uint8_t reg, const uint8_t *da
     sim_board_t *b = (sim_board_t *)ctx;
     if (addr == SUF_WM8904_I2C_ADDR && len == 2u) {
         if (b->fail_wm_probe) return -1;
+        if (reg == 0x6fu && suf_read_be16(data)==0x100u) b->wm_regs[0x70] = 22u << 4;
         b->wm_regs[reg] = (reg == SUF_WM8904_REG_SW_RESET)
                               ? SUF_WM8904_CHIP_ID
                               : suf_read_be16(data);
@@ -529,6 +530,8 @@ static bool sb_read_adc(void *ctx, suf_raw_input_t *raw) {
     return true;
 }
 
+static bool test_clock_ok(void *ctx) { return ctx != NULL; }
+
 static bool sb_set_haptics_pwm(void *ctx, uint16_t l, uint16_t r) {
     sim_board_t *b = (sim_board_t *)ctx;
     b->last_pwm_left = l;
@@ -605,6 +608,7 @@ static void sim_board_init(sim_board_t *b, bool ble_mode, bool use_nor) {
         .sai_ops = &b->sai_ops,
         .nor_ops = use_nor ? &b->nor_ops : NULL,
         .nor_policy = use_nor ? &k_sim_nor_policy : NULL,
+        .prepare_audio_clock = test_clock_ok,
         .set_haptics_pwm = sb_set_haptics_pwm,
         .usb_task = sb_usb_task,
         .usb_send_input = sb_usb_send_input,

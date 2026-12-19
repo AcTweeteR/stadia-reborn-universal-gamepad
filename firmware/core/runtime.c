@@ -269,14 +269,16 @@ bool suf_runtime_init(suf_runtime_t *rt, const suf_board_ops_t *board) {
 
 #if !defined(SUF_BUILD_MINIMAL_USB)
     /* WM8904 (0x1A) and TS3A227E (0x3B) share LPI2C1 per docs/ARCHITECTURE.md. */
+    bool clock_ready = board->audio_hw_verified && board->prepare_audio_clock &&
+                       board->prepare_audio_clock(board->ctx);
     bool audio_ok = suf_audio_runtime_init(
         &rt->audio_rt,
         board->i2c1,
         board->sai_ops,
-        board->audio_hw_verified,
+        clock_ready,
         rt->settings.usb_audio_enable != 0u,
         rt->settings.mic_default_muted != 0u);
-    if (!audio_ok || rt->audio_rt.rt_state == SUF_AUDIO_STATE_FAULT) {
+    if ((board->audio_hw_verified && !clock_ready) || !audio_ok || rt->audio_rt.rt_state == SUF_AUDIO_STATE_FAULT) {
         rt->fault_mask |= SUF_FAULT_AUDIO;
     }
 
@@ -346,7 +348,7 @@ void suf_runtime_tick(suf_runtime_t *rt) {
     rt->vendor.uptime_ms = now_ms;
 
 #if !defined(SUF_BUILD_MINIMAL_USB)
-    if (board->audio_hw_verified && board->poll_audio &&
+    if (rt->audio_rt.hw_verified && board->poll_audio &&
         rt->audio_rt.rt_state != SUF_AUDIO_STATE_FAULT &&
         !board->poll_audio(board->ctx, &rt->audio_rt, now_ms)) {
         suf_audio_runtime_transport_error(&rt->audio_rt);
@@ -456,6 +458,18 @@ void suf_runtime_tick(suf_runtime_t *rt) {
 
     if ((uint32_t)(now_ms - rt->last_10ms) >= 10u) {
         rt->last_10ms = now_ms;
+#if !defined(SUF_BUILD_MINIMAL_USB)
+        bool jack_changed = suf_audio_runtime_poll(&rt->audio_rt, now_ms);
+        if (rt->audio_rt.rt_state == SUF_AUDIO_STATE_FAULT) {
+            rt->fault_mask |= SUF_FAULT_AUDIO;
+        }
+        if (jack_changed && board->audio_hw_verified &&
+            rt->settings.usb_audio_enable != 0u && board->usb_reenum != NULL) {
+            rt->audio_rt.jack_changed_pending = false;
+            board->usb_reenum(board->ctx, &rt->usb, now_ms);
+        }
+#endif
+
         suf_haptics_update(
             &rt->haptics,
             rt->settings.haptics_intensity_pct,
@@ -506,17 +520,6 @@ void suf_runtime_tick(suf_runtime_t *rt) {
             (void)suf_lp5562_apply(board->i2c2, &led);
         }
 
-#if !defined(SUF_BUILD_MINIMAL_USB)
-        bool jack_changed = suf_audio_runtime_poll(&rt->audio_rt, now_ms);
-        if (rt->audio_rt.rt_state == SUF_AUDIO_STATE_FAULT) {
-            rt->fault_mask |= SUF_FAULT_AUDIO;
-        }
-        if (jack_changed && board->audio_hw_verified &&
-            rt->settings.usb_audio_enable != 0u && board->usb_reenum != NULL) {
-            rt->audio_rt.jack_changed_pending = false;
-            board->usb_reenum(board->ctx, &rt->usb, now_ms);
-        }
-#endif
         suf_runtime_sync_vendor(rt);
 
         if (suf_power_check_auto_sleep(

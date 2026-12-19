@@ -39,6 +39,7 @@ typedef struct {
     const suf_i2c_bus_t *i2c2;
     suf_bt_transport_ops_t bt_ops;
     const suf_sai_dma_ops_t *sai_ops;
+    bool (*prepare_audio_clock)(void *ctx);
     bool (*poll_audio)(void *ctx, suf_audio_runtime_t *audio, uint32_t now_ms);
     const suf_nor_ops_t *nor_ops;
     const suf_nor_policy_t *nor_policy;

@@ -62,7 +62,7 @@ MCU_BASE_SRCS := \
 	core/startup.c \
 	core/main.c
 
-MCU_SRCS         := $(FULL_SRCS) $(MCU_BASE_SRCS) hardware/rt_audio_dma.c
+MCU_SRCS         := $(FULL_SRCS) $(MCU_BASE_SRCS) hardware/rt_audio_dma.c hardware/rt_sai_clock.c
 MINIMAL_MCU_SRCS := $(CORE_SRCS) core/runtime.c $(MCU_BASE_SRCS)
 
 TUSB_SRCS := \
@@ -254,5 +254,5 @@ trng-test:
 .PHONY: motor-test
 motor-test:
 	@mkdir -p $(BUILD)
-	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all hardware/rt_clock.c hardware/rt_pwm.c ../tests/firmware/test_clock_pwm.c -o $(BUILD)/test_clock_pwm
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all hardware/rt_clock.c hardware/rt_pwm.c hardware/rt_sai_clock.c ../tests/firmware/test_clock_pwm.c -o $(BUILD)/test_clock_pwm
 	$(BUILD)/test_clock_pwm

@@ -9,7 +9,34 @@
 static bool on[2];
 static void gate(unsigned i, bool enabled) { assert(i < 2); on[i]=enabled; }
 
+#include "../../firmware/hardware/rt_sai_clock.h"
+static uint32_t pll;
+static bool can_lock;
+static void wait_pll(void) { if (can_lock) pll |= LOCK; }
+
+static void audio_pll(void) {
+    uint32_t n=1,d=2,m=0x808001,mux=0x10000,div=0x80000,gpr=0x80,cg=0x20;
+    suf_sai_clock_io_t io={ &pll,&n,&d,&m,&mux,&div,&gpr,&cg,wait_pll };
+    pll = 0x1000;
+    assert(!suf_sai_clock_prepare(&io));
+    assert(n==1 && d==2 && pll==0x1000 && m==0x808001 && cg==0x20);
+    can_lock=true;
+    pll=LOCK|0x2020;
+    assert(!suf_sai_clock_prepare(&io) && n==1 && d==2);
+    pll=0x1000;
+    assert(suf_sai_clock_prepare(&io) && suf_sai_clock_valid(&io));
+    assert(n==96 && d==125 && m==1 && gpr==0x80080);
+    assert(mux==0x10800 && div==0x801c7 && cg==0xc0020);
+    uint64_t root=24000000ull*((pll&127u)*d+n)/d;
+    assert(root/8/8==12288000 && root/8/8/256==48000);
+    assert(suf_sai_clock_prepare(&io));
+    pll &= ~LOCK;
+    assert(!suf_sai_clock_valid(&io));
+    puts("SAI PLL timeout rollback, source conflict, 48 kHz and lock loss passed");
+}
+
 int main(void) {
+    audio_pll();
     suf_rt_clock_regs_t r = {.sys=LOCK|1u, .cbcdr=3u << 8};
     suf_rt_clocks_t c;
     assert(suf_rt_clock_decode(&r,&c) && c.core==528000000 && c.ipg==132000000);

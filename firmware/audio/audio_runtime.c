@@ -129,6 +129,12 @@ bool suf_audio_runtime_poll(suf_audio_runtime_t *rt, uint32_t now_ms) {
         return false;
     }
     bool changed = suf_audio_poll(&rt->mgr, now_ms);
+    if (rt->mgr.route_fault) {
+        suf_audio_runtime_transport_error(rt);
+        return false;
+    }
+    if (!changed && rt->user_capture_consent && !rt->mgr.state.mic_active)
+        revoke_capture_state(rt);
     if (changed) {
         rt->jack_changed_pending = true;
         revoke_capture_state(rt);
@@ -182,7 +188,8 @@ bool suf_audio_runtime_set_mic_muted(suf_audio_runtime_t *rt, bool muted) {
         revoke_capture_state(rt);
         return true;
     }
-    if (!rt->hw_verified || rt->mgr.state.jack != SUF_JACK_HEADSET_4POLE ||
+    if (rt->mgr.detector.read_error || rt->mgr.detector.pending_active ||
+        !rt->hw_verified || rt->mgr.state.jack != SUF_JACK_HEADSET_4POLE ||
         !rt->uac.capture_alt || rt->rt_state == SUF_AUDIO_STATE_FAULT || rt->dma.fault) {
         revoke_capture_state(rt);
         return false;

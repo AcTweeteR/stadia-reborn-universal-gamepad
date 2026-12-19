@@ -13,7 +13,7 @@ typedef struct {
     uint32_t read_calls;
     uint32_t write_calls;
     bool fail_wm_probe;
-    bool fail_wm_write;
+    bool fail_wm_write, fail_ts, busy;
 } sim_i2c_t;
 
 static int sim_i2c_write(void *ctx, uint8_t addr, uint8_t reg, const uint8_t *data, size_t len) {
@@ -23,6 +23,7 @@ static int sim_i2c_write(void *ctx, uint8_t addr, uint8_t reg, const uint8_t *da
         if (s->fail_wm_write) {
             return -1;
         }
+        if (reg == 0x6fu && suf_read_be16(data)==0x100u) s->wm_regs[0x70] = 22u << 4;
         s->wm_regs[reg] = suf_read_be16(data);
         return 0;
     }
@@ -36,10 +37,11 @@ static int sim_i2c_read(void *ctx, uint8_t addr, uint8_t reg, uint8_t *data, siz
         if (s->fail_wm_probe && reg == SUF_WM8904_REG_SW_RESET) {
             return -1;
         }
-        suf_write_be16(data, s->wm_regs[reg]);
+        suf_write_be16(data, (s->busy && reg==0x70) ? 1u : s->wm_regs[reg]);
         return 0;
     }
     if (addr == SUF_TS3A227E_I2C_ADDR && reg == SUF_TS3A227E_REG_ACCESSORY && len == 1u) {
+        if (s->fail_ts) return -1;
         data[0] = s->ts_reg_0b;
         return 0;
     }
@@ -294,6 +296,8 @@ static void test_03_sine_1khz(void) {
 static void test_04_dirac_impulse(void) {
     harness_t h;
     harness_setup(&h, true);
+    uint32_t plugged_at = 0;
+    plug_jack(&h, SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_TRS, &plugged_at);
     suf_audio_runtime_set_volume(&h.rt, 63u);
     assert(suf_audio_runtime_set_alt(&h.rt, false, 1u));
 
@@ -315,6 +319,8 @@ static void test_04_dirac_impulse(void) {
 static void test_05_ramp_waveform(void) {
     harness_t h;
     harness_setup(&h, true);
+    uint32_t plugged_at = 0;
+    plug_jack(&h, SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_TRS, &plugged_at);
     suf_audio_runtime_set_volume(&h.rt, 63u);
     assert(suf_audio_runtime_set_alt(&h.rt, false, 1u));
 
@@ -359,6 +365,8 @@ static void test_06_underrun_silence_vs_unauth_zero_bytes(void) {
 static void test_07_stereo_lr_separation(void) {
     harness_t h;
     harness_setup(&h, true);
+    uint32_t plugged_at = 0;
+    plug_jack(&h, SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_TRS, &plugged_at);
     suf_audio_runtime_set_volume(&h.rt, 63u);
     assert(suf_audio_runtime_set_alt(&h.rt, false, 1u));
 
@@ -424,6 +432,8 @@ static void test_08_consent_gate_all_four_conditions(void) {
 static void test_09_saturation_clamping(void) {
     harness_t h;
     harness_setup(&h, true);
+    uint32_t plugged_at = 0;
+    plug_jack(&h, SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_TRS, &plugged_at);
     suf_audio_runtime_set_volume(&h.rt, 63u);
     assert(suf_audio_runtime_set_alt(&h.rt, false, 1u));
 
@@ -503,6 +513,8 @@ static void test_10_unplug_mid_capture_and_stale_rx(void) {
 static void test_11_volume_and_mute_control(void) {
     harness_t h;
     harness_setup(&h, true);
+    uint32_t plugged_at = 0;
+    plug_jack(&h, SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_TRS, &plugged_at);
     assert(suf_audio_runtime_set_alt(&h.rt, false, 1u));
 
     suf_audio_runtime_set_volume(&h.rt, 100u); /* Clamps to 63. */
@@ -637,6 +649,8 @@ static void test_14_recovery_drift_feedback_and_i2c_fault(void) {
     /* USB packet loss underrun recovery. */
     harness_t h;
     harness_setup(&h, true);
+    uint32_t plugged_at = 0;
+    plug_jack(&h, SUF_TS3A227E_BIT_DET | SUF_TS3A227E_BIT_TRS, &plugged_at);
     suf_audio_runtime_set_volume(&h.rt, 63u);
     assert(suf_audio_runtime_set_alt(&h.rt, false, 1u));
     suf_audio_runtime_pump_playback(&h.rt, 48u);
@@ -777,6 +791,37 @@ static void test_15_external_dma_buffers_attach(void) {
     assert(!suf_sai_edma_start(&dma, true, true));
 }
 
+static void test_16_sequencer_and_capture_faults(void) {
+    harness_t h;
+    harness_setup(&h,true);
+    assert(h.rt.mgr.codec.hp_muted && h.i2c_state.wm_regs[0x12]==0);
+    uint32_t now=0;
+    plug_jack(&h,12,&now);
+    assert(suf_audio_runtime_set_alt(&h.rt,true,1));
+    assert(suf_audio_runtime_set_mic_muted(&h.rt,false));
+    assert(h.i2c_state.wm_regs[0x12]==15);
+    h.i2c_state.fail_ts=true;
+    assert(!suf_audio_runtime_poll(&h.rt,++now));
+    assert(!h.rt.user_capture_consent && !h.rt.dma.rx_running);
+    assert(h.i2c_state.wm_regs[0x12]==12 && !h.i2c_state.wm_regs[0x0c]);
+    assert(!suf_audio_runtime_set_mic_muted(&h.rt,false));
+    h.i2c_state.fail_ts=false;
+    assert(!suf_audio_runtime_poll(&h.rt,++now));
+    assert(!h.rt.user_capture_consent);
+    assert(suf_audio_runtime_set_mic_muted(&h.rt,false));
+    h.i2c_state.ts_reg_0b=0;
+    assert(!suf_audio_runtime_poll(&h.rt,++now));
+    assert(!h.rt.user_capture_consent && !h.rt.dma.rx_running);
+    h.i2c_state.fail_wm_write=true;
+    assert(!suf_audio_runtime_poll(&h.rt,now+100));
+    assert(h.rt.rt_state==SUF_AUDIO_STATE_FAULT);
+    sim_i2c_init(&h.i2c_state);
+    h.i2c_state.busy=true;
+    assert(!suf_audio_runtime_init(&h.rt,&h.i2c_bus,&h.dma_ops,true,true,true));
+    assert(h.rt.rt_state==SUF_AUDIO_STATE_FAULT && !h.rt.mgr.codec.initialized);
+    assert(h.i2c_state.wm_regs[0x6f]==0x200 && h.i2c_state.read_calls < 8200);
+}
+
 int main(void) {
     test_01_unverified_safety_gate();
     test_02_deterministic_pattern_roundtrip();
@@ -793,8 +838,9 @@ int main(void) {
     test_13_overrun_accounting();
     test_14_recovery_drift_feedback_and_i2c_fault();
     test_15_external_dma_buffers_attach();
+    test_16_sequencer_and_capture_faults();
 
-    printf("PASS: 15/15 audio integration tests | sizeof(suf_sai_edma_t)=%zu | sizeof(suf_sai_dma_buffers_t)=%zu | sizeof(suf_audio_runtime_t)=%zu\n",
+    printf("PASS: 16/16 audio integration tests | sizeof(suf_sai_edma_t)=%zu | sizeof(suf_sai_dma_buffers_t)=%zu | sizeof(suf_audio_runtime_t)=%zu\n",
            sizeof(suf_sai_edma_t), sizeof(suf_sai_dma_buffers_t), sizeof(suf_audio_runtime_t));
     return 0;
 }
