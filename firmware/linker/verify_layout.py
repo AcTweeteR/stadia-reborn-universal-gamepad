@@ -40,9 +40,18 @@ def check(prefix, ram):
         address = symbols[handlers.get(index, "Default_Handler")] | 1
         verify(table[index] == address and base < address < base + len(image),
                f"vector {index}")
-    print(f"{prefix}: layout OK, {len(image)} bytes")
+    print(f"{prefix}: layout OK, {len(image)} bytes, _ebss=0x{symbols['_ebss']:08X}, "
+          f"ocram_dma={symbols['__ocram_dma_end__'] - symbols['__ocram_dma_start__']} bytes")
 
+
+DEFAULT_VARIANTS = ("ram", "xip", "ram-integ", "xip-integ", "ram-minimal", "xip-minimal")
 
 if __name__ == "__main__":
-    for kind in ("ram", "xip"):
-        check(Path(sys.argv[1]) / ("suf-" + kind), kind == "ram")
+    build_dir = Path(sys.argv[1])
+    variants = sys.argv[2:] if len(sys.argv) > 2 else [
+        v for v in DEFAULT_VARIANTS if (build_dir / f"suf-{v}.elf").exists()
+    ]
+    if not variants:
+        raise SystemExit(f"No firmware ELFs found in {build_dir}")
+    for kind in variants:
+        check(build_dir / f"suf-{kind}", kind.startswith("ram"))

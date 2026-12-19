@@ -442,7 +442,7 @@ static void test_vendor_protocol(void) {
     memset(req, 0, sizeof(req));
     req[0] = SUF_VENDOR_INFO_TELEMETRY;
     CHECK_EQ_U(suf_vendor_handle_packet(&vctx, req, 2u, resp, 64u), 64u, "vendor 0xF0");
-    CHECK(resp[1] == 0x00u && resp[2] == 0u && resp[3] == 2u && resp[8] == 64u, "0xF0 fields");
+    CHECK(resp[1] == 0x00u && resp[2] == 0u && resp[3] == 3u && resp[8] == 64u, "0xF0 fields");
 
     CHECK(resp[21] == 0u && suf_read_le16(resp + 26) == 0u, "invalid ADC telemetry cleared");
     vctx.raw_valid = true;

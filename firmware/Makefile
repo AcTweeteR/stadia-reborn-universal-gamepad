@@ -37,15 +37,31 @@ CORE_SRCS := \
 	recovery/recovery.c \
 	wifi/wifi_manager.c
 
-MCU_SRCS := \
-	$(CORE_SRCS) \
+RUNTIME_SRCS := \
+	bluetooth/hci_dispatch.c \
+	bluetooth/sdp_classic.c \
+	bluetooth/hid_classic.c \
+	bluetooth/ble_crypto.c \
+	bluetooth/ble_hogp.c \
+	bluetooth/bt_runtime.c \
+	audio/audio_runtime.c \
+	hardware/sai_edma.c \
+	core/runtime.c
+
+FULL_SRCS := $(CORE_SRCS) $(RUNTIME_SRCS)
+
+MCU_BASE_SRCS := \
 	hardware/uart_h4_io.c \
 	hardware/hal_rt1061.c \
 	usb/tud_xinput.c \
 	usb/usb_descriptors.c \
+	usb/usb_audio.c \
 	usb/usb_device.c \
 	core/startup.c \
 	core/main.c
+
+MCU_SRCS         := $(FULL_SRCS) $(MCU_BASE_SRCS)
+MINIMAL_MCU_SRCS := $(CORE_SRCS) core/runtime.c $(MCU_BASE_SRCS)
 
 TUSB_SRCS := \
 	$(TUSB_DIR)/tusb.c \
@@ -71,14 +87,22 @@ SUF_CFLAGS  := $(COMMON_CFLAGS) -Wall -Wextra -Werror
 TUSB_CFLAGS := $(COMMON_CFLAGS) -Wall -Wextra
 LDFLAGS     = -mcpu=cortex-m7 -mthumb -nostdlib -Wl,--gc-sections,-Map,$@.map
 
-XIP_OBJS  := $(patsubst %.c,$(BUILD)/xip/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/xip/tusb/%.o,$(TUSB_SRCS))
-RAM_OBJS  := $(patsubst %.c,$(BUILD)/ram/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/ram/tusb/%.o,$(TUSB_SRCS))
+XIP_OBJS         := $(patsubst %.c,$(BUILD)/xip/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/xip/tusb/%.o,$(TUSB_SRCS))
+RAM_OBJS         := $(patsubst %.c,$(BUILD)/ram/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/ram/tusb/%.o,$(TUSB_SRCS))
+XIP_INTEG_OBJS   := $(patsubst %.c,$(BUILD)/xip-integ/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/xip-integ/tusb/%.o,$(TUSB_SRCS))
+RAM_INTEG_OBJS   := $(patsubst %.c,$(BUILD)/ram-integ/%.o,$(MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/ram-integ/tusb/%.o,$(TUSB_SRCS))
+XIP_MINIMAL_OBJS := $(patsubst %.c,$(BUILD)/xip-minimal/%.o,$(MINIMAL_MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/xip-minimal/tusb/%.o,$(TUSB_SRCS))
+RAM_MINIMAL_OBJS := $(patsubst %.c,$(BUILD)/ram-minimal/%.o,$(MINIMAL_MCU_SRCS)) $(patsubst $(TUSB_DIR)/%.c,$(BUILD)/ram-minimal/tusb/%.o,$(TUSB_SRCS))
 
-.PHONY: all xip ram host-test size clean
+.PHONY: all xip ram integ minimal host-test audit-test verify-layout size clean
 
 all: xip ram
+integ: $(BUILD)/suf-xip-integ.bin $(BUILD)/suf-ram-integ.bin
+minimal: $(BUILD)/suf-xip-minimal.bin $(BUILD)/suf-ram-minimal.bin
 
--include $(XIP_OBJS:.o=.d) $(RAM_OBJS:.o=.d)
+-include $(XIP_OBJS:.o=.d) $(RAM_OBJS:.o=.d) \
+	$(XIP_INTEG_OBJS:.o=.d) $(RAM_INTEG_OBJS:.o=.d) \
+	$(XIP_MINIMAL_OBJS:.o=.d) $(RAM_MINIMAL_OBJS:.o=.d)
 
 xip: $(BUILD)/suf-xip.bin
 ram: $(BUILD)/suf-ram.bin
@@ -86,7 +110,6 @@ ram: $(BUILD)/suf-ram.bin
 $(BUILD)/xip/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_XIP=1 -c $< -o $@
-
 $(BUILD)/xip/tusb/%.o: $(TUSB_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(TUSB_CFLAGS) -DSUF_BUILD_XIP=1 -c $< -o $@
@@ -94,21 +117,54 @@ $(BUILD)/xip/tusb/%.o: $(TUSB_DIR)/%.c
 $(BUILD)/ram/%.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_RAM=1 -c $< -o $@
-
 $(BUILD)/ram/tusb/%.o: $(TUSB_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(TUSB_CFLAGS) -DSUF_BUILD_RAM=1 -c $< -o $@
 
+$(BUILD)/xip-integ/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_XIP=1 -DSUF_BUILD_INTEGRATION=1 -c $< -o $@
+$(BUILD)/xip-integ/tusb/%.o: $(TUSB_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(TUSB_CFLAGS) -DSUF_BUILD_XIP=1 -DSUF_BUILD_INTEGRATION=1 -c $< -o $@
+
+$(BUILD)/ram-integ/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BUILD_INTEGRATION=1 -c $< -o $@
+$(BUILD)/ram-integ/tusb/%.o: $(TUSB_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(TUSB_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BUILD_INTEGRATION=1 -c $< -o $@
+
+$(BUILD)/xip-minimal/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_XIP=1 -DSUF_BUILD_MINIMAL_USB=1 -c $< -o $@
+$(BUILD)/xip-minimal/tusb/%.o: $(TUSB_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(TUSB_CFLAGS) -DSUF_BUILD_XIP=1 -DSUF_BUILD_MINIMAL_USB=1 -c $< -o $@
+
+$(BUILD)/ram-minimal/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(SUF_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BUILD_MINIMAL_USB=1 -c $< -o $@
+$(BUILD)/ram-minimal/tusb/%.o: $(TUSB_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(TUSB_CFLAGS) -DSUF_BUILD_RAM=1 -DSUF_BUILD_MINIMAL_USB=1 -c $< -o $@
+
 $(BUILD)/suf-xip.elf: $(XIP_OBJS) linker/suf_xip.ld
 	$(CC) $(LDFLAGS) -T linker/suf_xip.ld $(XIP_OBJS) -lgcc -o $@
-
-$(BUILD)/suf-xip.bin: $(BUILD)/suf-xip.elf
-	$(OBJCOPY) -O binary $< $@
-
 $(BUILD)/suf-ram.elf: $(RAM_OBJS) linker/suf_ram.ld
 	$(CC) $(LDFLAGS) -T linker/suf_ram.ld $(RAM_OBJS) -lgcc -o $@
 
-$(BUILD)/suf-ram.bin: $(BUILD)/suf-ram.elf
+$(BUILD)/suf-xip-integ.elf: $(XIP_INTEG_OBJS) linker/suf_xip.ld
+	$(CC) $(LDFLAGS) -T linker/suf_xip.ld $(XIP_INTEG_OBJS) -lgcc -o $@
+$(BUILD)/suf-ram-integ.elf: $(RAM_INTEG_OBJS) linker/suf_ram.ld
+	$(CC) $(LDFLAGS) -T linker/suf_ram.ld $(RAM_INTEG_OBJS) -lgcc -o $@
+
+$(BUILD)/suf-xip-minimal.elf: $(XIP_MINIMAL_OBJS) linker/suf_xip.ld
+	$(CC) $(LDFLAGS) -T linker/suf_xip.ld $(XIP_MINIMAL_OBJS) -lgcc -o $@
+$(BUILD)/suf-ram-minimal.elf: $(RAM_MINIMAL_OBJS) linker/suf_ram.ld
+	$(CC) $(LDFLAGS) -T linker/suf_ram.ld $(RAM_MINIMAL_OBJS) -lgcc -o $@
+
+$(BUILD)/%.bin: $(BUILD)/%.elf
 	$(OBJCOPY) -O binary $< $@
 
 host-test:
@@ -116,27 +172,22 @@ host-test:
 	$(HOST_CC) -std=c11 -Wall -Wextra -DSUF_HOST_TEST=1 $(CORE_SRCS) ../tests/firmware/test_suf_firmware.c -o $(BUILD)/test_suf_firmware
 	$(BUILD)/test_suf_firmware
 
-size: $(BUILD)/suf-xip.elf $(BUILD)/suf-ram.elf
-	$(SIZE) -A $(BUILD)/suf-xip.elf
-	$(SIZE) $(BUILD)/suf-xip.elf
-	$(SIZE) -A $(BUILD)/suf-ram.elf
-	$(SIZE) $(BUILD)/suf-ram.elf
+size: $(BUILD)/suf-xip.elf $(BUILD)/suf-ram.elf $(BUILD)/suf-xip-integ.elf $(BUILD)/suf-ram-integ.elf $(BUILD)/suf-xip-minimal.elf $(BUILD)/suf-ram-minimal.elf
+	$(SIZE) -A $(BUILD)/suf-xip.elf $(BUILD)/suf-ram.elf $(BUILD)/suf-xip-integ.elf $(BUILD)/suf-ram-integ.elf $(BUILD)/suf-xip-minimal.elf $(BUILD)/suf-ram-minimal.elf
+	$(SIZE) $(BUILD)/suf-xip.elf $(BUILD)/suf-ram.elf $(BUILD)/suf-xip-integ.elf $(BUILD)/suf-ram-integ.elf $(BUILD)/suf-xip-minimal.elf $(BUILD)/suf-ram-minimal.elf
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: verify-layout
-verify-layout: all
+verify-layout: all integ minimal
 	python3 linker/verify_layout.py $(BUILD)
 
-.PHONY: audit-test
 audit-test:
 	@mkdir -p $(BUILD)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_journal.c -o $(BUILD)/test_journal
 	$(BUILD)/test_journal
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -Iusb -isystem $(TUSB_DIR) ../tests/firmware/test_usb_descriptors.c usb/usb_descriptors.c -o $(BUILD)/test_usb
 	$(BUILD)/test_usb
-
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_nor_store.c -o $(BUILD)/test_nor_store
 	$(BUILD)/test_nor_store
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) ../tests/firmware/test_hci.c -o $(BUILD)/test_hci
@@ -149,3 +200,15 @@ audit-test:
 	$(BUILD)/test_l2cap_classic
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all bluetooth/hci_acl_tx.c bluetooth/l2cap_classic.c ../tests/firmware/test_hci_acl_tx.c -o $(BUILD)/test_hci_acl_tx
 	$(BUILD)/test_hci_acl_tx
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) bluetooth/hci_dispatch.c ../tests/firmware/test_hci_dispatch.c -o $(BUILD)/test_hci_dispatch
+	$(BUILD)/test_hci_dispatch
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) bluetooth/sdp_classic.c bluetooth/hid_classic.c ../tests/firmware/test_bt_classic_services.c -o $(BUILD)/test_bt_classic_services
+	$(BUILD)/test_bt_classic_services
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) bluetooth/ble_crypto.c bluetooth/ble_hogp.c ../tests/firmware/test_ble_hogp.c -o $(BUILD)/test_ble_hogp
+	$(BUILD)/test_ble_hogp
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(CORE_SRCS) audio/audio_runtime.c hardware/sai_edma.c ../tests/firmware/test_audio_integration.c -o $(BUILD)/test_audio_integration
+	$(BUILD)/test_audio_integration
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(FULL_SRCS) ../tests/firmware/test_bt_session.c -o $(BUILD)/test_bt_session
+	$(BUILD)/test_bt_session
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all $(FULL_SRCS) ../tests/firmware/test_runtime_integration.c -o $(BUILD)/test_runtime_integration
+	$(BUILD)/test_runtime_integration

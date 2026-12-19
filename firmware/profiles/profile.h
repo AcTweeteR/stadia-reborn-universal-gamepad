@@ -93,7 +93,7 @@ size_t suf_ds4_get_feature_report(
     const suf_profile_runtime_t *rt,
     uint8_t *buf, size_t max_len);
 
-/* SUF Vendor Configurator binary protocol (Report IDs 0xF0..0xF7). */
+/* SUF Vendor Configurator binary protocol (Report IDs 0xF0..0xF8). */
 typedef enum {
     SUF_VENDOR_INFO_TELEMETRY = 0xF0,
     SUF_VENDOR_PROFILE_RATE   = 0xF1,
@@ -102,7 +102,8 @@ typedef enum {
     SUF_VENDOR_HW_OPTIONS     = 0xF4,
     SUF_VENDOR_SELF_TEST      = 0xF5,
     SUF_VENDOR_PERSIST        = 0xF6,
-    SUF_VENDOR_REBOOT         = 0xF7
+    SUF_VENDOR_REBOOT         = 0xF7,
+    SUF_VENDOR_BT_AUDIO_DIAG  = 0xF8
 } suf_vendor_report_id_t;
 
 typedef enum {
@@ -128,6 +129,29 @@ typedef struct {
     uint16_t test_right;
     uint16_t test_duration_ms;
     uint8_t test_led_pattern;
+    /* Extended BT/audio/runtime diagnostics (0xF0[40..48], 0xF8). */
+    uint8_t bt_state;
+    uint8_t bt_mode;
+    uint8_t bt_active_slot;
+    uint8_t bt_slot_valid_mask;
+    bool bt_connected;
+    uint8_t audio_rt_state;
+    uint8_t persistence_mode; /* 0 = volatile_ram, 1 = nor_verified */
+    uint8_t fault_mask;       /* bit0=bt, bit1=audio, bit2=adc, bit3=power, bit4=nor */
+    uint32_t audio_playback_missing;
+    uint32_t audio_playback_dropped;
+    uint32_t audio_capture_dropped;
+    uint32_t audio_feedback_q16;
+    uint8_t bt_fault_count;
+    uint8_t audio_fault_count;
+    bool bt_switch_slot_requested;
+    uint8_t bt_target_slot;
+    bool bt_clear_slot_requested;
+    uint8_t bt_clear_slot_idx;
+    bool bt_clear_all_requested;
+    bool bt_disconnect_requested;
+    bool bt_reconnect_requested;
+    const suf_bt_host_slot_t *bt_slots_ro; /* Read-only; link_key is never exported. */
 } suf_vendor_ctx_t;
 
 #define SUF_VENDOR_PACKET_SIZE 64u

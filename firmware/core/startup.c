@@ -44,7 +44,7 @@ __attribute__((section(".buildinfo"), used))
 const suf_buildinfo_t g_suf_buildinfo = {
     .magic = 0x747315A2u,
     .build_number = 1u,
-    .info = "SUF-0.2.0-rt1061-xip",
+    .info = "SUF-0.3.0-rt1061-xip",
     .footer = 0x4786CD88u
 };
 #else

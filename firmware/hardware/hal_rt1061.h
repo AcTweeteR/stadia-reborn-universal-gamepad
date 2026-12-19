@@ -3,6 +3,7 @@
 #define SUF_HAL_RT1061_H
 
 #include "../core/suf_types.h"
+#include "../core/runtime.h"
 #include "../wifi/wifi_manager.h"
 
 #ifdef __cplusplus
@@ -42,6 +43,7 @@ void hal_pmic_kill(void);
 
 uint32_t hal_flash_read_u32(uint32_t addr);
 const suf_wifi_hal_t *hal_wifi_hal(void);
+const suf_board_ops_t *hal_rt1061_board_ops(void);
 void hal_reboot_normal(void);
 
 #ifdef __cplusplus

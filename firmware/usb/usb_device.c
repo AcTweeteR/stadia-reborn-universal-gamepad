@@ -263,7 +263,7 @@ void tud_hid_set_report_cb(
     }
     if (instance == suf_usb_vendor_instance()) {
         if (g_usb->vendor != NULL && len == SUF_VENDOR_PACKET_SIZE && !g_usb->vendor_resp_pending &&
-            data[0] >= SUF_VENDOR_INFO_TELEMETRY && data[0] <= SUF_VENDOR_REBOOT) {
+            data[0] >= SUF_VENDOR_INFO_TELEMETRY && data[0] <= SUF_VENDOR_BT_AUDIO_DIAG) {
             uint8_t profile = g_usb->settings->active_profile;
             uint16_t hz = g_usb->settings->poll_rate_hz;
             size_t rlen = suf_vendor_handle_packet(g_usb->vendor, data, len,

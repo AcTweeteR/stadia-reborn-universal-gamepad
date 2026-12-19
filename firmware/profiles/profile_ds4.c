@@ -98,7 +98,7 @@ size_t suf_ds4_get_feature_report(
         if (max_len < 49u) return 0u;
         suf_memset(buf, 0u, 49u);
         buf[0] = 0xA3u;
-        suf_memcpy(buf + 1, "SUF-0.2.0", 9u);
+        suf_memcpy(buf + 1, "SUF-0.3.0", 9u);
         buf[35] = SUF_FW_VERSION_MAJOR;
         buf[36] = SUF_FW_VERSION_MINOR;
         buf[37] = SUF_FW_VERSION_PATCH;

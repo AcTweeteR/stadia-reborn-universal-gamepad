@@ -61,6 +61,15 @@ size_t suf_vendor_handle_packet(
             for (size_t channel = 0; channel < 2; ++channel)
                 suf_write_le16(resp + 34 + 2 * channel, ctx->raw.trig_adc[channel]);
         }
+        resp[40] = ctx->bt_state;
+        resp[41] = ctx->bt_mode;
+        resp[42] = ctx->bt_active_slot;
+        resp[43] = ctx->bt_slot_valid_mask;
+        resp[44] = ctx->bt_connected ? 1u : 0u;
+        resp[45] = ctx->audio_rt_state;
+        resp[46] = ctx->persistence_mode;
+        resp[47] = ctx->fault_mask;
+        resp[48] = ctx->bt_fault_count;
         return SUF_VENDOR_PACKET_SIZE;
 
     case SUF_VENDOR_PROFILE_RATE:
@@ -251,7 +260,12 @@ size_t suf_vendor_handle_packet(
 #endif
     case SUF_VENDOR_PERSIST:
         if (op == 0x01u) {
-            resp[1] = VENDOR_ERR_CMD; /* No verified NOR backend. */
+            if (ctx->persistence_mode == 1u) {
+                ctx->save_requested = true;
+                resp[2] = 0x01u;
+            } else {
+                resp[1] = VENDOR_ERR_CMD; /* No verified NOR backend. */
+            }
         } else if (op == 0x02u) {
             if (req_len < 4u || suf_read_le16(req + 2) != SUF_VENDOR_RESET_MAGIC) {
                 resp[1] = VENDOR_ERR_ARG;
@@ -269,6 +283,68 @@ size_t suf_vendor_handle_packet(
         if (op == SUF_REBOOT_NORMAL) {
             ctx->reboot_request = (suf_reboot_mode_t)op;
             resp[2] = op;
+        } else {
+            resp[1] = VENDOR_ERR_ARG;
+        }
+        return SUF_VENDOR_PACKET_SIZE;
+
+    case SUF_VENDOR_BT_AUDIO_DIAG:
+        if (op == 0x00u) {
+            resp[2] = ctx->bt_state;
+            resp[3] = ctx->bt_mode;
+            resp[4] = ctx->bt_active_slot;
+            resp[5] = ctx->bt_slot_valid_mask;
+            resp[6] = ctx->bt_connected ? 1u : 0u;
+            resp[7] = ctx->bt_fault_count;
+            if (ctx->bt_slots_ro != NULL) {
+                for (size_t i = 0u; i < SUF_BT_SLOT_COUNT; ++i) {
+                    const suf_bt_host_slot_t *slot = &ctx->bt_slots_ro[i];
+                    uint8_t *dst = resp + 8u + i * 5u;
+                    dst[0] = slot->valid;
+                    dst[1] = slot->addr_type;
+                    dst[2] = slot->profile;
+                    dst[3] = slot->bd_addr[4];
+                    dst[4] = slot->bd_addr[5];
+                }
+            }
+            resp[28] = ctx->audio_rt_state;
+            resp[29] = ctx->audio_fault_count;
+            resp[30] = ctx->persistence_mode;
+            resp[31] = ctx->fault_mask;
+            suf_write_le32(resp + 32u, ctx->audio_playback_missing);
+            suf_write_le32(resp + 36u, ctx->audio_playback_dropped);
+            suf_write_le32(resp + 40u, ctx->audio_capture_dropped);
+            suf_write_le32(resp + 44u, ctx->audio_feedback_q16);
+        } else if (op == 0x01u) {
+            if (req_len < 3u || req[2] >= SUF_BT_SLOT_COUNT) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            ctx->bt_switch_slot_requested = true;
+            ctx->bt_target_slot = req[2];
+            resp[2] = req[2];
+        } else if (op == 0x02u) {
+            if (req_len < 3u || req[2] >= SUF_BT_SLOT_COUNT) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            ctx->bt_clear_slot_requested = true;
+            ctx->bt_clear_slot_idx = req[2];
+            resp[2] = req[2];
+        } else if (op == 0x03u) {
+            ctx->bt_clear_all_requested = true;
+            resp[2] = 1u;
+        } else if (op == 0x04u) {
+            if (req_len < 3u || (req[2] != 0u && req[2] != 1u)) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            if (req[2] == 0u) {
+                ctx->bt_disconnect_requested = true;
+            } else {
+                ctx->bt_reconnect_requested = true;
+            }
+            resp[2] = req[2];
         } else {
             resp[1] = VENDOR_ERR_ARG;
         }

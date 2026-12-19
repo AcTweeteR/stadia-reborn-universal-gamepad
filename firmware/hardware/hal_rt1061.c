@@ -618,6 +618,190 @@ const suf_wifi_hal_t *hal_wifi_hal(void) {
     return &g_wifi_hal;
 }
 
+static bool hal_init_clocks_shim(void *ctx) {
+    (void)ctx;
+    return hal_init_clocks_and_usb_phy();
+}
+
+static void hal_init_peripherals_shim(void *ctx) {
+    (void)ctx;
+    hal_systick_init(1000u);
+    hal_gpio_init_buttons();
+    hal_adc_init();
+    hal_haptics_init();
+    hal_bq2742x_wake_pulse();
+    /* Initialize LPI2C1/2 only after clocks are enabled above. */
+    (void)hal_i2c1_bus();
+    (void)hal_i2c2_bus();
+}
+
+static uint32_t hal_millis_shim(void *ctx) {
+    (void)ctx;
+    return hal_millis();
+}
+
+static uint32_t hal_read_buttons_shim(void *ctx) {
+    (void)ctx;
+    return hal_gpio_read_buttons_active_low();
+}
+
+static bool hal_read_adc_shim(void *ctx, suf_raw_input_t *raw) {
+    (void)ctx;
+    return hal_adc_read_raw(raw);
+}
+
+static bool hal_uart3_init_shim(void *ctx, uint32_t baud) {
+    (void)ctx;
+    return hal_uart3_init(baud);
+}
+
+static int hal_uart3_rx_shim(void *ctx, uint8_t *buf, size_t cap, size_t *got) {
+    (void)ctx;
+    return hal_uart3_rx(buf, cap, got);
+}
+
+static bool hal_bt_reset_shim(void *ctx) {
+    (void)ctx;
+    return hal_bt_reset_with_cts_strap();
+}
+
+static void hal_bt_power_off_shim(void *ctx) {
+    (void)ctx;
+    RT_GPIO_DR_CLEAR(RT_GPIO3_BASE) = (1u << 20);
+}
+
+/* Weak default returns false so unprovisioned boards stay in SUF_BT_STATE_NO_HCD. */
+__attribute__((weak)) bool hal_bt_get_hcd_weak(
+    void *ctx, const uint8_t **blob_out, size_t *size_out) {
+    (void)ctx;
+    if (blob_out != NULL) {
+        *blob_out = NULL;
+    }
+    if (size_out != NULL) {
+        *size_out = 0u;
+    }
+    return false;
+}
+
+#if defined(SUF_BUILD_INTEGRATION) && !defined(SUF_BUILD_MINIMAL_USB)
+static bool hal_sai1_edma_start(void *ctx, bool tx, bool rx) {
+    (void)ctx;
+    (void)tx;
+    (void)rx;
+    /* Guarded behind audio_hw_verified=false until physical bring-up. */
+    if (!hal_rt1061_board_ops()->audio_hw_verified) {
+        return false;
+    }
+    hal_sai1_init_48k_16bit();
+    return false;
+}
+
+static void hal_sai1_edma_stop(void *ctx, bool tx, bool rx) {
+    (void)ctx;
+    (void)tx;
+    (void)rx;
+}
+
+static const suf_sai_dma_ops_t g_hal_sai1_edma_ops = {
+    .ctx = NULL,
+    .start = hal_sai1_edma_start,
+    .stop = hal_sai1_edma_stop,
+    .clean_dcache = NULL,
+    .invalidate_dcache = NULL,
+    .submit_tx = NULL,
+    .submit_rx = NULL
+};
+#endif
+
+static void hal_usb_init_shim(
+    void *ctx,
+    suf_usb_ctx_t *usb,
+    suf_settings_t *settings,
+    suf_profile_runtime_t *rt,
+    suf_vendor_ctx_t *vendor,
+    suf_haptics_ctx_t *haptics,
+    suf_audio_manager_t *audio,
+    suf_audio_runtime_t *audio_rt) {
+    (void)ctx;
+    suf_usb_init(usb, settings, rt, vendor, haptics, audio);
+    if (audio_rt != NULL) {
+        suf_usb_attach_audio_runtime(usb, audio_rt);
+    }
+}
+
+static void hal_usb_task_shim(void *ctx, suf_usb_ctx_t *usb, uint32_t now_ms) {
+    (void)ctx;
+    suf_usb_task(usb, now_ms);
+}
+
+static void hal_usb_send_input_shim(
+    void *ctx, suf_usb_ctx_t *usb, const suf_input_state_t *state, uint32_t now_ms) {
+    (void)ctx;
+    suf_usb_send_input(usb, state, now_ms);
+}
+
+static void hal_usb_reenum_shim(void *ctx, suf_usb_ctx_t *usb, uint32_t now_ms) {
+    (void)ctx;
+    suf_usb_request_reenum(usb, now_ms);
+}
+
+static void hal_enter_stop_sleep_shim(void *ctx) {
+    (void)ctx;
+    hal_enter_stop_sleep();
+}
+
+static void hal_reboot_normal_shim(void *ctx) {
+    (void)ctx;
+    hal_reboot_normal();
+}
+
+static const suf_board_ops_t g_hal_board_ops = {
+    .ctx = NULL,
+    .init_clocks = hal_init_clocks_shim,
+    .init_peripherals = hal_init_peripherals_shim,
+    .millis = hal_millis_shim,
+    .read_buttons = hal_read_buttons_shim,
+    .read_adc = hal_read_adc_shim,
+    .i2c1 = &g_i2c1,
+    .i2c2 = &g_i2c2,
+    .bt_ops = {
+        .ctx = NULL,
+        .uart_init = hal_uart3_init_shim,
+        .uart_rx = hal_uart3_rx_shim,
+        .uart_tx = hal_uart3_tx,
+        .reset_radio = hal_bt_reset_shim,
+        .power_off_radio = hal_bt_power_off_shim,
+        .get_hcd = hal_bt_get_hcd_weak,
+        .get_entropy = NULL /* Fail-closed until board TRNG is verified. */
+    },
+#if defined(SUF_BUILD_INTEGRATION) && !defined(SUF_BUILD_MINIMAL_USB)
+    .sai_ops = &g_hal_sai1_edma_ops,
+#else
+    .sai_ops = NULL,
+#endif
+    .nor_ops = NULL,
+    .nor_policy = NULL,
+    .set_haptics_pwm = NULL,
+    .usb_init = hal_usb_init_shim,
+    .usb_task = hal_usb_task_shim,
+    .usb_send_input = hal_usb_send_input_shim,
+    .usb_reenum = hal_usb_reenum_shim,
+    .enter_stop_sleep = hal_enter_stop_sleep_shim,
+    .reboot_normal = hal_reboot_normal_shim,
+    .audio_hw_verified = false,
+    .haptics_hw_verified = false,
+#if defined(SUF_BUILD_MINIMAL_USB)
+    .bt_enabled = false,
+#else
+    .bt_enabled = true,
+#endif
+    .bt_default_mode = SUF_BT_MODE_CLASSIC
+};
+
+const suf_board_ops_t *hal_rt1061_board_ops(void) {
+    return &g_hal_board_ops;
+}
+
 void hal_reboot_normal(void) {
     __disable_irq();
     __DSB();
