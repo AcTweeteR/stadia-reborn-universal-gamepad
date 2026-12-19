@@ -14,16 +14,14 @@ void suf_ts3a227e_decode_status(uint8_t reg_0b, suf_ts3a227e_sample_t *out) {
         return;
     }
     out->inline_buttons = 0u;
+    uint8_t kind = reg_0b & (SUF_TS3A227E_BIT_MIC | SUF_TS3A227E_BIT_OMTP | SUF_TS3A227E_BIT_TRS);
+    out->jack = SUF_JACK_NONE;
     if ((reg_0b & SUF_TS3A227E_BIT_DET) == 0u) {
-        out->jack = SUF_JACK_NONE;
         return;
     }
-    if ((reg_0b & SUF_TS3A227E_BIT_MIC) != 0u) {
+    if (kind == SUF_TS3A227E_BIT_MIC || kind == SUF_TS3A227E_BIT_OMTP) {
         out->jack = SUF_JACK_HEADSET_4POLE;
-        if (reg_0b & SUF_TS3A227E_BIT_SW0) out->inline_buttons |= SUF_INLINE_BTN_PLAY;
-        if (reg_0b & SUF_TS3A227E_BIT_SW1) out->inline_buttons |= SUF_INLINE_BTN_VOL_UP;
-        if (reg_0b & SUF_TS3A227E_BIT_SW2) out->inline_buttons |= SUF_INLINE_BTN_VOL_DOWN;
-    } else {
+    } else if (kind == SUF_TS3A227E_BIT_TRS) {
         out->jack = SUF_JACK_HEADPHONES_3POLE;
     }
 }

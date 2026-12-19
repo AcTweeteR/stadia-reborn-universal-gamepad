@@ -22,6 +22,15 @@ static int wm8904_read_reg(const suf_i2c_bus_t *bus, uint8_t reg, uint16_t *val)
     return rc;
 }
 
+int suf_wm8904_probe(const suf_i2c_bus_t *bus) {
+    uint16_t id;
+    int rc = wm8904_read_reg(bus, SUF_WM8904_REG_SW_RESET, &id);
+    if (rc != 0) {
+        return rc;
+    }
+    return id == SUF_WM8904_CHIP_ID ? 0 : -1;
+}
+
 int suf_wm8904_init(suf_wm8904_t *dev, const suf_i2c_bus_t *bus) {
     if (dev == NULL || bus == NULL || bus->write == NULL) {
         return -1;
@@ -33,12 +42,9 @@ int suf_wm8904_init(suf_wm8904_t *dev, const suf_i2c_bus_t *bus) {
     dev->hp_muted = false;
     dev->mic_muted = true; /* Privacy default: mic muted on boot. */
 
-    uint16_t chip_id = 0u;
-    if (bus->read != NULL) {
-        int rc = wm8904_read_reg(bus, SUF_WM8904_REG_SW_RESET, &chip_id);
-        if (rc != 0 || chip_id != SUF_WM8904_CHIP_ID) {
-            return -1;
-        }
+    int probe = suf_wm8904_probe(bus);
+    if (probe != 0) {
+        return probe;
     }
 
     /* Software reset & 48 kHz 16-bit I2S DAC + ADC clock/interface setup. */

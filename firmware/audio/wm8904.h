@@ -41,6 +41,8 @@ typedef struct {
     bool initialized;
 } suf_wm8904_t;
 
+/* Read-only identity probe. Does not power up, reset or route the codec. */
+int suf_wm8904_probe(const suf_i2c_bus_t *bus);
 int suf_wm8904_init(suf_wm8904_t *dev, const suf_i2c_bus_t *bus);
 int suf_wm8904_set_hp_volume(suf_wm8904_t *dev, uint8_t vol_0_63);
 int suf_wm8904_set_hp_mute(suf_wm8904_t *dev, bool muted);

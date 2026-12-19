@@ -11,14 +11,11 @@ extern "C" {
 #define SUF_TS3A227E_I2C_ADDR       0x3Bu
 #define SUF_TS3A227E_REG_ACCESSORY  0x0Bu
 
-/* Accessory status (0x0B) bits. */
-#define SUF_TS3A227E_BIT_DET        (1u << 0) /* Jack inserted */
+/* TI SCDS358B Table 12. Key events are in the separate register 0x02. */
+#define SUF_TS3A227E_BIT_DET        (1u << 3)
+#define SUF_TS3A227E_BIT_MIC        (1u << 2) /* CTIA */
 #define SUF_TS3A227E_BIT_OMTP       (1u << 1)
-#define SUF_TS3A227E_BIT_MIC        (1u << 2) /* 4-pole headset with mic */
-#define SUF_TS3A227E_BIT_SW3        (1u << 3)
-#define SUF_TS3A227E_BIT_SW2        (1u << 4) /* Vol- */
-#define SUF_TS3A227E_BIT_SW1        (1u << 5) /* Vol+ */
-#define SUF_TS3A227E_BIT_SW0        (1u << 6) /* Play/Pause / Hook */
+#define SUF_TS3A227E_BIT_TRS        (1u << 0)
 
 #define SUF_INLINE_BTN_PLAY         (1u << 0)
 #define SUF_INLINE_BTN_VOL_UP       (1u << 1)

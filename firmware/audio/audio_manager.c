@@ -23,11 +23,10 @@ int suf_audio_init(
     int rc = suf_wm8904_init(&mgr->codec, i2c_bus);
     mgr->state.volume = mgr->codec.volume;
     mgr->state.mic_gain = mgr->codec.mic_gain;
-    if (!mic_default_muted) {
-        mgr->state.mic_muted = false;
-        (void)suf_wm8904_set_mic_mute(&mgr->codec, false);
-    }
     sync_mic_active(mgr);
+    if (rc != 0) {
+        mgr->state.usb_uac_enabled = false;
+    }
     return rc;
 }
 
