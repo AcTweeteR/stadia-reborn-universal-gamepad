@@ -130,9 +130,10 @@ bool suf_sai_edma_submit_rx(suf_sai_edma_t *dma, uint32_t token) {
         return false;
     }
     uint8_t idx = dma->next_rx_buf;
-    if (dma->rx_busy[idx]) {
-        return false;
-    }
+    /* A completion may arrive for the other slot first. Reuse the free
+     * slot without ever resubmitting a buffer still owned by DMA. */
+    if (dma->rx_busy[idx]) idx ^= 1u;
+    if (dma->rx_busy[idx]) return false;
     /* Initialization and privacy wipes can leave dirty lines over the RX slot.
      * Clean the entire aligned slot before handing ownership to DMA. */
     if (dma->ops->clean_dcache != NULL) {

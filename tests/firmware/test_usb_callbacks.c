@@ -8,6 +8,7 @@
 static uint8_t speaker[192], mic[98];
 static uint16_t pending, sent;
 static bool sof;
+bool tud_audio_n_fb_set(uint8_t id, uint32_t fb) { assert(!id && fb); return true; }
 bool tud_inited(void) { return true; }
 void tud_sof_cb_enable(bool enable) { sof = enable; }
 uint16_t tud_audio_n_available(uint8_t id) { assert(id == 0); return pending; }
@@ -43,7 +44,9 @@ int main(void) {
     for (unsigned i=0; i<sizeof speaker; ++i) speaker[i]=(uint8_t)(i+5);
     pending = sizeof speaker;
     assert(tud_audio_rx_done_post_read_cb(0,pending,0,2,1) && !pending);
-    suf_audio_runtime_pump_playback(&h.rt,48);
+    suf_usb_audio_sof_cb(1);
+    suf_usb_audio_sof_cb(1);
+    assert(h.dma_state.submit_tx_calls == 1);
     assert(memcmp(speaker,h.dma_state.last_tx,sizeof speaker)==0);
     assert(suf_audio_runtime_set_mic_muted(&h.rt,false));
     memcpy(h.dma_state.rx_slot_ptr[0],speaker,96);

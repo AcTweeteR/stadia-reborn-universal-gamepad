@@ -155,6 +155,7 @@ void suf_usb_audio_sof_cb(uint32_t frame_count) {
         g_sof_init = true;
     } else {
         uint32_t delta = (raw - g_sof_last_raw) & 0x7FFu;
+        if (delta == 0u) return; /* No second transfer for a duplicate SOF. */
         g_sof_ext += delta;
         g_sof_last_raw = (uint16_t)raw;
     }
@@ -162,6 +163,10 @@ void suf_usb_audio_sof_cb(uint32_t frame_count) {
         return;
     }
     suf_audio_runtime_on_sof(g_audio_rt, g_sof_ext);
+    /* Full speed: one 48-frame block per 1 ms, in TinyUSB task context. */
+    if (g_spk_alt == 1u) {
+        suf_audio_runtime_pump_playback(g_audio_rt, SUF_SAI_BLOCK_FRAMES);
+    }
     if (g_spk_alt != 0u && g_audio_rt->uac.playback_alt &&
         g_audio_rt->uac.playback_clock.valid && g_audio_rt->last_feedback_q16 != 0u) {
         (void)tud_audio_n_fb_set(0u, g_audio_rt->last_feedback_q16);

@@ -1005,6 +1005,8 @@ static void test_scenario_d_usb_hid_plus_audio(void) {
     }
     assert(b.usb_input_calls - hid_before == 135u); /* Zero dropped HID reports. */
     assert(b.dma_tx_submits == 135u && mic_bytes > 0u);
+    assert(b.dma_rx_submits == 2u + 135u); /* Both slots primed, every completion rearmed. */
+    assert(rt.audio_rt.dma.completed_rx_frames == 135u * 48u);
 
     uint8_t req[2] = { SUF_VENDOR_BT_AUDIO_DIAG, 0x00u }, resp[64];
     assert(suf_vendor_handle_packet(&rt.vendor, req, 2u, resp, sizeof(resp)) == 64u);
