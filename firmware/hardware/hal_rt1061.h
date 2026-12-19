@@ -13,7 +13,7 @@ void hal_ocram_dma_init(void);
 bool hal_init_clocks_and_usb_phy(void);
 void hal_systick_init(uint32_t hz);
 uint32_t hal_millis(void);
-void hal_delay_ms(uint32_t ms);
+bool hal_delay_ms(uint32_t ms);
 
 void hal_gpio_init_buttons(void);
 uint32_t hal_gpio_read_buttons_active_low(void);
@@ -32,7 +32,7 @@ bool hal_uart3_init(uint32_t baud);
 /* Report UART errors to the HCI owner, which must restart the radio session. */
 int hal_uart3_rx(uint8_t *data, size_t capacity, size_t *received);
 int hal_uart3_tx(void *ctx, const uint8_t *data, size_t len);
-void hal_bt_reset_with_cts_strap(void);
+bool hal_bt_reset_with_cts_strap(void);
 
 void hal_sai1_init_48k_16bit(void);
 

@@ -128,17 +128,18 @@ uint32_t hal_millis(void) {
     return g_ms_ticks;
 }
 
-void hal_delay_ms(uint32_t ms) {
-    uint32_t start = g_ms_ticks;
-    if ((RT_SYSTICK_CSR & 1u) == 0u) {
-        while (ms-- > 0u) {
-            for (volatile uint32_t i = 0; i < 20000u; i++) {}
+bool hal_delay_ms(uint32_t ms) {
+    if (!ms) return true;
+    if (ms > 1000u || !(RT_SYSTICK_CSR & 1u)) return false;
+    /* Reading CSR clears COUNTFLAG. Discard the first partial interval.
+     * Each wait is bounded even when interrupts are masked or the clock stops. */
+    for (uint32_t interval = 0; interval <= ms; ++interval) {
+        uint32_t polls = 2000000u;
+        while (!(RT_SYSTICK_CSR & (1u << 16))) {
+            if (--polls == 0u) return false;
         }
-        return;
     }
-    while ((uint32_t)(g_ms_ticks - start) < ms) {
-        __WFI();
-    }
+    return true;
 }
 
 void hal_gpio_init_buttons(void) {
@@ -480,7 +481,7 @@ int hal_uart3_tx(void *ctx, const uint8_t *data, size_t len) {
     return suf_uart_h4_transmit(&g_uart3, data, len, 250u);
 }
 
-void hal_bt_reset_with_cts_strap(void) {
+bool hal_bt_reset_with_cts_strap(void) {
     /* BT_REG_ON (GPIO3_20) & BT_DEV_WAKE (GPIO3_27) outputs. */
     iomux_cfg(RT_MUX_GPIO_EMC_34, 5u, RT_PAD_OUT_STD);
     iomux_cfg(RT_MUX_GPIO_EMC_41, 5u, RT_PAD_OUT_STD);
@@ -493,14 +494,19 @@ void hal_bt_reset_with_cts_strap(void) {
     RT_GPIO_DR_CLEAR(RT_GPIO4_BASE) = (1u << 15);
     RT_GPIO_GDIR(RT_GPIO4_BASE) |= (1u << 15);
 
-    hal_delay_ms(50u);
-    RT_GPIO_DR_SET(RT_GPIO3_BASE) = (1u << 20); /* Release BT_REG_ON HIGH */
-    hal_delay_ms(50u);
+    bool ready = hal_delay_ms(50u);
+    if (ready) {
+        RT_GPIO_DR_SET(RT_GPIO3_BASE) = (1u << 20); /* Release BT_REG_ON HIGH */
+        ready = hal_delay_ms(50u);
+    }
+    if (!ready) RT_GPIO_DR_CLEAR(RT_GPIO3_BASE) = (1u << 20);
+
 
     /* Release GPIO_EMC_15 back to ALT2 LPUART3_CTS_B. */
     RT_GPIO_GDIR(RT_GPIO4_BASE) &= ~(1u << 15);
     iomux_cfg(RT_MUX_GPIO_EMC_15, 2u, RT_PAD_BTN_PULLUP);
     SUF_REG32(RT_SEL_LPUART3_CTS_B) = 0u;
+    return ready;
 }
 
 /* -------- SAI1 48 kHz 16-bit I2S TX/RX init -------- */
@@ -539,11 +545,13 @@ void hal_bq2742x_wake_pulse(void) {
     iomux_cfg(RT_MUX_GPIO_B1_12, 5u, RT_PAD_OUT_STD);
     RT_GPIO_DR_SET(RT_GPIO2_BASE) = (1u << 28);
     RT_GPIO_GDIR(RT_GPIO2_BASE) |= (1u << 28);
-    hal_delay_ms(2u);
-    RT_GPIO_DR_CLEAR(RT_GPIO2_BASE) = (1u << 28);
-    hal_delay_ms(2u);
-    RT_GPIO_DR_SET(RT_GPIO2_BASE) = (1u << 28);
-    hal_delay_ms(2u);
+    if (hal_delay_ms(2u)) {
+        RT_GPIO_DR_CLEAR(RT_GPIO2_BASE) = (1u << 28);
+        if (hal_delay_ms(2u)) {
+            RT_GPIO_DR_SET(RT_GPIO2_BASE) = (1u << 28);
+            (void)hal_delay_ms(2u);
+        }
+    }
     RT_GPIO_GDIR(RT_GPIO2_BASE) &= ~(1u << 28);
     iomux_cfg(RT_MUX_GPIO_B1_12, 5u, RT_PAD_HIZ_ANALOG);
 }
