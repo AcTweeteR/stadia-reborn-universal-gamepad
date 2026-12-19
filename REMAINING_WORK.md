@@ -1,14 +1,32 @@
-# Software pendiente
+# Trabajo pendiente y estado tras `v0.3.0-alpha`
 
-| ID | Área | Tarea | Dependencia |
-|---|---|---|---|
-| BT | Bluetooth | Scheduler ACL TX y enlace de L2CAP con SDP/HID Classic, ATT/GATT, seguridad, bonding y claves | Transporte y banco de pruebas, elección de pila y licencia |
-| AUDIO | Audio | Integrar TinyUSB/SAI y DMA, manejo asíncrono y códec de placa | Confirmar contrato de clocks y enrutado analógico |
-| WLAN | Wi-Fi | Radio nativa y receptor autorizado | Firmware WLAN, interfaz física y protocolo compatible |
-| USB | Compatibilidad | Completar identidad y modos Switch, interoperabilidad DS4 | Capturas del host y VID/PID asignados |
-| NOR | Ajustes | Backend en RT1061 y guardado de Studio a NOR | Regiones verificadas, ejecución fuera de la NOR durante su modificación |
-| POWER | Energía | Habilitar señal de fallo PWM y reanudación | Medición de placa y comportamiento OEM |
-| TOOLS | Flasheador | Elegibilidad de respaldo y recuperación real | Cargador y validación física específica |
-| QA | Revisión | Cotejar fuentes y licencias restantes; validar plataformas | Acceso a repositorios y equipos de ensayo |
+En `v0.3.0-alpha` (`installation_allowed=false`, `hardware_certified=false`) la pila software principal queda implementada y verificada en simulación/host y compilación cruzada ARM (`arm_linkage_audit.py --check`: `PASS`). El trabajo restante se concentra en la habilitación física sobre placa real (`B-001` / `B-002`) y brechas de seguridad/radio específicas.
 
-El diario migra la versión 1 a 2 en memoria. El adaptador NOR revalida identidad y geometría, alinea sectores, separa reservas de rangos protegidos y divide cada programación por página. El marcador se programa al final y se conserva la copia anterior. No se ha asignado una dirección al mando. Permanecen volátiles los cambios de configuración en el firmware experimental.
+## Resuelto en software (`v0.3.0-alpha`)
+
+| Módulo / Área | Implementación completada en `v0.3.0-alpha` | Evidencia |
+|---|---|---|
+| **Bluetooth transporte y servicios Classic** | `hci_dispatch`, `sdp_classic`, `hid_classic` (SDP + HIDP para Switch Pro `057E:2009` + HD Rumble y Universal HID) | `test_hci_dispatch`, `test_bt_classic_services` |
+| **Bluetooth BLE HOGP y criptografía** | `ble_crypto` (AES-128, `c1`, `s1`) y `ble_hogp` (ATT/GATT, SMP Legacy Pairing, Xbox Series `045E:0B13` w/ MSD Tizen + Universal BLE) | `test_ble_hogp` (7 suites) |
+| **Runtime unificado Bluetooth** | `bt_runtime` (máquina de estados Classic + BLE, 4 slots de host, degradación `NO_HCD`, suspensión y recuperación ante fallos) | `test_bt_session` (4 suites) |
+| **Audio y puente TinyUSB UAC2** | `sai_edma` (ping-pong 48 frames), `audio_runtime` y `usb_audio` (variante `integration` con descriptor UAC2 de 241 B) | `test_audio_integration` (14/14) |
+| **Runtime cooperativo principal** | `suf_runtime` (`core/runtime.c`) integrado en los 6 binarios ARM (`default`, `integration`, `minimal_usb`), aislamiento de fallos (`SUF_FAULT_*`) | `test_runtime_integration` (Escenarios A–J + soak 10k) |
+| **Diagnóstico, Studio y Wi-Fi** | Vendor `0xF8` redactado, paneles BT/Audio/Wi-Fi en SUF Studio, validador `stadiacast_proto` y auditoría `arm_linkage_audit` | `pytest` (76 passed), `arm_linkage_audit.py --check` |
+
+## Pendiente real (priorizado)
+
+| Prioridad | ID | Área | Tarea pendiente | Dependencia / Nota técnica |
+|---|---|---|---|---|
+| **P0** | `HW-BRINGUP` | Placa RT1061 | Bring-up físico en mando Stadia experimental (`B-001`): relojes, ADC/Hall, I2C (`LP5562`, `TS3A227E`, `WM8904`, `BQ2742X`), PWM háptico y UART HCI | Unidad física disponible y banco de medida autorizado |
+| **P0** | `BT-HCD` | Bluetooth | Extracción local del patchram `BCM43458F` (`.hcd`) mediante `suf-cli extract-hcd` y validación en UART real (`B-002`) | Volcado autorizado local (no redistribuible en el repo) |
+| **P0** | `BT-TRNG` | Seguridad BLE | Conectar el callback de entropía en `hal_rt1061.c` (`.get_entropy = NULL` en `v0.3.0-alpha`, fail-closed) al periférico TRNG del `MIMXRT1061` | Requisito obligatorio antes de permitir emparejamiento BLE en hardware |
+| **P0** | `AUDIO-DMA` | Audio `SAI1`/eDMA | Reubicar `audio_rt.dma` (buffers `tx_buf`/`rx_buf` de `suf_sai_edma_t`, actualmente en DTCM `.bss` dentro de `suf_runtime_t`) en `.ocram_dma` (`SUF_DMA_SECTION`) antes de habilitar `SAI1`/eDMA físico | Coherencia DMA / D-cache en Cortex-M7 (`ERR` / alineación 32 B) |
+| **P1** | `NOR-PERSIST` | Ajustes y bonding | Backend NOR físico (`FlexSPI`), guardado desde Studio (`0xF6`) sin interferir con `BEE Region 1` ni `Bootloader KVS`, y persistencia de `EDIV`/`Rand` junto a `LTK` en slots BLE | Regiones verificadas en flash real y ejecución fuera de NOR durante programación |
+| **P1** | `BT-LESC` | Seguridad BLE | Añadir soporte LE Secure Connections (ECDH P-256) sobre `ble_crypto`/`ble_hogp` para hosts que rechacen Legacy Pairing | Ampliación criptográfica y pruebas de interoperabilidad |
+| **P1** | `WLAN-SDIO` | Wi-Fi | Driver SDIO nativo para radio WLAN en RT1061, carga de firmware WLAN extraído localmente e integración nativa de `stadiacast` en placa | Firmware WLAN, interfaz física y protocolo verificado |
+| **P2** | `MAC-NOTARY` | SUF Studio | Firma con Developer ID y notarización Apple para el paquete macOS `arm64` (actualmente firma ad-hoc) | Cuenta Apple Developer y entorno de firma |
+| **P2** | `QA-PLAT` | Certificación | Validación física completa por plataforma (Windows, macOS, Linux, Steam Deck, Android, iOS/tvOS, Tizen/webOS, Switch/Switch 2) | Superar `B-001` y registrar resultados en `COMPATIBILITY_MATRIX.md` |
+
+## Nota heredada sobre diario y NOR (`0.2.0-alpha`)
+
+El diario migra la versión 1 a 2 en memoria. El adaptador NOR revalida identidad y geometría, alinea sectores, separa reservas de rangos protegidos y divide cada programación por página. El marcador se programa al final y se conserva la copia anterior. No se ha asignado una dirección al mando. Permanecen volátiles los cambios de configuración en el firmware experimental mientras no se habilite el backend NOR físico.

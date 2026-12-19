@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Static ARM Cortex-M7 ELF linkage and call-graph reachability auditor (MIT).
 
 Inspects compiled ELFs in firmware/build/ using arm-none-eabi-{nm,readelf,objdump,size}

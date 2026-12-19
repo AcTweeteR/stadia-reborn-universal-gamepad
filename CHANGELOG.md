@@ -16,8 +16,28 @@ El formato de este historial sigue [Keep a Changelog](https://keepachangelog.com
 
 ### Planificado (Fase 9 — bloqueado por `B-001`)
 - Certificación física en hardware real (`PASS_HARDWARE`) sobre mando Stadia experimental en macOS Apple Silicon, Windows y Linux.
-- Captura de micrófono en vivo vía anillo DMA RX `SAI1` (`tud_audio_tx_done_pre_load_cb`) y persistencia NOR dedicada para `SUF_VENDOR_PERSIST`.
+- Reubicación de `audio_rt.dma` a `.ocram_dma`, conexión de TRNG físico en `hal_rt1061.c`, persistencia NOR física (incluyendo `EDIV`/`Rand`) y firmware Wi-Fi SDIO nativo.
 - Lanzamiento reproducible `v1.0` tras validación completa.
+
+---
+
+## [0.3.0-alpha] - 2026-12-19
+
+> **Pre-release `alpha` (`installation_allowed=false`, `hardware_certified=false` — pendiente de certificación física [`B-001`](BLOQUEOS.md) y `.hcd` [`B-002`](BLOQUEOS.md)).**
+
+### Añadido y Cambiado (Waves 1–5)
+- **Bluetooth Classic y BLE HOGP (`009be76`, `586efe0`):**
+  - Despachador HCI (`hci_dispatch.c`), servicios SDP y HIDP Classic (`sdp_classic.c`, `hid_classic.c`) para `Switch Pro` (`057E:2009` + HD Rumble) y `Universal HID`.
+  - Cifrado SMP (`ble_crypto.c`: AES-128 FIPS-197, `c1`, `s1`, comparación en tiempo constante) y servicio BLE HOGP (`ble_hogp.c`: ATT/GATT, SMP Legacy Pairing, `Xbox Series 045E:0B13` con descriptor MSD compatible con Samsung Tizen y fallback Universal BLE).
+  - Máquina de estados unificada `bt_runtime.c` con gestión de 4 slots de host, degradación segura `NO_HCD`, suspensión y recuperación ante fallos.
+- **Audio `SAI1`/eDMA y variante TinyUSB UAC2 (`009be76`, `586efe0`):**
+  - Controlador ping-pong `sai_edma.c` (48 muestras/bloque, tokens de descarte obsoleto) y `audio_runtime.c` con estados de jack de 4 polos y consentimiento explícito de captura.
+  - Puente TinyUSB UAC2 (`usb_audio.c`, descriptor de `241` B, `SUF_BUILD_INTEGRATION=1`) y endurecimiento de perfiles USB `Switch Pro` y `DS4`.
+- **Runtime cooperativo y 6 variantes de compilación ARM (`f14e1e8`):**
+  - `suf_runtime` (`core/runtime.c`) integrado en `main.c` y `hal_rt1061.c` con ticks `1/10/250 ms`, arranque BT HCD no bloqueante con USB activo, aislamiento de fallos (`SUF_FAULT_*`) y 6 artefactos ARM (`default`, `integration`, `minimal_usb` en XIP y DTCM RAM).
+- **Herramientas, Studio, StadiaCast y auditoría ARM (`29031c1`):**
+  - Protocolo Vendor `0xF8` redactado (diagnóstico BT/Audio sin filtrar LTK ni MAC completas), paneles BT/Audio/Wi-Fi en SUF Studio, validador `stadiacast_proto.py` y auditoría de alcanzabilidad `arm_linkage_audit.py`.
+  - Verificación integral en host (`203` C unitarios, `14` suites `audit-test` con Escenarios A–J + soak `10.000` ticks bajo ASan/UBSan, `clang --analyze` limpio, `76` pytest, `verify-layout` 6/6, `verify-manifest` 6/6).
 
 ---
 

@@ -1,4 +1,55 @@
-Los resultados de 0.2.0-alpha están en [informe de software](SOFTWARE_COMPLETION_REPORT.md).
+# Informe de verificación `v0.3.0-alpha`
+
+Todas las pruebas de `v0.3.0-alpha` se ejecutaron en el host local (`macOS arm64`, `Apple clang 21.0.0`, `arm-none-eabi-gcc 16.2.0`) con **`installation_allowed: false`** y **`hardware_certified: false`**. No se ejecutaron binarios en un mando Google Stadia físico (`B-001`).
+
+## Comandos ejecutados y resultados
+
+```sh
+make -B -C firmware verify-layout
+make -C firmware host-test audit-test HOST_CC="clang -Werror -fsanitize=address,undefined -fno-sanitize-recover=all"
+clang --analyze -std=c11 -Wall -Wextra -DSUF_HOST_TEST=1 -Ifirmware/core -Ifirmware/hardware -Ifirmware/usb firmware/settings/*.c firmware/input/*.c firmware/haptics/*.c firmware/profiles/*.c firmware/audio/*.c firmware/bluetooth/*.c firmware/hardware/sai_edma.c firmware/power/*.c firmware/recovery/*.c firmware/wifi/*.c firmware/core/runtime.c
+python3 tools/diagnostics/arm_linkage_audit.py --check
+tools/.venv/bin/python -m pytest -q -p no:cacheprovider tests
+node --check tools/suf-studio/web/app.js && node --check tools/suf-studio/web/input-monitor.js
+python3 tools/firmware-builder/hygiene_check.py
+tools/.venv/bin/python -m tools.flasher.cli verify-manifest releases/v0.3.0-alpha/manifest.json
+```
+
+### 1. Batería C en host bajo ASan + UBSan + `-Werror` (`host-test` + `audit-test`: 15 ejecutables / 14 suites `audit-test`)
+
+| Ejecutable | Alcance | Resultado observado |
+|---|---|---|
+| `test_suf_firmware` (`host-test`) | Pipeline de entrada, perfiles, energía, háptica, BT/audio base | **203 passed, 0 failed** |
+| `test_journal` | Diario v1->v2, 416 posiciones de corte previas a commit | **PASS** |
+| `test_usb` | Matriz de descriptores USB (`XInput`, `Universal`, `Stadia`, `Switch Pro`, `DS4`, `UAC2`) | **60 cases passed** |
+| `test_nor_store` | Alineación, reservas protegidas y paginación NOR simulada | **PASS** |
+| `test_hci` | H4 sintético, PatchRAM y RX ACL | **PASS** |
+| `test_pcm_stream` | Ruta PCM estéreo/mono y consentimiento | **PASS** |
+| `test_uart_h4_io` | UART H4 plazos, RX y errores | **PASS** |
+| `test_l2cap_classic` | Señalización L2CAP Classic | **PASS** |
+| `test_hci_acl_tx` | Fragmentación ACL TX, créditos y desconexión | **PASS** |
+| `test_hci_dispatch` | Despacho HCI y L2CAP saliente (`sizeof(suf_hci_dispatch_t)=624`) | **PASS** |
+| `test_bt_classic_services` | SDP Classic + HIDP (`Switch Pro` / `Universal HID`) | **PASS: 4 test groups** |
+| `test_ble_hogp` | `ble_crypto` + `ble_hogp` GATT/ATT/SMP (`sizeof(suf_ble_hogp_t)=168`) | **PASS (7 suites)** |
+| `test_audio_integration` | `sai_edma` (`672 B`) + `audio_runtime` (`2400 B`) | **PASS: 14/14** |
+| `test_bt_session` | `bt_runtime` (`6824 B`): `NO_HCD`, 17 pasos Classic Switch Pro, BLE Xbox, slots/sleep/faults | **ALL BT SESSION TESTS PASSED** |
+| `test_runtime_integration` | `suf_runtime` completo: Escenarios **A–J** + soak de **10.000 ticks** (`HID=10000`, `ACL=1254`) | **ALL runtime integration scenarios A-J + 10k soak PASSED** |
+
+### 2. Análisis estático, compilación ARM y herramientas Python/JS
+
+| Verificación | Resultado observado |
+|---|---|
+| `clang --analyze` (módulos C del firmware incluido `runtime.c`, `bluetooth/*`, `audio/*`, `sai_edma.c`) | **0 errores, 0 diagnósticos** (exit code `0`) |
+| `arm_linkage_audit.py --check` (`arm-none-eabi-gcc 16.2.0`) | **PASS**: `suf-ram` `408/409`, `suf-xip` `408/409`, `suf-ram-integ` `481/489`, `suf-xip-integ` `481/489`, `suf-ram-minimal` `235/239`, `suf-xip-minimal` `235/239` |
+| `firmware/linker/verify_layout.py` (6 imágenes) | **6/6 layout OK** (`52720`, `54376`, `60056`, `61712`, `28680`, `30336` bytes; `.ocram_dma = 3584 bytes` en todas) |
+| `pytest` (`tests/`) | **77 passed**, 1 aviso (`StarletteDeprecationWarning` en `TestClient`; incluye regresión `build_macos.py` para `stadiacast_proto.py`) |
+| `node --check` (`app.js`, `input-monitor.js`) | **OK** |
+| `hygiene_check.py` | **PASSED** (`0 proprietary blobs or forbidden binaries in source tree`) |
+| `verify-manifest releases/v0.3.0-alpha/manifest.json` | **`valid: true`, `checked: 6`, `errors: []`** (`installation_allowed: false`, `hardware_certified: false`) |
+
+---
+
+Los resultados previos de `0.2.0-alpha` y `audit1` se conservan en [informe de software](SOFTWARE_COMPLETION_REPORT.md) y a continuación.
 
 # Informe de audit1
 

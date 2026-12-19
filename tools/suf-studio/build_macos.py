@@ -52,6 +52,7 @@ def main(destination):
         "--collect-submodules", "usb", "--hidden-import", "hid",
         "--add-data", f"{STUDIO / 'web'}:web",
         "--add-data", f"{STUDIO.parent / 'wifi-companion/suf_wifi_guard.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/stadiacast_proto.py'}:wifi-companion",
         str(STUDIO / "app.py"),
     ], env=build_env, check=True)
     bundle = dist / NAME

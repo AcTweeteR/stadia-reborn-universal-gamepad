@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Gotham Wi-Fi / StadiaCast protocol validator and frame parser (MIT, pure stdlib)."""
 
 from __future__ import annotations

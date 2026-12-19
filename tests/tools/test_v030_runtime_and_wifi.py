@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Tests for v0.3.0 vendor 0xF0[40..48]/0xF8, Studio BT/Audio/Wi-Fi APIs, stadiacast_proto, and ARM linkage auditor."""
 
 from __future__ import annotations
@@ -300,3 +301,9 @@ def test_arm_linkage_audit_check() -> None:
     assert by_name["suf-xip"]["modules"]["bt_runtime"]["status"] == "reachable"
     assert by_name["suf-xip"]["modules"]["audio_runtime"]["status"] == "reachable"
     assert by_name["suf-xip-integ"]["modules"]["audio_device"]["status"] == "reachable"
+
+
+def test_build_macos_bundles_wifi_modules() -> None:
+    src = (REPO_ROOT / "tools" / "suf-studio" / "build_macos.py").read_text(encoding="utf-8")
+    assert "wifi-companion/suf_wifi_guard.py" in src
+    assert "wifi-companion/stadiacast_proto.py" in src
