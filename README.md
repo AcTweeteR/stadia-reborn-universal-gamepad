@@ -1,4 +1,6 @@
-# Stadia Universal Firmware · 0.1.0-alpha.audit1
+Versión 0.2.0-alpha. Consulta [notas de versión](RELEASE_NOTES.md) y [resultado de software](SOFTWARE_COMPLETION_REPORT.md).
+
+# Stadia Universal Firmware · 0.2.0-alpha
 
 **Experimental. No instalar en el mando.** La revisión independiente retiró rutas que mostraban éxito sin demostrar el efecto físico. Solo está habilitado el diagnóstico de hardware. El paquete contiene imágenes de análisis.
 

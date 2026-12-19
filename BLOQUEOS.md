@@ -1,3 +1,5 @@
+Consulta [trabajo restante](REMAINING_WORK.md) y [dependencias físicas](HARDWARE_DEPENDENCIES.md) para 0.2.0-alpha.
+
 # Bloqueos de audit1
 
 ## Trabajo de software abierto

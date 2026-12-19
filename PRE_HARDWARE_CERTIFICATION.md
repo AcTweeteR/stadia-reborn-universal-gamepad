@@ -1,3 +1,5 @@
+Para 0.2.0-alpha se mantiene la instalación deshabilitada. Consulta [resultado de software](SOFTWARE_COMPLETION_REPORT.md).
+
 # Dictamen de preinstalación
 
 **No se concede PRE_HARDWARE_READY.** Se conserva v0.1.0-alpha.audit1 en canal experimental y la telemetría sigue indicando 0.1.0. No hay resultado físico. Los identificadores USB de referencia no acreditan titularidad para distribuir, certificación MFi ni autenticación de consola.

@@ -1,3 +1,5 @@
+La tabla anterior corresponde a audit1. [Comparación 0.2.0-alpha](SOFTWARE_COMPLETION_REPORT.md).
+
 # Funciones de audit1
 
 | Función | Estado verificable | Límite |

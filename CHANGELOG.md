@@ -1,3 +1,7 @@
+# 0.2.0-alpha
+
+Inversión de ejes, migración de ajustes, adaptador NOR, transporte HCI/ACL, ruta PCM y monitor de Studio.
+
 # 0.1.0-alpha.audit1 · experimental
 
 Correcciones de arranque, USB y diagnóstico. Retirada de audio artificial y bloqueo de mutaciones físicas. Diario y verificación de copias simulados. Sin promoción a 0.2.0. Ver FIXES.md.

@@ -1,3 +1,5 @@
+Se incorporó código MIT de Luis Gomez Arraga, stadia-controller-re 94a19710032d820ab80d636a974c0f32e98e25d9. Véase [integración](UPSTREAM_INTEGRATION_REPORT.md).
+
 > **Archivo histórico de v0.1.0-alpha.** Las propuestas, licencias atribuidas y conclusiones de las fases anteriores requieren contraste. No ejecutar procedimientos de instalación. Para audit1 prevalecen PRE_HARDWARE_CERTIFICATION.md, UPSTREAM_COMPARISON.md y BLOQUEOS.md de la raíz.
 
 # Avisos Legales, Atribuciones y Política de No Redistribución (`NOTICE.md`)

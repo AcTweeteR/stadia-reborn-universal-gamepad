@@ -1,3 +1,5 @@
+Los resultados de 0.2.0-alpha están en [informe de software](SOFTWARE_COMPLETION_REPORT.md).
+
 # Informe de audit1
 
 En el Mac local se obtuvieron 196 comprobaciones C sin fallos, 60 combinaciones USB y 63 pruebas Python. Un aviso de obsolescencia de Starlette TestClient. No se suman estas cifras como pruebas independientes equivalentes. Las comprobaciones C incluyen aserciones dentro de bucles. La entrega original declaraba 179 y 40 y se modificaron los vectores que legitimaban resultados incorrectos.

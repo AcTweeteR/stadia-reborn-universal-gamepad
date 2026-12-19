@@ -1,3 +1,5 @@
+Los candidatos de prueba se amplían en [validación USB](USB_PROFILE_VALIDATION.md).
+
 # Compatibilidad pendiente por plataforma
 
 Cada fila incluye todas las variantes nombradas. Ninguna se ensayó con SUF. El perfil es una propuesta para probar. En cada dispositivo registrar reconocimiento, botones y juego por separado, versión del SO y si se usó software adicional.
