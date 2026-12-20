@@ -55,7 +55,24 @@ async def serve_desktop(app: object, parent: int) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="suf-studio", description="SUF Studio local desktop/web app (MIT)")
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "--bridge":
+        companion = STUDIO_DIR.parent / "wifi-companion"
+        if str(companion) not in sys.path:
+            sys.path.insert(0, str(companion))
+        import pad_bridge  # noqa: E402
+
+        return int(pad_bridge.main(argv[1:]) or 0)
+    if argv and argv[0] == "--cli":
+        tools_dir = STUDIO_DIR.parent
+        if str(tools_dir) not in sys.path:
+            sys.path.insert(0, str(tools_dir))
+        from flasher import cli as suf_cli  # noqa: E402
+
+        return int(suf_cli.main(argv[1:]))
+
+    parser = argparse.ArgumentParser(prog="suf-studio", description="SUF Studio All-in-One app (MIT)")
     parser.add_argument("--version", action="version", version="%(prog)s 0.5.0-alpha")
     parser.add_argument("--host", default="127.0.0.1", help="Loopback address to bind (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Local HTTP port (default: 8765)")

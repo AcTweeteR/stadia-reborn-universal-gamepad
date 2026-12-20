@@ -5,23 +5,42 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import select
+import queue
 import subprocess
 import tempfile
+import threading
 from urllib.error import HTTPError
 from urllib.request import Request, ProxyHandler, build_opener
 
 
+def _read_port_line(stdout, timeout_s: float = 15.0) -> int:
+    q: queue.Queue[str] = queue.Queue(maxsize=1)
+
+    def _reader() -> None:
+        try:
+            q.put(stdout.readline())
+        except Exception:
+            q.put("")
+
+    threading.Thread(target=_reader, daemon=True).start()
+    try:
+        line = q.get(timeout=timeout_s).strip()
+    except queue.Empty:
+        raise RuntimeError("Engine did not announce a port") from None
+    if not line:
+        raise RuntimeError("Engine closed stdout before announcing a port")
+    return int(line)
+
+
 def check_engine(engine: Path, mock: bool) -> None:
     with tempfile.TemporaryDirectory() as home:
+        env = {**os.environ, "HOME": home, "LOCALAPPDATA": home, "XDG_DATA_HOME": home}
         proc = subprocess.Popen(
             [str(engine), "--desktop", "--no-browser"] + (["--mock"] if mock else []),
-            stdout=subprocess.PIPE, text=True, env={**os.environ, "HOME": home},
+            stdout=subprocess.PIPE, text=True, env=env,
         )
         try:
-            if not select.select([proc.stdout], [], [], 15)[0]:
-                raise RuntimeError("Engine did not announce a port")
-            port = int(proc.stdout.readline())
+            port = _read_port_line(proc.stdout, timeout_s=15.0)
             client = build_opener(ProxyHandler({}))
 
             def request(path, data=None, expected=200):
@@ -69,4 +88,5 @@ def check_engine(engine: Path, mock: bool) -> None:
                 proc.kill()
                 proc.wait()
                 raise
-            proc.stdout.close()
+            if proc.stdout:
+                proc.stdout.close()

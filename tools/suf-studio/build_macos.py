@@ -53,12 +53,20 @@ def main(destination):
         sys.executable, "-m", "PyInstaller", "--onedir", "--name", NAME, "--noupx",
         "--target-arch", "arm64", "--distpath", str(dist),
         "--workpath", str(destination / "work"), "--specpath", str(destination),
-        "--paths", str(STUDIO), "--paths", str(STUDIO.parent), "--hidden-import", "server", "--collect-submodules", "uvicorn",
+        "--paths", str(STUDIO), "--paths", str(STUDIO.parent),
+        "--paths", str(STUDIO.parent / "wifi-companion"),
+        "--hidden-import", "server", "--hidden-import", "pad_bridge",
+        "--collect-submodules", "uvicorn",
         "--collect-submodules", "usb", "--hidden-import", "hid",
         "--add-data", f"{STUDIO / 'web'}:web",
         "--add-data", f"{STUDIO.parent / 'wifi-companion/suf_wifi_guard.py'}:wifi-companion",
         "--add-data", f"{STUDIO.parent / 'wifi-companion/stadiacast_proto.py'}:wifi-companion",
         "--add-data", f"{STUDIO.parent / 'wifi-companion/cast_wire.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/pad_bridge.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/cast_errors.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/cast_gamepad.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/cast_inputs.py'}:wifi-companion",
+        "--add-data", f"{STUDIO.parent / 'wifi-companion/cast_ojd_gamepad.py'}:wifi-companion",
         "--add-data", f"{STUDIO.parent / 'wifi-companion/STADIACAST-LICENSE.txt'}:wifi-companion",
         str(STUDIO / "app.py"),
     ], env=build_env, check=True)
@@ -86,6 +94,13 @@ def main(destination):
     collect_licenses(bundle / "Third-party licenses")
     shutil.copyfile(STUDIO / "PORTABLE_ES.md", bundle / "LEEME.md")
     shutil.copyfile(STUDIO.parent / "wifi-companion/STADIACAST-LICENSE.txt", bundle / "LICENSE-StadiaCast")
+    rel = PROJECT / "releases" / "v0.5.0-alpha"
+    if rel.is_dir():
+        fw_out = bundle / "firmware"
+        fw_out.mkdir(exist_ok=True)
+        for item in rel.iterdir():
+            if item.is_file() and item.suffix in {".bin", ".json", ".txt", ".md"}:
+                shutil.copyfile(item, fw_out / item.name)
     subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(app)], check=True)
     subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     for mock in (True, False):

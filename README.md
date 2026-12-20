@@ -17,6 +17,17 @@
 
 > **Contributions are warmly welcome!** Whether you have a Stadia Controller sitting in a drawer, expertise in embedded systems (`NXP i.MX RT1061` / ARM Cortex-M7 / TinyUSB), Bluetooth (`BCM43458F`), USB Audio (`UAC2` / `WM8904`), cross-platform tooling (macOS / Linux / Windows), or simply want to run safe read-only USB diagnostics and share anonymized observations, check out [How to Contribute](#-how-to-contribute-everyone-is-welcome) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### ⬇️ One-Click Download (All-in-One App for macOS & Windows)
+
+**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` + virtual gamepad bridge + `suf-cli` + compiled `0.5.0-alpha` firmware images + licenses):
+
+| Platform | Download | How to Run |
+|---|---|---|
+| **macOS (Apple Silicon `arm64`)** | `SUF-Studio-macOS-arm64.zip` | Unzip and open **`SUF Studio.app`** (native WebKit window — choose *Simulate* or *USB Diagnostics*). |
+| **Windows (`x64`)** | `SUF-Studio-Windows-x64.zip` | Unzip and double-click **`SUF Studio.exe`** (or **`Start-SUF-Studio-Simulator.bat`** / **`Start-SUF-Studio-USB.bat`**). |
+
+> **Advanced CLI / Virtual Bridge inside the All-in-One executable:** From Terminal / PowerShell inside the unzipped folder you can also run `"SUF Studio" --bridge --source usb` (or `--cli ...`) without installing Python.
+
 ### ⚠️ Current Status (`0.5.0-alpha`) & Physical Hardware Safety
 
 > **Strict technical transparency:** Version `0.5.0-alpha` completes full software integration, ARM Cortex-M7 cross-compilation, static call-graph auditing, and deterministic host simulation with sanitizers (`ASan` + `UBSan`), **but has not yet completed physical on-board flash certification**.
@@ -100,7 +111,7 @@ Stadia-controller/
 └── releases/                  # Reproducible manifests, release notes, ARM linkage reports & SHA256SUMS
 ```
 
-### 🚀 Quickstart
+### 🛠️ For Developers (Build from Source)
 
 #### 1. Prerequisites
 
@@ -251,6 +262,17 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 > **¡Las contribuciones son muy bienvenidas!** Si tienes un mando de Stadia en un cajón, experiencia en sistemas embebidos (`NXP i.MX RT1061` / ARM Cortex-M7 / TinyUSB), Bluetooth (`BCM43458F`), audio USB (`UAC2` / `WM8904`), desarrollo multiplataforma (macOS / Linux / Windows) o simplemente quieres probar las herramientas de diagnóstico de solo lectura y compartir resultados, consulta la sección [Cómo Contribuir](#-cómo-contribuir-bienvenida-toda-la-comunidad) y [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### ⬇️ Descarga Directa (Aplicación Todo-en-Uno para Mac y Windows)
+
+**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` + puente virtual + `suf-cli` + imágenes compiladas `0.5.0-alpha` + licencias):
+
+| Plataforma | Descarga | Cómo Ejecutar |
+|---|---|---|
+| **macOS (Apple Silicon `arm64`)** | `SUF-Studio-macOS-arm64.zip` | Descomprime y abre **`SUF Studio.app`** (ventana nativa WebKit — elige *Simular sin mando* o *Diagnóstico USB*). |
+| **Windows (`x64`)** | `SUF-Studio-Windows-x64.zip` | Descomprime y haz doble clic en **`SUF Studio.exe`** (o en **`Start-SUF-Studio-Simulator.bat`** / **`Start-SUF-Studio-USB.bat`**). |
+
+> **Uso avanzado desde Terminal / PowerShell:** dentro de la carpeta descomprimida puedes lanzar también `"SUF Studio" --bridge --source usb` (o `--cli ...`) sin instalar Python.
+
 ### ⚠️ Estado Actual (`0.5.0-alpha`) y Seguridad Física
 
 > **Transparencia técnica estricta:** Esta versión (`0.5.0-alpha`) cierra la integración completa en software, compilación cruzada ARM Cortex-M7, auditoría estática del grafo de llamadas y simulación determinista con sanitizadores (`ASan` + `UBSan`), pero **aún no cuenta con certificación de flasheo sobre placa física**.
@@ -301,7 +323,7 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 - **`pad_bridge.py` (`tools/wifi-companion/pad_bridge.py`):** puente ligero que lee informes USB del mando Stadia original (`18D1:9400`) o un stream JSONL local de Stadiacast y los traduce a XInput hacia **OpenJoystickDriver** (macOS), **`/dev/uinput`** (Linux) o **`ViGEmBus`/`vgamepad`** (Windows), liberando automáticamente las entradas a neutro si el flujo se detiene.
 - **`suf_wifi_guard.py` (`tools/wifi-companion/suf_wifi_guard.py`):** política endurecida para sesiones Wi-Fi locales con Slot B / Stadiacast (prohibición de escucha en `0.0.0.0`, subredes privadas RFC1918, verificación DTLS *fail-closed*, token CSPRNG en plano de control loopback y `--no-capture` por defecto).
 
-### 🚀 Inicio Rápido
+### 🛠️ Para Desarrolladores (Compilar desde el Código Fuente)
 
 #### 1. Requisitos previos
 

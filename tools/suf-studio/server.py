@@ -7,6 +7,7 @@ import base64
 import binascii
 import importlib.util
 import json
+import os
 import platform
 import re
 import sys
@@ -24,7 +25,17 @@ TOOLS_DIR = STUDIO_DIR.parent
 REPO_ROOT = TOOLS_DIR.parent
 WEB_DIR = STUDIO_DIR / "web"
 FROZEN = bool(getattr(sys, "frozen", False))
-STATE_DIR = Path.home() / "Library" / "Application Support" / "SUF Studio" if FROZEN else REPO_ROOT
+def _frozen_state_dir() -> Path:
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "SUF Studio"
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        return base / "SUF Studio"
+    base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+    return base / "SUF Studio"
+
+
+STATE_DIR = _frozen_state_dir() if FROZEN else REPO_ROOT
 
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))

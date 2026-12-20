@@ -1,0 +1,117 @@
+name: SUF All-in-One Release (macOS + Windows + Firmware)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-arm-none-eabi binutils-arm-none-eabi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Python dependencies
+        run: python3 -m pip install -r tools/requirements-audit.txt
+
+      - name: Package verified ARM Cortex-M7 firmware images
+        run: |
+          python3 tools/firmware-builder/hygiene_check.py
+          python3 tools/firmware-builder/package_release.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suf-firmware
+          path: releases/v0.5.0-alpha/
+
+  build-macos:
+    needs: build-firmware
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install HID/USB libraries
+        run: brew install hidapi libusb
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: suf-firmware
+          path: releases/v0.5.0-alpha/
+
+      - name: Install SUF Studio & PyInstaller dependencies
+        run: |
+          python3 -m pip install -r tools/requirements-audit.txt
+          python3 -m pip install -r tools/suf-studio/requirements-package.txt
+
+      - name: Build & smoke-test All-in-One SUF Studio.app (macOS arm64)
+        run: python3 tools/suf-studio/build_macos.py dist/macos-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suf-studio-macos
+          path: dist/macos-release/SUF-Studio-macOS-arm64.zip
+
+  build-windows:
+    needs: build-firmware
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: suf-firmware
+          path: releases/v0.5.0-alpha/
+
+      - name: Install SUF Studio & PyInstaller dependencies
+        run: |
+          python -m pip install -r tools/requirements-audit.txt
+          python -m pip install -r tools/suf-studio/requirements-package.txt
+
+      - name: Build & smoke-test All-in-One SUF Studio (Windows x64)
+        run: python tools/suf-studio/build_windows.py dist/windows-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suf-studio-windows
+          path: dist/windows-release/SUF-Studio-Windows-x64.zip
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-firmware, build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            release-assets/suf-studio-macos/SUF-Studio-macOS-arm64.zip
+            release-assets/suf-studio-windows/SUF-Studio-Windows-x64.zip
+            release-assets/suf-firmware/manifest.json
+            release-assets/suf-firmware/SHA256SUMS.txt
