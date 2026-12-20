@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Extract Broadcom BCM43458F .hcd patchram locally from a user-supplied stock binary."""
 
 from __future__ import annotations

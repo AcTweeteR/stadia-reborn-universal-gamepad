@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Process-isolated runner for optional external GPL-3.0 nxp-sdp-overrun helper.
 
 SUF core stays 100% MIT: nxp-sdp-overrun is never imported in-process or vendored.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Build a portable macOS arm64 package using the running Python environment."""
 from importlib import metadata
 import os

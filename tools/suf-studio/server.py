@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """FastAPI local server for SUF Studio (127.0.0.1 only, 100% offline, MIT)."""
 
 from __future__ import annotations

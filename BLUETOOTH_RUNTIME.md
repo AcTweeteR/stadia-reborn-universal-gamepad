@@ -6,7 +6,7 @@
 
 ## 1. Pila de módulos y flujo de datos
 
-La pila Bluetooth unificada en [`bt_runtime.c`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/bluetooth/bt_runtime.c) y [`bt_runtime.h`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/bluetooth/bt_runtime.h) opera de forma cooperativa en un único contexto de primer plano (*single foreground owner*), soportando modo **Bluetooth Classic (BR/EDR)** y **BLE (HOGP + SMP)** sobre el controlador BCM43458F conectado a `LPUART3`:
+La pila Bluetooth unificada en [`bt_runtime.c`](firmware/bluetooth/bt_runtime.c) y [`bt_runtime.h`](firmware/bluetooth/bt_runtime.h) opera de forma cooperativa en un único contexto de primer plano (*single foreground owner*), soportando modo **Bluetooth Classic (BR/EDR)** y **BLE (HOGP + SMP)** sobre el controlador BCM43458F conectado a `LPUART3`:
 
 ```text
                 ┌──────────────────────────────────────┐
@@ -44,7 +44,7 @@ La pila Bluetooth unificada en [`bt_runtime.c`](file:///Users/alberto/Documents/
 ### 2.2 Arranque y descarga PatchRAM (`hci_boot.h` / `hci_boot.c`) + transferencia de cola H4
 - Secuencia de estados: `RESET_ROM` (`0x0C03`) -> `MINIDRIVER` (`0xFC2E`) -> `DOWNLOAD` (`Write_RAM 0xFC4C` .. `Launch_RAM 0xFC4E` validados previamente mediante `suf_hcd_iter_next` antes de resetear la radio) -> `SETTLE` (`250 ms`, más `50 ms` tras `MINIDRIVER`) -> `RESET_PATCHED` (`0x0C03`) -> `READY`.
 - Temporizadores: `HCI_TIMEOUT_MS = 1000 ms` por comando y `H4_GAP_TIMEOUT_MS = 200 ms` para paquetes H4 parciales.
-- **Transferencia de bytes residuales (*trailing-byte handoff*):** al alcanzar `SUF_HCI_BOOT_READY`, [`bt_runtime.c:502`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/bluetooth/bt_runtime.c#L500-L508) ejecuta `rt->h4 = rt->boot.rx;` sin reiniciar el parser. Así, si el controlador envió la cabecera parcial de un evento posterior en la misma ráfaga UART que el último `Command Complete`, los bytes restantes continúan reensamblándose limpiamente en el runtime principal.
+- **Transferencia de bytes residuales (*trailing-byte handoff*):** al alcanzar `SUF_HCI_BOOT_READY`, [`bt_runtime.c:502`](firmware/bluetooth/bt_runtime.c#L500-L508) ejecuta `rt->h4 = rt->boot.rx;` sin reiniciar el parser. Así, si el controlador envió la cabecera parcial de un evento posterior en la misma ráfaga UART que el último `Command Complete`, los bytes restantes continúan reensamblándose limpiamente en el runtime principal.
 
 ### 2.3 Despachador HCI (`hci_dispatch.h` / `hci_dispatch.c`) y corrección de opcodes
 - **Corrección crítica de opcodes HCI (`bt_protocol.h:32-33`):** respecto a la línea base `0433e0a`, se corrigió `SUF_HCI_OP_WRITE_AUTH_ENABLE` de `0x0C24u` a **`0x0C20u`** (Bluetooth Core Spec Vol 4 Part E §7.3.22) y se añadió `SUF_HCI_OP_WRITE_CLASS_OF_DEV` como **`0x0C24u`** (§7.3.26).

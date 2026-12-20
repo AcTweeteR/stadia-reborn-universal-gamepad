@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Versioned firmware manifest generator and SHA-256 verifier."""
 
 from __future__ import annotations

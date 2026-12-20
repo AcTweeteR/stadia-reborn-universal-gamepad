@@ -9,7 +9,7 @@ En el Mac, abre SUF Studio y elige **Diagnóstico USB → Entradas → Probar 8 
 Cierra Studio antes de abrir el puente. La CLI requiere Python 3.11 o posterior con hidapi para USB. En el repositorio del Mac puedes usar el entorno ya preparado.
 
 ```sh
-cd /Users/alberto/Documents/AI-Projects/Stadia-controller
+cd Stadia-controller
 tools/.venv/bin/python tools/wifi-companion/pad_bridge.py
 tools/.venv/bin/python tools/wifi-companion/pad_bridge.py --source usb
 ```

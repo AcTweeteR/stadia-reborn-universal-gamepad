@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """HID input report polling-rate and jitter probe."""
 
 from __future__ import annotations

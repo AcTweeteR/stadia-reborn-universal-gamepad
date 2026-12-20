@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Stadia Universal Firmware (SUF) cross-platform flasher engine (MIT)."""
 
 from .usb_ids import (

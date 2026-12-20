@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Reproducible release packager for Stadia Universal Firmware (SUF) (MIT).
 
 Packages only legally redistributable MIT open-source artifacts compiled from

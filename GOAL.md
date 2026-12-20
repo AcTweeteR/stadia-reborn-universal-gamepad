@@ -24,7 +24,7 @@ Ningún documento o informe de este proyecto puede declarar compatibilidad o fun
 | `UPSTREAM_VERIFIED` | Verificado en hardware por un proyecto upstream con logs/evidencias reproducibles revisadas en auditoría (ej. `stadia-controller-re/evidence/` o `rinkehorb`). |
 | `UPSTREAM_REPORTED` | Documentado o reportado por usuarios/mantenedores upstream sin evidencia directa reproducida en este repositorio. |
 | `EXPERIMENTAL` | Implementado parcialmente o en prototipo con limitaciones conocidas pendientes de validación. |
-| `BLOCKED` | Bloqueado por un impedimento explícito registrado en [BLOQUEOS.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md). |
+| `BLOCKED` | Bloqueado por un impedimento explícito registrado en [BLOQUEOS.md](BLOQUEOS.md). |
 | `UNSUPPORTED` | Fuera de alcance técnico o imposible por autenticación propietaria / limitación hardware no salvable. |
 | `NOT_TESTED` | Aún no implementado o sin pruebas ejecutadas. |
 
@@ -72,10 +72,10 @@ Se autoriza el desbloqueo permanente mediante eFuse **`FIELD_RETURN`** (`OCOTP` 
 
 - **Fases 0–8 (Descubrimiento, Gobernanza, HAL/XIP, TinyUSB/UAC2, BT/Input/Power, Wi-Fi Guard, SUF Studio/CLI, CI y Empaquetado `v0.1.0-alpha`):** **COMPLETADAS (`PASS_AUTOMATED`)** — 179 tests C, 40 tests Python/integración, compilación `arm-none-eabi-gcc 16.2.0` sin warnings, `hygiene_check.py` en verde y pre-release `releases/v0.1.0-alpha/` generada.
 - **Fase 9 — Certificación en Hardware Real (`PASS_HARDWARE`) y Lanzamiento `v1.0`:** **`BLOCKED` (`B-001`)** — Documentación final (`README.md`, `docs/MANUAL_ES.md`, `docs/ARCHITECTURE.md`, `RELEASE_NOTES.md`) completada; certificación física pendiente de conexión del mando experimental.
-- **Bloqueo principal actual:** [`B-001`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md) — No hay un mando físico conectado por USB a este MacBook Pro M1 Pro, por lo que cualquier `PASS_HARDWARE` queda diferido hasta conectar la unidad experimental.
+- **Bloqueo principal actual:** [`B-001`](BLOQUEOS.md) — No hay un mando físico conectado por USB a este MacBook Pro M1 Pro, por lo que cualquier `PASS_HARDWARE` queda diferido hasta conectar la unidad experimental.
 
 ### Instrucciones de Continuidad / Reanudación (Resume)
-1. Leer este archivo ([GOAL.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/GOAL.md)), [BLOQUEOS.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md) y [ROADMAP.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/ROADMAP.md) para situar la fase activa.
-2. Antes de editar código de bajo nivel o flasheo, consultar [HARDWARE_SAFETY.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/HARDWARE_SAFETY.md) y [RECOVERY.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/RECOVERY.md).
+1. Leer este archivo ([GOAL.md](GOAL.md)), [BLOQUEOS.md](BLOQUEOS.md) y [ROADMAP.md](ROADMAP.md) para situar la fase activa.
+2. Antes de editar código de bajo nivel o flasheo, consultar [HARDWARE_SAFETY.md](HARDWARE_SAFETY.md) y [RECOVERY.md](RECOVERY.md).
 3. Para el trabajo sin mando físico (Fases 2–8): avanzar en módulos de firmware compilables en CI, utilidades Python/Rust, pruebas unitarias y simuladores, manteniendo todas las afirmaciones bajo la taxonomía estricta.
 4. En cuanto se conecte el mando experimental por USB-C: ejecutar primero captura de serie en `18D1:9400`, validar `nxp-sdp-overrun` sobre macOS Apple Silicon (`IOHIDDeviceSetReport` vs `sudo` + `libusb`) y realizar volcado completo de 16 MiB antes de quemar `FIELD_RETURN`.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Verified USB VID:PIDs, NOR 16 MiB layout, registers, and JEDEC IDs for H2B (RT1061)."""
 
 from __future__ import annotations

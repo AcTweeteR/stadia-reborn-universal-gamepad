@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """NXP blhost flashloader client (15A2:0073) with region safety and FlexSPI fast32 reads."""
 
 from __future__ import annotations

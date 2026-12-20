@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Hardware safety guards, image inspection, region protection, and JSONL audit log."""
 
 from __future__ import annotations

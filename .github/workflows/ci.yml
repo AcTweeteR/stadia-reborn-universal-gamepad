@@ -1,4 +1,4 @@
-name: SUF CI (Firmware + Flasher + Security Hygiene)
+name: SUF CI (Firmware + Studio + Security Hygiene)
 
 on:
   push:
@@ -11,33 +11,49 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-14, ubuntu-latest ]
+        include:
+          - os: macos-latest
+            host_cc: clang
+          - os: ubuntu-latest
+            host_cc: gcc
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install ARM toolchain & HID libs (macOS)
+      - name: Install ARM toolchain & HID/USB libs (macOS)
         if: runner.os == 'macOS'
-        run: brew install arm-none-eabi-gcc hidapi libusb
+        run: brew install arm-none-eabi-gcc hidapi libusb node
 
-      - name: Install ARM toolchain & HID libs (Linux)
+      - name: Install ARM toolchain & HID/USB libs (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi clang libhidapi-dev libusb-1.0-0-dev
+          sudo apt-get install -y build-essential gcc-arm-none-eabi binutils-arm-none-eabi libhidapi-dev libusb-1.0-0-dev nodejs
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
 
-      - name: Install Python dependencies
-        run: python3 -m pip install fastapi uvicorn pyusb hidapi pytest httpx websockets
+      - name: Install pinned Python audit dependencies
+        run: python3 -m pip install -r tools/requirements-audit.txt
 
       - name: License & Proprietary Blob Hygiene Check
         run: python3 tools/firmware-builder/hygiene_check.py
 
-      - name: Build SUF Firmware (Host C Tests + ARM Cortex-M7 XIP & RAM targets)
-        run: make -C firmware host-test audit-test verify-layout size HOST_CC=clang
+      - name: Build SUF Firmware (6 ARM Cortex-M7 images + Host C & ASan/UBSan Tests)
+        run: make -C firmware -j4 verify-layout host-test audit-test size HOST_CC=${{ matrix.host_cc }}
 
-      - name: Run Python Flasher, Configurator, Wi-Fi & Integration Tests
-        run: pytest -q tests/tools tests/integration
+      - name: Audit Static ARM ELF Call-Graph Reachability
+        run: python3 tools/diagnostics/arm_linkage_audit.py --check
+
+      - name: Check SUF Studio Frontend JavaScript Syntax
+        run: |
+          node --check tools/suf-studio/web/app.js
+          node --check tools/suf-studio/web/input-monitor.js
+
+      - name: Verify macOS Native Swift/WebKit Launcher Compilation
+        if: runner.os == 'macOS'
+        run: /usr/bin/xcrun swiftc -O -parse-as-library -target arm64-apple-macosx13.0 tools/suf-studio/Studio.swift -o /tmp/SUF-Studio-Launcher
+
+      - name: Run Python Flasher, Studio, Bridge, Wi-Fi & Integration Tests
+        run: python3 -m pytest -q tests/tools tests/integration

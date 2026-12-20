@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Tests for SUF Configurator protocol, SUF Studio FastAPI app, and WifiSecurityGuard."""
 
 from __future__ import annotations
@@ -337,8 +338,12 @@ def test_studio_api_endpoints(tmp_path: Path) -> None:
     assert "9901********" in raw_log
 
 
-def test_app_cli_refuses_non_loopback_host() -> None:
+def test_app_cli_refuses_non_loopback_host(capsys) -> None:
     assert _app_mod.main(["--host", "0.0.0.0", "--no-browser"]) == 2
+    with pytest.raises(SystemExit) as exc:
+        _app_mod.main(["--version"])
+    assert exc.value.code == 0
+    assert "0.5.0-alpha" in capsys.readouterr().out
 
 
 # --- 3. WifiSecurityGuard policy enforcement ---

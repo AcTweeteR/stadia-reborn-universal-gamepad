@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """SUF Vendor HID configurator protocol and client (MIT)."""
 
 from .protocol import (

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Cross-platform HID/USB transports (hidapi native on macOS) and deterministic mock."""
 
 from __future__ import annotations

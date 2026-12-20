@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """SUF Studio launcher CLI (127.0.0.1 loopback only, native macOS browser/webview)."""
 
 from __future__ import annotations
@@ -55,6 +56,7 @@ async def serve_desktop(app: object, parent: int) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="suf-studio", description="SUF Studio local desktop/web app (MIT)")
+    parser.add_argument("--version", action="version", version="%(prog)s 0.5.0-alpha")
     parser.add_argument("--host", default="127.0.0.1", help="Loopback address to bind (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Local HTTP port (default: 8765)")
     parser.add_argument("--mock", action="store_true", help="Start in deterministic offline simulator mode")

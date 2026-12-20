@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Cancellable NOR backup engine with SHA-256 manifest and partial-file cleanup."""
 
 from __future__ import annotations

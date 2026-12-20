@@ -38,7 +38,7 @@ Adicionalmente, en `build/test_runtime_integration` pasaron los escenarios BT in
 
 ## 2. Desglose exacto de los 17 pasos Classic Switch Pro (`test_classic_17_step_switch_pro`)
 
-Definido en [`tests/firmware/test_bt_session.c:550-760`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/tests/firmware/test_bt_session.c#L550-L760), utilizando `SUF_BT_MODE_CLASSIC` y `SUF_PROFILE_SWITCH_PRO`:
+Definido en [`tests/firmware/test_bt_session.c:550-760`](tests/firmware/test_bt_session.c#L550-L760), utilizando `SUF_BT_MODE_CLASSIC` y `SUF_PROFILE_SWITCH_PRO`:
 
 | Paso | Fase simulada | Estímulo / Trama verificada | Aserciones exactas |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Definido en [`tests/firmware/test_bt_session.c:550-760`](file:///Users/alberto/D
 
 ## 3. Sesión BLE HOGP + SMP + Tizen MSD Xbox Series `045E:0B13` (`test_ble_hogp_xbox_session`)
 
-Definida en [`tests/firmware/test_bt_session.c:762-999`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/tests/firmware/test_bt_session.c#L762-L999), en modo `SUF_BT_MODE_BLE` con `SUF_PROFILE_XINPUT`:
+Definida en [`tests/firmware/test_bt_session.c:762-999`](tests/firmware/test_bt_session.c#L762-L999), en modo `SUF_BT_MODE_BLE` con `SUF_PROFILE_XINPUT`:
 
 1. **Publicidad y Scan Response:** verifica el bloque Samsung Tizen Microsoft MSD `{0x06, 0xFF, 0x06, 0x00, 0x03, 0x00, 0x80}` en `ADV` (`LE_SET_ADV_DATA`), `"Xbox Wireless Controller"` en `SCAN_RSP` (`LE_SET_SCAN_RSP`) y `last_adv_enable == 0x01`.
 2. **Conexión LE y MTU ATT:** `LE Connection Complete` (`0x3E` sub `0x01`, `handle = 0x0010`, dirección aleatoria `addr_type = 1`), seguido de `Exchange MTU Request` (`0x02`, `247`) -> respuesta `0x03` con `247`.

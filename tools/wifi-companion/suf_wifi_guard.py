@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Security-hardened Wi-Fi companion guard for Gotham Slot B + Stadiacast (MIT).
 
 Addresses the 7 security issues identified during the SUF Phase 0 audit of

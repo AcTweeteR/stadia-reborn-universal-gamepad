@@ -3,7 +3,7 @@
 Usa el MacBook Pro M1 Pro, el mando original y un cable USB de datos directo. Cierra otros configuradores. No pulses combinaciones de arranque. Abre Terminal y ejecuta primero sin el mando.
 
 ```sh
-cd /Users/alberto/Documents/AI-Projects/Stadia-controller
+cd Stadia-controller
 tools/.venv/bin/python -m tools.diagnostics.campaign
 ```
 

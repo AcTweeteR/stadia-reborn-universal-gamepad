@@ -2,7 +2,7 @@
 
 # Informe de Enlazado y Alcanzabilidad ARM Cortex-M7 (`v0.3.0-alpha`)
 
-> **Fuente verificada:** Salida directa de [`tools/diagnostics/arm_linkage_audit.py`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/tools/diagnostics/arm_linkage_audit.py) capturada en `/tmp/arm_linkage_v030.md` y `/tmp/arm_linkage_v030.json`, junto con [`releases/v0.3.0-alpha/manifest.json`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/releases/v0.3.0-alpha/manifest.json) y [`releases/v0.3.0-alpha/SHA256SUMS.txt`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/releases/v0.3.0-alpha/SHA256SUMS.txt).  
+> **Fuente verificada:** Salida directa de [`tools/diagnostics/arm_linkage_audit.py`](tools/diagnostics/arm_linkage_audit.py) capturada en `/tmp/arm_linkage_v030.md` y `/tmp/arm_linkage_v030.json`, junto con [`releases/v0.3.0-alpha/manifest.json`](releases/v0.3.0-alpha/manifest.json) y [`releases/v0.3.0-alpha/SHA256SUMS.txt`](releases/v0.3.0-alpha/SHA256SUMS.txt).  
 > **Estado:** `check_ok = true` · `check_failures = []` · `installation_allowed = false` · `hardware_certified = false`.
 
 ---

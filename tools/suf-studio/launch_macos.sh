@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
 # Launch SUF Studio locally on macOS Apple Silicon (no Gatekeeper/driver changes).
 set -euo pipefail
 

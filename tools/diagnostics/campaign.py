@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Read-only HID inventory. Never opens a device or changes its mode."""
 import datetime
 import json

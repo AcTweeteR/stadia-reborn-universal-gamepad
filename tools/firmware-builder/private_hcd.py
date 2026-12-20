@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Generate a private HCD provider from an exact, pinned local .hcd file."""
 import argparse
 from pathlib import Path

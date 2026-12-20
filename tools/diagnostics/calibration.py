@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 '''Read-only SUF calibration captures. Outputs an adjustment for review.'''
 from __future__ import annotations
 

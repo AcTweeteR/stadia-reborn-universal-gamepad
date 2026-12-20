@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """USB enumeration only. Audio requires independent device-specific verification."""
 
 from __future__ import annotations

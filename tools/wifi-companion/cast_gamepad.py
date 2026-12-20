@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Stadia Controller input on the display link (Gotham Wi-Fi firmware ota.282115).
 
 Once the display RPC handshake reaches READY, the controller reports its input

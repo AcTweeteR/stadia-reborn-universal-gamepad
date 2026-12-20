@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """NXP i.MX RT106x BootROM SDP (Serial Download Protocol) client over HID."""
 
 from __future__ import annotations

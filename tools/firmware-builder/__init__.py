@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Local-only SUF firmware builder helpers (zero proprietary blobs committed, MIT)."""
 
 from .extract_hcd import extract_hcd_bytes, extract_hcd_to_files, render_c_header

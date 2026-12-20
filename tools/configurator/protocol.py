@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Binary packet codec & client for SUF Vendor HID reports 0xF0..0xF8 (MIT).
 
 Matches firmware/profiles/profile_suf_vendor.c and firmware/core/suf_types.h byte-for-byte.

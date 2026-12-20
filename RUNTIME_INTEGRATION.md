@@ -9,7 +9,7 @@
 
 ### 1.1 Estado en la línea base `0433e0a` (`v0.2.0-alpha`)
 
-En el commit [`0433e0a`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/core/main.c), `firmware/Makefile` compilaba en `CORE_SRCS` varios subsistemas de audio, Bluetooth y persistencia NOR, pero `firmware/core/main.c` contenía un bucle acoplado directamente a `hal_*` que **no los instanciaba ni los ejecutaba**:
+En el commit [`0433e0a`](firmware/core/main.c), `firmware/Makefile` compilaba en `CORE_SRCS` varios subsistemas de audio, Bluetooth y persistencia NOR, pero `firmware/core/main.c` contenía un bucle acoplado directamente a `hal_*` que **no los instanciaba ni los ejecutaba**:
 
 | Subsistema / Módulo | Estado en `0433e0a` | Motivo de desconexión |
 |---|---|---|
@@ -20,7 +20,7 @@ En el commit [`0433e0a`](file:///Users/alberto/Documents/AI-Projects/Stadia-cont
 
 ### 1.2 Grafo de llamadas real en `v0.3.0-alpha` (`f14e1e8` + `29031c1`)
 
-En `v0.3.0-alpha`, [`firmware/core/main.c`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/core/main.c#L1-L14) delega toda la ejecución a [`suf_runtime_init`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/core/runtime.c#L218-L323) y [`suf_runtime_tick`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/core/runtime.c#L325-L498) mediante la tabla de inyección de dependencias [`suf_board_ops_t`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/core/runtime.h#L30-L62) provista por [`hal_rt1061_board_ops()`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/hardware/hal_rt1061.c#L758-L810):
+En `v0.3.0-alpha`, [`firmware/core/main.c`](firmware/core/main.c#L1-L14) delega toda la ejecución a [`suf_runtime_init`](firmware/core/runtime.c#L218-L323) y [`suf_runtime_tick`](firmware/core/runtime.c#L325-L498) mediante la tabla de inyección de dependencias [`suf_board_ops_t`](firmware/core/runtime.h#L30-L62) provista por [`hal_rt1061_board_ops()`](firmware/hardware/hal_rt1061.c#L758-L810):
 
 ```text
 Reset_Handler (startup.c)
@@ -59,7 +59,7 @@ En variantes mínimas (`-DSUF_BUILD_MINIMAL_USB=1`), `bt_rt` y `audio_rt` se sus
 
 ## 2. Diseño del planificador cooperativo no bloqueante
 
-El planificador de [`runtime.c`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/core/runtime.c) carece de RTOS (`CFG_TUSB_OS = OPT_OS_NONE`), evitando cambios de contexto y asignaciones dinámicas:
+El planificador de [`runtime.c`](firmware/core/runtime.c) carece de RTOS (`CFG_TUSB_OS = OPT_OS_NONE`), evitando cambios de contexto y asignaciones dinámicas:
 
 1. **Presupuestos acotados por tick (`1 ms`):**
    - **USB:** `tud_task()` procesa eventos del controlador ChipIdea HS (`USB_OTG1_IRQHandler` encola eventos en `_dcd_data`) y gestiona re-enumeraciones no bloqueantes mediante ventana temporal (`reenum_until_ms = now_ms + 250`).
@@ -89,7 +89,7 @@ Cada subsistema mantiene su estado independiente y publica errores agregados en 
 
 ## 4. Barreras de seguridad física activas (`v0.3.0-alpha`)
 
-En [`firmware/hardware/hal_rt1061.c`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/hardware/hal_rt1061.c#L673-L799) todas las salidas físicas no validadas sobre placa real permanecen bloqueadas por defecto en tiempo de compilación y de ejecución:
+En [`firmware/hardware/hal_rt1061.c`](firmware/hardware/hal_rt1061.c#L673-L799) todas las salidas físicas no validadas sobre placa real permanecen bloqueadas por defecto en tiempo de compilación y de ejecución:
 
 | Barrera en `g_hal_board_ops` / `settings` | Valor actual | Efecto verificado |
 |---|---|---|
@@ -102,4 +102,4 @@ En [`firmware/hardware/hal_rt1061.c`](file:///Users/alberto/Documents/AI-Project
 | `sai_ops` | `NULL` (`default`/`minimal`) o `&g_hal_sai1_edma_ops` (`integ`) | Incluso en `integ`, `hal_sai1_edma_start` comprueba `hal_rt1061_board_ops()->audio_hw_verified` y devuelve `false` mientras sea `false`. |
 | `settings.usb_audio_enable` / `mic_default_muted` | `0` / `1` | Descriptor UAC2 ausente por defecto; micrófono silenciado por defecto. |
 
-Estas barreras mantienen coherente el manifiesto [`releases/v0.3.0-alpha/manifest.json`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/releases/v0.3.0-alpha/manifest.json): `installation_allowed: false`, `hardware_certified: false`.
+Estas barreras mantienen coherente el manifiesto [`releases/v0.3.0-alpha/manifest.json`](releases/v0.3.0-alpha/manifest.json): `installation_allowed: false`, `hardware_certified: false`.

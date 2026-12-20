@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Local-only SHA-256-verified patcher for user-supplied Gotham 316382 and Bruce PVT images.
 
 Never redistributes Google firmware; verifies exact input SHA-256 and original bytes before writing.

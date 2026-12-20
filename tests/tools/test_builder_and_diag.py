@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Unit tests for RateProbe, self-check, HCD extractor, stock patcher, and manifest verifier."""
 
 from __future__ import annotations

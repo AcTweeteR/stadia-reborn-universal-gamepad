@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Unit tests for SUF flasher core, safety guards, SDP, flashloader, backup, unlock, and CLI."""
 
 from __future__ import annotations

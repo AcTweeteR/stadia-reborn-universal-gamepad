@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Receive local StadiaCast JSONL input events via stdin. Never log raw events."""
 from __future__ import annotations
 

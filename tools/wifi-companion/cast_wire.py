@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """WireHeader2: the message framing inside DTLS application data of ``raw_dtls`` sessions.
 
 Every DTLS record is one message: an 8-byte header (version nibble, 16-bit message id, 24-bit

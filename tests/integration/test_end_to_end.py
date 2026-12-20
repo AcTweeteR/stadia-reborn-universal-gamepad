@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Phase 8 End-to-End Automated Certification & Cross-Layer Integration Tests."""
 from __future__ import annotations
 
@@ -99,8 +100,14 @@ def test_cli_dry_run_end_to_end_pipeline():
     assert r_flash.returncode == 0, r_flash.stderr
 
 
-def test_hygiene_check_zero_proprietary_blobs():
+def test_hygiene_check_zero_proprietary_blobs(tmp_path: Path):
     assert hygiene.scan_repo(ROOT) == []
+    rel = tmp_path / "releases" / "v0.5.0-alpha"
+    rel.mkdir(parents=True)
+    (rel / "suf-xip.bin").write_bytes(b"open-source-suf-build")
+    assert hygiene.scan_repo(tmp_path) == []
+    (rel / "bruce_pvt_a_prod_signed.bin").write_bytes(b"forbidden")
+    assert hygiene.scan_repo(tmp_path) != []
 
 
 def test_release_manifest_roundtrip_on_compiled_firmware(tmp_path: Path):

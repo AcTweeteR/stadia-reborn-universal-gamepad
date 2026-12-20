@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Check the frozen service in both modes without querying any USB devices."""
 from __future__ import annotations
 

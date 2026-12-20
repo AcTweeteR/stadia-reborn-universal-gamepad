@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 """Exercise the browser monitor state machine with independent synthetic readings."""
 from pathlib import Path
 import shutil

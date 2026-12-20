@@ -1,6 +1,6 @@
 # Pruebas de Integración de Audio (`AUDIO_INTEGRATION_TESTS.md`)
 
-> **Alcance de verificación:** Suite simulada determinista en [`tests/firmware/test_audio_integration.c`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/tests/firmware/test_audio_integration.c) compilada con `cc -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all`. No valida hardware real (`installation_allowed=false`, `hardware_certified=false`).
+> **Alcance de verificación:** Suite simulada determinista en [`tests/firmware/test_audio_integration.c`](tests/firmware/test_audio_integration.c) compilada con `cc -std=c11 -Wall -Wextra -Werror -DSUF_HOST_TEST=1 -fsanitize=address,undefined -fno-sanitize-recover=all`. No valida hardware real (`installation_allowed=false`, `hardware_certified=false`).
 
 ---
 

@@ -58,7 +58,7 @@ El formato de este historial sigue [Keep a Changelog](https://keepachangelog.com
 
 ## [0.1.0-alpha] - 2026-12-19
 
-> **Pre-release `alpha` (NO ESTABLE — pendiente de certificación física en hardware [`B-001`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/BLOQUEOS.md)).**
+> **Pre-release `alpha` (NO ESTABLE — pendiente de certificación física en hardware [`B-001`](BLOQUEOS.md)).**
 
 ### Añadido (Fases 0–9 documental y automatizada)
 - **Firmware Bare-Metal `MIMXRT1061` (`firmware/`, 100% MIT):**
@@ -73,4 +73,4 @@ El formato de este historial sigue [Keep a Changelog](https://keepachangelog.com
 - **Empaquetado, CI y Documentación:**
   - Artefactos `releases/v0.1.0-alpha/` (`suf-xip.bin`, `suf-ram.bin`, `manifest.json`, `SHA256SUMS.txt`, `RELEASE_NOTES.md`) sin blobs propietarios.
   - Pipeline CI `.github/workflows/ci.yml` con `179` tests C en host, `40` tests Python/integración, compilación ARM `0` warnings, `node --check` y `hygiene_check.py`.
-  - Documentación completa: [README.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/README.md), [docs/MANUAL_ES.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/docs/MANUAL_ES.md), [docs/ARCHITECTURE.md](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/docs/ARCHITECTURE.md) y documentos rectores actualizados.
+  - Documentación completa: [README.md](README.md), [docs/MANUAL_ES.md](docs/MANUAL_ES.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y documentos rectores actualizados.

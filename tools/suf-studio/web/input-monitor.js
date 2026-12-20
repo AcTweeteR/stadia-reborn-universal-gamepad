@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 "use strict";
 
 const STANDARD_BUTTON_NAMES = [

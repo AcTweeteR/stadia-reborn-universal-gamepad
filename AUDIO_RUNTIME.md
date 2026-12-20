@@ -30,7 +30,7 @@ Host USB ◄─► TinyUSB UAC2 (audio_device.c)
 
 ## 2. Compuerta de consentimiento de micrófono (4 condiciones) y bloqueo de *unmute* desde host
 
-La captura por micrófono permanece físicamente silenciada e inactiva hasta cumplirse **simultáneamente las 4 condiciones** verificadas en [`capture_authorized_now`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/audio/audio_runtime.c#L68-L76) y [`suf_audio_runtime_set_mic_muted`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/audio/audio_runtime.c#L167-L206):
+La captura por micrófono permanece físicamente silenciada e inactiva hasta cumplirse **simultáneamente las 4 condiciones** verificadas en [`capture_authorized_now`](firmware/audio/audio_runtime.c#L68-L76) y [`suf_audio_runtime_set_mic_muted`](firmware/audio/audio_runtime.c#L167-L206):
 
 1. **`hw_verified == true`** (y sin estado `SUF_AUDIO_STATE_FAULT` ni `dma.fault`).
 2. **Jack de 4 polos detectado:** `TS3A227E` estable en `SUF_JACK_HEADSET_4POLE` tras debounce de `50 ms` (`SUF_JACK_DEBOUNCE_MS`). Un jack desconectado o de 3 polos (`SUF_JACK_HEADPHONES_3POLE`) bloquea la autorización.
@@ -50,7 +50,7 @@ Para impedir que bloques de audio capturados antes de una desconexión de jack, 
 
 1. `uac_bridge.c` mantiene un `capture_token` monotónico de 32 bits (reservando `0` y fallando cerrado si alcanzara `UINT32_MAX`). Cada llamada a `revoke_capture()` (desconexión USB, `set_alt` de captura, cambio de jack en `poll()`, o `set_mic_muted(true)`) desactiva `pcm.capture_enabled`, purga y pone a cero el anillo de captura (`purge_capture`), e incrementa `capture_token`.
 2. Al autorizar captura (`suf_audio_runtime_set_mic_muted(rt, false)`), se detiene primero RX, se obtiene el nuevo token y se arman los dos slots ping-pong (`suf_sai_edma_submit_rx`) etiquetados con `dma.rx_token[0..1] = token`.
-3. En [`suf_sai_edma_on_rx_done`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/hardware/sai_edma.c#L127-L162), tras invalidar la línea D-cache, si `!was_busy || token == 0u || token != active_token`, el controlador **pone a cero `rx_buf[buf_idx]`, incrementa `stale_rx_discarded` y retorna `0`** sin incrementar `completed_rx_frames` ni enviar muestras al anillo PCM.
+3. En [`suf_sai_edma_on_rx_done`](firmware/hardware/sai_edma.c#L127-L162), tras invalidar la línea D-cache, si `!was_busy || token == 0u || token != active_token`, el controlador **pone a cero `rx_buf[buf_idx]`, incrementa `stale_rx_discarded` y retorna `0`** sin incrementar `completed_rx_frames` ni enviar muestras al anillo PCM.
 
 ---
 
@@ -62,7 +62,7 @@ Para impedir que bloques de audio capturados antes de una desconexión de jack, 
 - Parche local de TinyUSB 0.17.0 en audiod_verify_itf_exists: el puntero inicial es AC (después del IAD). La búsqueda ahora lee cada interfaz en curso. Prueba de regresión con los 256 identificadores en make -C firmware uac-test.
 
 ### 4.2 Workaround de errata NXP RT1061 `ERR050101`
-- Definido en [`firmware/usb/tusb_config.h:62-65`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/usb/tusb_config.h#L62-L65) y [`usb_audio.c:64-80`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/usb/usb_audio.c#L64-L80):
+- Definido en [`firmware/usb/tusb_config.h:62-65`](firmware/usb/tusb_config.h#L62-L65) y [`usb_audio.c:64-80`](firmware/usb/usb_audio.c#L64-L80):
   - **`EP 0x02` OUT:** Streaming isócrono de reproducción (48 kHz estéreo, máx. `196 B`).
   - **`EP 0x82` IN:** Feedback explícito de reproducción (`4 B` UAC2 Q16.16).
   - **`EP 0x87` IN:** Streaming isócrono de captura de micrófono (48 kHz mono, máx. `98 B`), desplazado al endpoint alto `0x87` para evitar colisión/errata en los endpoints bajos del controlador USB OTG1 del RT1061.
@@ -71,7 +71,7 @@ Para impedir que bloques de audio capturados antes de una desconexión de jack, 
 
 ## 5. Compilación condicional segura (`default` vs `integ`)
 
-- En las variantes **`default`** (`suf-ram`, `suf-xip`) y **`minimal`** (`suf-ram-minimal`, `suf-xip-minimal`), [`tusb_config.h:37-55`](file:///Users/alberto/Documents/AI-Projects/Stadia-controller/firmware/usb/tusb_config.h#L37-L55) fija **`CFG_TUD_AUDIO = 0`**:
+- En las variantes **`default`** (`suf-ram`, `suf-xip`) y **`minimal`** (`suf-ram-minimal`, `suf-xip-minimal`), [`tusb_config.h:37-55`](firmware/usb/tusb_config.h#L37-L55) fija **`CFG_TUD_AUDIO = 0`**:
   - `audio_device.c` queda sin símbolos enlazados (`not_linked` en el informe ARM).
   - `usb_audio.c` compila únicamente stubs vacíos (`suf_usb_audio_append_uac2_desc` retorna `off` sin añadir interfaces).
   - `hal_rt1061.c` deja `.sai_ops = NULL`.

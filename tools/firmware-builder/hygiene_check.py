@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """SUF License & Proprietary Blob Hygiene Checker (MIT).
 
 Ensures no proprietary Google/Broadcom firmware binaries, private controller
@@ -30,7 +31,7 @@ FORBIDDEN_FILENAMES = {
 
 def scan_repo(root: Path) -> list[str]:
     violations: list[str] = []
-    skip_dirs = {".git", ".venv", "node_modules", "build", "__pycache__", "releases"}
+    skip_dirs = {".git", ".venv", "node_modules", "build", "__pycache__", "releases", "dist", ".pytest_cache"}
     for path in root.rglob("*"):
         if any(part in skip_dirs for part in path.parts):
             continue
@@ -48,6 +49,19 @@ def scan_repo(root: Path) -> list[str]:
                 violations.append(
                     f"Unexpected binary file committed outside build/releases: {path.relative_to(root)}"
                 )
+    releases_dir = root / "releases"
+    if releases_dir.is_dir():
+        for path in releases_dir.rglob("*"):
+            if not path.is_file():
+                continue
+            if path.name in FORBIDDEN_FILENAMES:
+                violations.append(f"Forbidden filename in releases: {path.relative_to(root)}")
+            if path.suffix in {".bin", ".hcd", ".dump"}:
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                if digest in FORBIDDEN_SHA256:
+                    violations.append(
+                        f"Forbidden proprietary blob in releases ({FORBIDDEN_SHA256[digest]}): {path.relative_to(root)}"
+                    )
     return violations
 
 
