@@ -127,7 +127,7 @@ _sp_mod = importlib.util.module_from_spec(_sp_spec)
 sys.modules["stadiacast_proto"] = _sp_mod
 _sp_spec.loader.exec_module(_sp_mod)
 
-APP_VERSION = "0.8.0-alpha"
+APP_VERSION = "0.9.0-alpha"
 MAX_IMAGE_BYTES = FLASH_SIZE
 
 BACKUP_REGIONS: dict[str, tuple[int, int]] = {
@@ -169,8 +169,8 @@ def _find_ram_image() -> Path | None:
         STUDIO_DIR / "firmware" / "suf-ram-minimal.bin",
         STUDIO_DIR.parent / "firmware" / "suf-ram-minimal.bin",
         REPO_ROOT / "firmware" / "build" / "suf-ram-minimal.bin",
+        REPO_ROOT / "releases" / "v0.9.0-alpha" / "suf-ram-minimal.bin",
         REPO_ROOT / "releases" / "v0.8.0-alpha" / "suf-ram-minimal.bin",
-        REPO_ROOT / "releases" / "v0.7.0-alpha" / "suf-ram-minimal.bin",
     ]
     for path in candidates:
         if path.is_file():
@@ -183,8 +183,8 @@ def _find_xip_image() -> Path | None:
         STUDIO_DIR / "firmware" / "suf-xip.bin",
         STUDIO_DIR.parent / "firmware" / "suf-xip.bin",
         REPO_ROOT / "firmware" / "build" / "suf-xip.bin",
+        REPO_ROOT / "releases" / "v0.9.0-alpha" / "suf-xip.bin",
         REPO_ROOT / "releases" / "v0.8.0-alpha" / "suf-xip.bin",
-        REPO_ROOT / "releases" / "v0.7.0-alpha" / "suf-xip.bin",
     ]
     for path in candidates:
         if path.is_file():
@@ -1011,7 +1011,7 @@ def create_app(
                 "overrun_available": True,
                 "ram_image_available": True,
                 "live_telemetry": {
-                    "fw_version": "0.8.0",
+                    "fw_version": "0.9.0",
                     "active_profile": mock_config_dev.config.active_profile,
                     "poll_rate_hz": mock_config_dev.config.poll_rate_hz,
                     "voltage_mv": 3920,

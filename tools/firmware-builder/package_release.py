@@ -54,7 +54,7 @@ def release_date(root: Path, version: str, sources) -> str:
     return previous["created_at"]
 
 
-def build_release(version: str = "0.8.0-alpha") -> Path:
+def build_release(version: str = "0.9.0-alpha") -> Path:
     if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+-alpha(?:[.]audit[0-9]+)?", version):
         raise ValueError("Use an experimental audit identifier")
 
@@ -125,5 +125,5 @@ def build_release(version: str = "0.8.0-alpha") -> Path:
 
 
 if __name__ == "__main__":
-    ver = sys.argv[1] if len(sys.argv) > 1 else "0.8.0-alpha"
+    ver = sys.argv[1] if len(sys.argv) > 1 else "0.9.0-alpha"
     build_release(ver)

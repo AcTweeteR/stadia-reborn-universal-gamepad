@@ -1,3 +1,12 @@
+# 0.9.0-alpha
+
+- **Selección automática de transporte Bluetooth por perfil + recuperación por botones en `suf-xip`:**
+  - En `suf-xip`, `Xbox/XInput` (`Stadia + A`) y `Universal HID` (`Stadia + L1`) arrancan automáticamente en **BLE HOGP** (`"Xbox Wireless Controller"` / `"SUF Universal Gamepad"`) para **Apple (macOS/iOS/iPadOS/tvOS), Android/Google TV/Fire TV, Smart TVs, Windows, Linux y Steam**.
+  - `Switch Pro` (`Stadia + B`), `DS4` (`Stadia + X`) y `Stadia` (`Stadia + Y`) arrancan en **Bluetooth Classic HID** (`"Pro Controller"` / `"Wireless Controller"` / `"Stadia Controller"`) para **Nintendo Switch / Switch 2, PXPlay/Remote Play, PC, macOS y Android**.
+  - Combinaciones de recuperación en arranque activadas en `suf-xip`: `Stadia + Capture + L1 + R1` vuelve a **Google Slot B (`SRC_GPR7 = 0x02`)** y `Options + Assistant + A + Y` entra en **NXP SDP**.
+- **Documentación y Guía de Modos bilingüe (EN → ES) integrada en el repo y en la app:**
+  - Nuevo [MODES.md](MODES.md), secciones actualizadas en `README.md`, `PORTABLE_ES.md` (`LEEME.md` dentro de los zips de macOS y Windows) y **Paso 6 · Modos y Atajos** directamente dentro del Asistente Todo-en-Uno de **SUF Studio**.
+
 # 0.8.0-alpha
 
 - **Inyección local de Bluetooth `.hcd` sin compilador ARM (`HCD1` @ `0x60080000`, `PASS_HARDWARE`):**

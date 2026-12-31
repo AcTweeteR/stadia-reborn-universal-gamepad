@@ -35,13 +35,24 @@ static void apply_boot_combo(suf_runtime_t *rt, uint32_t gpio_active_low) {
     suf_boot_action_t act = suf_recovery_decode_boot_combo(gpio_active_low);
     switch (act) {
     case SUF_BOOT_SDP_RECOVERY:
-        /* ROM API entry not validated. Use physical recovery. */
+#if !defined(SUF_HOST_TEST)
+        if (rt->board != NULL && rt->board->reboot_sdp != NULL) {
+            rt->board->reboot_sdp(rt->board->ctx);
+        }
+#endif
         break;
     case SUF_BOOT_FACTORY_RESET:
         suf_settings_factory_reset(&rt->settings);
         break;
     case SUF_BOOT_SLOT_B_WIFI:
-        /* Slot B identity is unverified. */
+#if defined(SUF_BUILD_XIP) && !defined(SUF_HOST_TEST)
+        /* Signal Google Bootloader A (SRC_GPR7 bit 1 = kSwitchToAppB) and reboot to stock Slot B. */
+        *(volatile uint32_t *)0x400F8038u = 0x02u;
+        __asm volatile("dsb" ::: "memory");
+        if (rt->board != NULL && rt->board->reboot_normal != NULL) {
+            rt->board->reboot_normal(rt->board->ctx);
+        }
+#endif
         break;
     case SUF_BOOT_PROFILE_XINPUT:
         rt->settings.active_profile = SUF_PROFILE_XINPUT;
@@ -293,10 +304,20 @@ bool suf_runtime_init(suf_runtime_t *rt, const suf_board_ops_t *board) {
     }
 
     if (board->bt_enabled) {
+        suf_bt_mode_t bt_mode = board->bt_default_mode;
+#if defined(SUF_BUILD_XIP) && !defined(SUF_HOST_TEST)
+        if (board->bt_ops.get_entropy != NULL &&
+            (rt->settings.active_profile == SUF_PROFILE_XINPUT ||
+             rt->settings.active_profile == SUF_PROFILE_UNIVERSAL_HID)) {
+            bt_mode = SUF_BT_MODE_BLE;
+        } else {
+            bt_mode = SUF_BT_MODE_CLASSIC;
+        }
+#endif
         suf_bt_runtime_init(
             &rt->bt_rt,
             &board->bt_ops,
-            board->bt_default_mode,
+            bt_mode,
             (suf_profile_id_t)rt->settings.active_profile,
             rt->settings.bt_slots,
             &rt->settings.active_bt_slot,

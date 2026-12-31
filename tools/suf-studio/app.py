@@ -73,7 +73,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return int(suf_cli.main(argv[1:]))
 
     parser = argparse.ArgumentParser(prog="suf-studio", description="SUF Studio All-in-One app (MIT)")
-    parser.add_argument("--version", action="version", version="%(prog)s 0.8.0-alpha")
+    parser.add_argument("--version", action="version", version="%(prog)s 0.9.0-alpha")
     parser.add_argument("--host", default="127.0.0.1", help="Loopback address to bind (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Local HTTP port (default: 8765)")
     parser.add_argument("--mock", action="store_true", help="Start in deterministic offline simulator mode")

@@ -399,7 +399,7 @@ def _cmd_patch_stock(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="suf-cli", description="Stadia Universal Firmware CLI (MIT)")
-    parser.add_argument("--version", action="version", version="%(prog)s 0.8.0-alpha")
+    parser.add_argument("--version", action="version", version="%(prog)s 0.9.0-alpha")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("detect", help="Enumerate connected Stadia/NXP/gamepad devices")

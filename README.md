@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml/badge.svg)](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.8.0--alpha-orange.svg)](releases/v0.8.0-alpha/RELEASE_NOTES.md)
+[![Version](https://img.shields.io/badge/version-0.9.0--alpha-orange.svg)](releases/v0.9.0-alpha/RELEASE_NOTES.md)
 [![MCU](https://img.shields.io/badge/MCU-NXP%20i.MX%20RT1061%20(Cortex--M7)-007ACC.svg)](RUNTIME_INTEGRATION.md)
 
 🌐 **Languages / Idiomas:** **[🇬🇧 English](#english)** · **[🇪🇸 Español](#español)**
@@ -19,7 +19,7 @@
 
 ### ⬇️ One-Click Download (All-in-One App for macOS & Windows)
 
-**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` with **100% Guided All-in-One Wizard** + zero-compiler Bluetooth `.hcd` injector + virtual gamepad bridge + `suf-cli` + compiled `0.8.0-alpha` firmware images + licenses):
+**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` with **100% Guided All-in-One Wizard** + zero-compiler Bluetooth `.hcd` injector + mode activation cheat sheet + virtual gamepad bridge + `suf-cli` + compiled `0.9.0-alpha` firmware images + licenses):
 
 | Platform | Download | How to Run |
 |---|---|---|
@@ -28,7 +28,7 @@
 
 > **Advanced CLI / Virtual Bridge inside the All-in-One executable:** From Terminal / PowerShell inside the unzipped folder you can also run `"SUF Studio" --bridge --source usb` (or `--cli ...`) without installing Python.
 
-### ✅ Current Status (`0.8.0-alpha`) & Zero-Compiler Persistent Hardware Bring-Up (`PASS_HARDWARE`)
+### ✅ Current Status (`0.9.0-alpha`) & Zero-Compiler Persistent Hardware Bring-Up (`PASS_HARDWARE`)
 
 > **Verified on real physical hardware (`PVT` unit `9B13**********` on macOS Apple Silicon):**
 >
@@ -37,6 +37,22 @@
 > - **Real 1000 Hz USB + Live Profiles + Telemetry:** Verified `992.31 Hz` (`1.000 ms` median, `0.019 ms` jitter), live USB profile switching (`045E:02F0` ↔ `1209:945F`), real `BQ2742X` battery telemetry (`3975 mV`, `32%`), centered 12-bit ADC sticks & Hall triggers, and software SDP reboot (`0xF7 -> 0x03`).
 > - **Slot-A-only NOR Flasher (`0xFA`/`0xFB`) + Full SHA-256 Readback (`0xF9`):** Firmware C code hard-locks writes strictly to Slot A (`0x040000..0x7FFFFF`); `FCB` (`0x000000`), `Factory KVS`, `Bootloader A` (`0x800000`), and `Slot B` (`0x840000`, stock fallback) remain 100% untouched.
 > - **Zero proprietary binaries:** This repository **never contains or redistributes** proprietary Google firmware (`bruce`, `gotham`), signed NXP flashloaders, Broadcom `.hcd` patchrams, or private keys (enforced in CI via `hygiene_check.py`). Each user extracts their own `.hcd` locally via SUF Studio's guided backup.
+
+### 🎮 How to Activate Each Mode (Apple, PC, Android, Switch, DS4/PXPlay)
+
+Hold the button combo while powering on / plugging USB (or switch live in **SUF Studio → Step 4**). See **[MODES.md](MODES.md)** for full details:
+
+| Boot Combo | Mode | USB / Bluetooth | Target Platforms |
+|---|---|---|---|
+| **`Stadia + A`** *(default)* | **Xbox / XInput** | `045E:02F0` · BLE `"Xbox Wireless Controller"` | Windows, Apple (macOS/iOS/iPadOS/tvOS), Android/Google TV/Fire TV, Smart TVs, Steam, Xbox Cloud Gaming |
+| **`Stadia + B`** | **Switch Pro** | `057E:2009` · BT Classic `"Pro Controller"` | Nintendo Switch / Switch 2, macOS, PC, Steam, Android |
+| **`Stadia + X`** | **DualShock 4** | `054C:09CC` · BT Classic `"Wireless Controller"` | PXPlay / PS Remote Play, PC, Steam, Android, macOS |
+| **`Stadia + Y`** | **Google Stadia** | `18D1:9400` · BT Classic `"Stadia Controller"` | PC, Linux, Steam, Android, ChromeOS |
+| **`Stadia + L1`** | **Universal HID** | `1209:945F` · BLE `"SUF Universal Gamepad"` | Apple, Linux, Windows, Android, Raspberry Pi, Emulators |
+
+- **Live shortcuts:** `Stadia + A/B/X/Y` switches Bluetooth host slot (`0..3`); long-press `Capture` cycles USB profile.
+- **Boot recovery:** `Stadia + Options + Menu` = Factory Reset · `Stadia + Capture + L1 + R1` = boot back to Stock Google Slot B · `Options + Assistant + A + Y` (2s) = NXP SDP (`1FC9:0135`).
+- **Not supported natively:** Physical Xbox One/Series and PS5/PS4 consoles (proprietary auth chips).
 
 ### ✨ Key Features
 
@@ -239,6 +255,7 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 | Document | Contents |
 |---|---|
+| **[MODES.md](MODES.md)** | Complete bilingual guide to activating every mode (Apple, PC, Android, Switch, DS4/PXPlay) & recovery shortcuts. |
 | **[VALIDACION_050.md](VALIDACION_050.md)** | Current `0.5.0-alpha` baseline, verified test metrics, physical limits & reproducible hashes. |
 | **[PUENTE_ES.md](PUENTE_ES.md)** | Guide for using a stock controller via USB or local Stadiacast with `pad_bridge.py` (`OJD` / `uinput` / `ViGEm`). |
 | **[HARDWARE_VALIDATION_ES.md](HARDWARE_VALIDATION_ES.md)** | Safe first-connection and read-only observation protocol on real hardware. |
@@ -263,7 +280,7 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 ### ⬇️ Descarga Directa (Aplicación Todo-en-Uno para Mac y Windows)
 
-**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` con **Asistente Todo-en-Uno 100 % Guiado** + inyector automático de `.hcd` Bluetooth sin compilador + puente virtual + `suf-cli` + imágenes compiladas `0.8.0-alpha` + licencias):
+**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` con **Asistente Todo-en-Uno 100 % Guiado** + inyector automático de `.hcd` Bluetooth sin compilador + guía de activación de modos + puente virtual + `suf-cli` + imágenes compiladas `0.9.0-alpha` + licencias):
 
 | Plataforma | Descarga | Cómo Ejecutar |
 |---|---|---|
@@ -272,7 +289,7 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 > **Uso avanzado desde Terminal / PowerShell:** dentro de la carpeta descomprimida puedes lanzar también `"SUF Studio" --bridge --source usb` (o `--cli ...`) sin instalar Python.
 
-### ✅ Estado Actual (`0.8.0-alpha`) e Instalación Persistente Sin Compilador (`PASS_HARDWARE`)
+### ✅ Estado Actual (`0.9.0-alpha`) e Instalación Persistente Sin Compilador (`PASS_HARDWARE`)
 
 > **Verificado en hardware físico real (unidad `PVT` `9B13**********` en macOS Apple Silicon):**
 >
@@ -281,6 +298,22 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 > - **USB real a 1000 Hz + Perfiles en vivo + Telemetría:** Medido `992.31 Hz` (`1.000 ms` mediana, `0.019 ms` jitter), cambio de perfil en vivo (`045E:02F0` ↔ `1209:945F`), telemetría real de batería (`BQ2742X`, `3975 mV`, `32%`), sticks ADC 12-bit centrados y gatillos Hall, más reinicio software a SDP (`0xF7 -> 0x03`).
 > - **Flasheador NOR exclusivo de Slot A (`0xFA`/`0xFB`) + Verificación SHA-256 (`0xF9`):** El código C bloquea estrictamente las escrituras a Slot A (`0x040000..0x7FFFFF`); `FCB` (`0x000000`), `Factory KVS`, `Bootloader A` (`0x800000`) y `Slot B` (`0x840000`, respaldo original) quedan 100 % intactos.
 > - **Cero binarios propietarios:** Este repositorio **nunca contiene ni redistribuye** firmware propietario de Google (`bruce`, `gotham`), loaders firmados de NXP, patchrams `.hcd` de Broadcom ni claves privadas (verificado en CI mediante `hygiene_check.py`). Cada usuario extrae su propio `.hcd` localmente con el asistente de backup de SUF Studio.
+
+### 🎮 Cómo Activar Cada Modo (Apple, PC, Android, Switch, DS4/PXPlay)
+
+Mantén pulsada la combinación al encender o enchufar por USB (o cámbialo en vivo en **SUF Studio → Paso 4**). Guía completa en **[MODES.md](MODES.md)**:
+
+| Combinación al arrancar | Modo | USB / Bluetooth | Plataformas objetivo |
+|---|---|---|---|
+| **`Stadia + A`** *(defecto)* | **Xbox / XInput** | `045E:02F0` · BLE `"Xbox Wireless Controller"` | Windows, Apple (macOS/iOS/iPadOS/tvOS), Android/Google TV/Fire TV, Smart TVs, Steam, Xbox Cloud Gaming |
+| **`Stadia + B`** | **Switch Pro** | `057E:2009` · BT Classic `"Pro Controller"` | Nintendo Switch / Switch 2, macOS, PC, Steam, Android |
+| **`Stadia + X`** | **DualShock 4** | `054C:09CC` · BT Classic `"Wireless Controller"` | PXPlay / PS Remote Play, PC, Steam, Android, macOS |
+| **`Stadia + Y`** | **Google Stadia** | `18D1:9400` · BT Classic `"Stadia Controller"` | PC, Linux, Steam, Android, ChromeOS |
+| **`Stadia + L1`** | **Universal HID** | `1209:945F` · BLE `"SUF Universal Gamepad"` | Apple, Linux, Windows, Android, Raspberry Pi, Emuladores |
+
+- **Atajos en caliente:** `Stadia + A/B/X/Y` cambia de ranura Bluetooth (`0..3`); mantener `Capture` rota el perfil USB.
+- **Recuperación al arrancar:** `Stadia + Options + Menu` = Factory Reset · `Stadia + Capture + L1 + R1` = volver al firmware original Google Slot B · `Options + Assistant + A + Y` (2s) = NXP SDP (`1FC9:0135`).
+- **No soportado de forma nativa:** Consolas físicas Xbox One/Series y PS5/PS4 (autenticación propietaria).
 
 ### ✨ Características Principales
 

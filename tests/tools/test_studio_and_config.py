@@ -89,7 +89,7 @@ def test_vendor_packets_round_trip_all_ids() -> None:
 
     # 0xF0 info telemetry
     info = decode_info_response(dev.handle_packet(encode_info_get()))
-    assert info.fw_version == "0.8.0"
+    assert info.fw_version == "0.9.0"
     assert info.active_profile == "XINPUT"
     assert info.poll_rate_hz == 1000
     assert info.mic_muted is True
@@ -343,7 +343,7 @@ def test_app_cli_refuses_non_loopback_host(capsys) -> None:
     with pytest.raises(SystemExit) as exc:
         _app_mod.main(["--version"])
     assert exc.value.code == 0
-    assert "0.8.0-alpha" in capsys.readouterr().out
+    assert "0.9.0-alpha" in capsys.readouterr().out
 
 
 # --- 3. WifiSecurityGuard policy enforcement ---
@@ -565,7 +565,7 @@ def test_studio_guided_wizard_mock_flow(tmp_path: Path) -> None:
     body = st.json()
     assert body["mode"] == "suf_live"
     assert body["installation_allowed"] is False
-    assert body["live_telemetry"]["fw_version"] == "0.8.0"
+    assert body["live_telemetry"]["fw_version"] == "0.9.0"
 
     rb = client.post("/api/wizard/ram-boot?mock=true")
     assert rb.status_code == 200

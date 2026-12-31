@@ -120,6 +120,19 @@
               <button type="button" class="btn primary" id="btn-wiz-flash-slot-a" data-i18n="wizFlashBtn">Flashear Slot A + Bluetooth</button>
             </div>
           </div>
+          <div class="card">
+            <span class="step-tag">6 · MODOS Y ATAJOS / MODES</span>
+            <h3 data-i18n="wizModesTitle">Cómo activar cada modo (Apple, PC, Android, Switch, DS4/PXPlay)</h3>
+            <p class="muted" data-i18n="wizModesDesc">Mantén pulsada la combinación al encender o enchufar el mando (o cámbialo en el Paso 4). Consolas nativas Xbox One/Series y PS5 no están soportadas por autenticación propietaria.</p>
+            <pre class="code-box" id="wiz-modes-box" data-i18n="wizModesTable">Stadia + A  → Xbox / XInput (045E:02F0 · BLE "Xbox Wireless Controller") → PC, Apple (macOS/iOS/iPad/tvOS), Android/TV, Steam, Cloud
+Stadia + B  → Switch Pro    (057E:2009 · BT Classic "Pro Controller")   → Nintendo Switch / Switch 2, macOS, PC, Android
+Stadia + X  → DualShock 4   (054C:09CC · BT "Wireless Controller")      → PXPlay / Remote Play, PC, Steam, Android, macOS
+Stadia + Y  → Stadia Orig.  (18D1:9400 · BT "Stadia Controller")        → PC, Linux, Steam, Android, ChromeOS
+Stadia + L1 → Universal HID (1209:945F · BLE "SUF Universal Gamepad")   → Apple, Linux, Android, Raspberry Pi, Emuladores
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+En caliente: Stadia + A/B/X/Y = cambiar ranura BT (0..3) · Mantener Capture = rotar perfil USB
+Recuperación al arrancar: Stadia+Options+Menu = Factory Reset · Stadia+Capture+L1+R1 = volver a Google Slot B · Options+Assistant+A+Y (2s) = SDP</pre>
+          </div>
         </div>
         <pre id="wiz-out" class="code-box hidden"></pre>
       </article>

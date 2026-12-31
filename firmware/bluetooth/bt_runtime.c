@@ -106,9 +106,14 @@ static void configure_hci_identity(suf_bt_runtime_t *rt) {
         suf_hci_dispatch_configure_identity(
             &rt->hci, true, name, adv, (uint8_t)adv_len, scan, (uint8_t)scan_len);
     } else {
-        const char *name = (rt->effective_profile == SUF_PROFILE_SWITCH_PRO)
-                               ? "Pro Controller"
-                               : "SUF Universal Gamepad";
+        const char *name = "SUF Universal Gamepad";
+        if (rt->effective_profile == SUF_PROFILE_SWITCH_PRO) {
+            name = "Pro Controller";
+        } else if (rt->effective_profile == SUF_PROFILE_DS4) {
+            name = "Wireless Controller";
+        } else if (rt->effective_profile == SUF_PROFILE_STADIA) {
+            name = "Stadia Controller";
+        }
         suf_hci_dispatch_configure_identity(&rt->hci, false, name, NULL, 0u, NULL, 0u);
     }
 }
