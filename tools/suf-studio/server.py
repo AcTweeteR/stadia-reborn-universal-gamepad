@@ -70,6 +70,8 @@ from flasher.ram_nor import (  # noqa: E402
     find_overrun_helper,
     find_suf_vendor_device,
     flash_slot_a_via_ram,
+    reboot_to_sdp_via_hid,
+    run_permanent_unlock,
 )
 from flasher.safety import (  # noqa: E402
     OperationLog,
@@ -125,7 +127,7 @@ _sp_mod = importlib.util.module_from_spec(_sp_spec)
 sys.modules["stadiacast_proto"] = _sp_mod
 _sp_spec.loader.exec_module(_sp_mod)
 
-APP_VERSION = "0.7.0-alpha"
+APP_VERSION = "0.8.0-alpha"
 MAX_IMAGE_BYTES = FLASH_SIZE
 
 BACKUP_REGIONS: dict[str, tuple[int, int]] = {
@@ -153,6 +155,12 @@ class WizardProfileRequest(BaseModel):
 
 class WizardFlashSlotARequest(BaseModel):
     confirm_token: str = ""
+    auto_reboot: bool = True
+    mock: bool | None = None
+
+
+class WizardUnlockPermanentRequest(BaseModel):
+    confirm_token: str = ""
     mock: bool | None = None
 
 
@@ -161,8 +169,8 @@ def _find_ram_image() -> Path | None:
         STUDIO_DIR / "firmware" / "suf-ram-minimal.bin",
         STUDIO_DIR.parent / "firmware" / "suf-ram-minimal.bin",
         REPO_ROOT / "firmware" / "build" / "suf-ram-minimal.bin",
+        REPO_ROOT / "releases" / "v0.8.0-alpha" / "suf-ram-minimal.bin",
         REPO_ROOT / "releases" / "v0.7.0-alpha" / "suf-ram-minimal.bin",
-        REPO_ROOT / "releases" / "v0.6.0-alpha" / "suf-ram-minimal.bin",
     ]
     for path in candidates:
         if path.is_file():
@@ -175,8 +183,19 @@ def _find_xip_image() -> Path | None:
         STUDIO_DIR / "firmware" / "suf-xip.bin",
         STUDIO_DIR.parent / "firmware" / "suf-xip.bin",
         REPO_ROOT / "firmware" / "build" / "suf-xip.bin",
+        REPO_ROOT / "releases" / "v0.8.0-alpha" / "suf-xip.bin",
         REPO_ROOT / "releases" / "v0.7.0-alpha" / "suf-xip.bin",
-        REPO_ROOT / "releases" / "v0.6.0-alpha" / "suf-xip.bin",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
+def _find_local_hcd(backup_dir: Path) -> Path | None:
+    candidates = [
+        backup_dir / "bcm43458f.hcd",
+        REPO_ROOT / "third_party" / "stock_blobs" / "bcm43458f.hcd",
     ]
     for path in candidates:
         if path.is_file():
@@ -992,7 +1011,7 @@ def create_app(
                 "overrun_available": True,
                 "ram_image_available": True,
                 "live_telemetry": {
-                    "fw_version": "0.7.0",
+                    "fw_version": "0.8.0",
                     "active_profile": mock_config_dev.config.active_profile,
                     "poll_rate_hz": mock_config_dev.config.poll_rate_hz,
                     "voltage_mv": 3920,
@@ -1179,6 +1198,34 @@ def create_app(
         oplog.record("wizard_profile", "ok", profile=prof, poll_rate_hz=rate)
         return {"status": "ok", "profile": prof, "poll_rate_hz": rate, "mock_mode": False}
 
+    @app.post("/api/wizard/unlock-permanent")
+    async def wizard_unlock_permanent(req: WizardUnlockPermanentRequest) -> dict[str, Any]:
+        if req.confirm_token != "REOPEN":
+            raise HTTPException(
+                status_code=400,
+                detail="Confirmation token must be exact string 'REOPEN'.",
+            )
+        is_mock = use_mock(req.mock)
+        if is_mock:
+            oplog.record("wizard_unlock_permanent", "mock_ok")
+            return {
+                "status": "ok",
+                "mode": "field_return_permanent",
+                "hab_status": "OPEN",
+                "efuse_touched": False,
+                "mock_mode": True,
+            }
+        try:
+            res = run_permanent_unlock(req.confirm_token)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception as exc:
+            oplog.record("wizard_unlock_permanent", "error", error=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        oplog.record("wizard_unlock_permanent", res.get("status", "ok"), hab=res.get("hab_status"))
+        res["mock_mode"] = False
+        return res
+
     @app.post("/api/wizard/flash-slot-a")
     async def wizard_flash_slot_a(req: WizardFlashSlotARequest) -> dict[str, Any]:
         if req.confirm_token != "FLASH_SLOT_A":
@@ -1194,22 +1241,48 @@ def create_app(
                 "target_slot": "app_a",
                 "offset": "0x040000",
                 "image": "suf-xip.bin",
-                "image_size": 56584,
-                "sectors_erased": 14,
-                "pages_programmed": 222,
+                "image_size": 57108,
+                "sectors_erased": 28,
+                "pages_programmed": 433,
                 "readback_verified": True,
+                "hcd_injected": True,
+                "hcd_offset": "0x080000",
+                "hcd_size": 53450,
+                "bootloader_a_val_rc": 0,
+                "rebooted": bool(req.auto_reboot),
                 "slot_b_untouched": True,
                 "mock_mode": True,
             }
         xip_img = _find_xip_image()
         if xip_img is None:
             raise HTTPException(status_code=400, detail="suf-xip.bin not found in bundle or firmware/build.")
+        ram_img = _find_ram_image()
+        hcd_path = _find_local_hcd(default_backup_dir)
         try:
-            res = flash_slot_a_via_ram(xip_img)
+            # If controller is in SDP (not yet running RAM flasher), boot suf-ram-minimal.bin automatically.
+            if find_suf_vendor_device() is None and ram_img is not None:
+                boot_suf_ram(ram_img, auto_romc=True)
+            res = flash_slot_a_via_ram(xip_img, hcd_path=hcd_path, auto_reboot=req.auto_reboot)
         except Exception as exc:
-            oplog.record("wizard_flash_slot_a", "error", error=str(exc))
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        oplog.record("wizard_flash_slot_a", "ok", slot="app_a", sha256=res.get("sha256"))
+            # If running persistent XIP (no RAM flasher callbacks), jump to SDP via 0xF7 and retry once.
+            if ram_img is not None and reboot_to_sdp_via_hid(wait_s=4.0):
+                try:
+                    boot_suf_ram(ram_img, auto_romc=True)
+                    res = flash_slot_a_via_ram(xip_img, hcd_path=hcd_path, auto_reboot=req.auto_reboot)
+                except Exception as exc2:
+                    oplog.record("wizard_flash_slot_a", "error", error=str(exc2))
+                    raise HTTPException(status_code=400, detail=str(exc2)) from exc2
+            else:
+                oplog.record("wizard_flash_slot_a", "error", error=str(exc))
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        oplog.record(
+            "wizard_flash_slot_a",
+            "ok",
+            slot="app_a",
+            sha256=res.get("sha256"),
+            hcd_injected=res.get("hcd_injected"),
+            val_rc=res.get("bootloader_a_val_rc"),
+        )
         res["slot_b_untouched"] = True
         res["mock_mode"] = False
         return res

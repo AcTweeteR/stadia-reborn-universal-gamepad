@@ -689,7 +689,7 @@ static bool hal_init_clocks_shim(void *ctx) {
     return hal_init_clocks_and_usb_phy();
 }
 
-#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
+#if (defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED) || (defined(SUF_BUILD_XIP) && !defined(SUF_BUILD_MINIMAL_USB))
 static void hal_entropy_init(void);
 #endif
 static void hal_init_peripherals_shim(void *ctx) {
@@ -700,7 +700,7 @@ static void hal_init_peripherals_shim(void *ctx) {
     __DSB();
 #endif
     hal_systick_init(1000u);
-#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
+#if (defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED) || (defined(SUF_BUILD_XIP) && !defined(SUF_BUILD_MINIMAL_USB))
     hal_entropy_init();
 #endif
     hal_gpio_init_buttons();
@@ -747,7 +747,27 @@ static void hal_bt_power_off_shim(void *ctx) {
     RT_GPIO_DR_CLEAR(RT_GPIO3_BASE) = (1u << 20);
 }
 
-/* Weak default returns false so unprovisioned boards stay in SUF_BT_STATE_NO_HCD. */
+#if defined(SUF_BUILD_XIP) && !defined(SUF_HOST_TEST)
+/* User-provisioned local Broadcom .hcd Flash slot inside Slot A (0x60080000..0x6008FFFF).
+ * Written locally by SUF Studio from the user's own controller backup — never distributed. */
+#define SUF_HCD_SLOT_ADDR     0x60080000u
+#define SUF_HCD_SLOT_MAGIC    0x31444348u /* "HCD1" */
+#define SUF_HCD_SLOT_HDR_SIZE 32u
+#define SUF_HCD_SLOT_MAX_LEN  (65536u - SUF_HCD_SLOT_HDR_SIZE)
+
+static uint32_t hal_crc32_ieee(const uint8_t *data, size_t len) {
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0u; i < len; ++i) {
+        crc ^= data[i];
+        for (unsigned b = 0u; b < 8u; ++b) {
+            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+        }
+    }
+    return ~crc;
+}
+#endif
+
+/* Weak default checks local user-provisioned HCD1 slot on XIP, else returns false (NO_HCD). */
 __attribute__((weak)) bool hal_bt_get_hcd_weak(
     void *ctx, const uint8_t **blob_out, size_t *size_out) {
     (void)ctx;
@@ -757,6 +777,24 @@ __attribute__((weak)) bool hal_bt_get_hcd_weak(
     if (size_out != NULL) {
         *size_out = 0u;
     }
+#if defined(SUF_BUILD_XIP) && !defined(SUF_HOST_TEST)
+    const uint32_t *hdr = (const uint32_t *)SUF_HCD_SLOT_ADDR;
+    uint32_t magic = hdr[0];
+    uint32_t len = hdr[1];
+    uint32_t expected_crc = hdr[2];
+    if (magic == SUF_HCD_SLOT_MAGIC && len > 0u && len <= SUF_HCD_SLOT_MAX_LEN) {
+        const uint8_t *payload = (const uint8_t *)(SUF_HCD_SLOT_ADDR + SUF_HCD_SLOT_HDR_SIZE);
+        if (hal_crc32_ieee(payload, (size_t)len) == expected_crc) {
+            if (blob_out != NULL) {
+                *blob_out = payload;
+            }
+            if (size_out != NULL) {
+                *size_out = (size_t)len;
+            }
+            return true;
+        }
+    }
+#endif
     return false;
 }
 
@@ -1093,7 +1131,7 @@ static int hal_nor_prog_page_shim(void *ctx, uint32_t offset, const uint8_t *pag
 
 /* Only a board-validated build can touch the RNG. No implicit clock
  * changes in normal USB, BLE or integration images. */
-#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
+#if (defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED) || (defined(SUF_BUILD_XIP) && !defined(SUF_BUILD_MINIMAL_USB))
 static uint32_t hal_entropy_reg(void *ctx, unsigned off) {
     (void)ctx;
     return SUF_REG32(0x400CC000u + off);
@@ -1132,7 +1170,7 @@ static const suf_board_ops_t g_hal_board_ops = {
         .reset_radio = hal_bt_reset_shim,
         .power_off_radio = hal_bt_power_off_shim,
         .get_hcd = hal_bt_get_hcd_weak,
-#if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
+#if (defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED) || (defined(SUF_BUILD_XIP) && !defined(SUF_BUILD_MINIMAL_USB))
         .get_entropy = hal_entropy
 #else
         .get_entropy = NULL /* Fail-closed until board TRNG is verified. */

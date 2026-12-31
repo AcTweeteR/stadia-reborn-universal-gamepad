@@ -16,9 +16,10 @@ const I18N = {
     wizBackupDesc: "Lee en solo lectura FCB, Boot IVT, Factory KVS, Bootloader A y Slot A (0xF9) y extrae bcm43458f.hcd localmente.",
     wizBackupBtn: "Crear Backup + .hcd",
     wizProfTitle: "Cambiar Perfil USB en vivo (1000 Hz)",
-    wizFlashTitle: "Instalación Persistente en Slot A (0x040000)",
-    wizFlashDesc: "Graba suf-xip.bin en Slot A con verificación SHA-256. Requiere respaldo previo y FIELD_RETURN para arranque autónomo. Slot B y FCB quedan intactos.",
-    wizFlashBtn: "Flashear Slot A",
+    wizFlashTitle: "Instalación Persistente (USB + Bluetooth .hcd sin compilador)",
+    wizFlashDesc: "Graba suf-xip.bin en Slot A (0x040000) e inyecta automáticamente tu bcm43458f.hcd local en 0x080000 con CRC-32 + SHA-256 + verificación Bootloader A y reinicio autónomo. Slot B y FCB quedan intactos.",
+    wizUnlockBtn: "Desbloquear FIELD_RETURN",
+    wizFlashBtn: "Flashear Slot A + Bluetooth",
     tabInputs: "Entradas",
     macTitle: "Audio del mando en macOS", macRun: "Consultar audio", macSim: "Simular audio",
     macNote: "Busca entradas y salidas con nombre Stadia o SUF. Solo consulta los canales. No graba, reproduce ni cambia el dispositivo de sonido.",
@@ -211,9 +212,10 @@ const I18N = {
     wizRamDesc: "Runs temporary ROMC unlock if HAB is closed and loads suf-ram-minimal.bin into DTCM. Unplugging restores stock Google firmware.",
     wizRamBtn: "Boot SUF in RAM",
     wizBackupTitle: "NOR Backup + Extract Bluetooth (.hcd)",
-    wizFlashTitle: "Persistent Flash to Slot A (0x040000)",
-    wizFlashDesc: "Programs suf-xip.bin into Slot A with full SHA-256 readback. Requires prior backup and FIELD_RETURN for autonomous cold-boot. Slot B and FCB remain untouched.",
-    wizFlashBtn: "Flash Slot A",
+    wizFlashTitle: "Persistent Install (USB + Bluetooth .hcd, Zero Compiler)",
+    wizFlashDesc: "Flashes suf-xip.bin to Slot A (0x040000) and automatically injects your local bcm43458f.hcd at 0x080000 with CRC-32 + SHA-256 + Bootloader A verification & autonomous reboot. Slot B and FCB remain untouched.",
+    wizUnlockBtn: "Unlock FIELD_RETURN",
+    wizFlashBtn: "Flash Slot A + Bluetooth",
     wizBackupDesc: "Read-only backup of FCB, Boot IVT, Factory KVS, Bootloader A & Slot A (0xF9) plus local bcm43458f.hcd extraction.",
     wizBackupBtn: "Run Backup + .hcd",
     wizProfTitle: "Switch Live USB Profile (1000 Hz)",
@@ -1342,20 +1344,42 @@ async function runWizardProfile() {
   }
 }
 
+async function runWizardUnlockPerm() {
+  const out = $("wiz-out");
+  out.classList.remove("hidden");
+  out.textContent = "Running external FIELD_RETURN unlock…";
+  try {
+    const data = await api("/api/wizard/unlock-permanent", {
+      method: "POST",
+      body: JSON.stringify({
+        confirm_token: ($("wiz-unlock-confirm").value || "").trim(),
+        mock: state.mock,
+      }),
+    });
+    out.textContent = JSON.stringify(data, null, 2);
+    toast(`FIELD_RETURN: ${data.hab_status || data.status}`);
+    await refreshWizardState();
+  } catch (e) {
+    out.textContent = e.message;
+    toast(e.message, "err");
+  }
+}
+
 async function runWizardFlashSlotA() {
   const out = $("wiz-out");
   out.classList.remove("hidden");
-  out.textContent = "Flashing suf-xip.bin to Slot A (0x040000) + SHA-256 verify…";
+  out.textContent = "Flashing suf-xip.bin + local .hcd to Slot A + SHA-256 verify + autonomous reboot…";
   try {
     const data = await api("/api/wizard/flash-slot-a", {
       method: "POST",
       body: JSON.stringify({
         confirm_token: ($("wiz-flash-confirm").value || "").trim(),
+        auto_reboot: true,
         mock: state.mock,
       }),
     });
     out.textContent = JSON.stringify(data, null, 2);
-    toast("Slot A Flash + SHA-256 OK");
+    toast(data.hcd_injected ? "Slot A + Bluetooth .hcd OK!" : "Slot A Flash OK (USB)");
     await refreshWizardState();
   } catch (e) {
     out.textContent = e.message;
@@ -1370,6 +1394,7 @@ async function boot() {
   $("btn-wiz-ram-boot").addEventListener("click", runWizardRamBoot);
   $("btn-wiz-nor-backup").addEventListener("click", runWizardNorBackup);
   $("btn-wiz-profile").addEventListener("click", runWizardProfile);
+  $("btn-wiz-unlock-perm").addEventListener("click", runWizardUnlockPerm);
   $("btn-wiz-flash-slot-a").addEventListener("click", runWizardFlashSlotA);
   await loadHealth();
   await scanDevices();

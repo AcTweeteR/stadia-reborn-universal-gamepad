@@ -89,7 +89,7 @@ def test_vendor_packets_round_trip_all_ids() -> None:
 
     # 0xF0 info telemetry
     info = decode_info_response(dev.handle_packet(encode_info_get()))
-    assert info.fw_version == "0.7.0"
+    assert info.fw_version == "0.8.0"
     assert info.active_profile == "XINPUT"
     assert info.poll_rate_hz == 1000
     assert info.mic_muted is True
@@ -343,7 +343,7 @@ def test_app_cli_refuses_non_loopback_host(capsys) -> None:
     with pytest.raises(SystemExit) as exc:
         _app_mod.main(["--version"])
     assert exc.value.code == 0
-    assert "0.7.0-alpha" in capsys.readouterr().out
+    assert "0.8.0-alpha" in capsys.readouterr().out
 
 
 # --- 3. WifiSecurityGuard policy enforcement ---
@@ -565,7 +565,7 @@ def test_studio_guided_wizard_mock_flow(tmp_path: Path) -> None:
     body = st.json()
     assert body["mode"] == "suf_live"
     assert body["installation_allowed"] is False
-    assert body["live_telemetry"]["fw_version"] == "0.7.0"
+    assert body["live_telemetry"]["fw_version"] == "0.8.0"
 
     rb = client.post("/api/wizard/ram-boot?mock=true")
     assert rb.status_code == 200
@@ -586,8 +586,15 @@ def test_studio_guided_wizard_mock_flow(tmp_path: Path) -> None:
     bad_fl = client.post("/api/wizard/flash-slot-a", json={"confirm_token": "WRONG", "mock": True})
     assert bad_fl.status_code == 400
 
+    bad_un = client.post("/api/wizard/unlock-permanent", json={"confirm_token": "NOPE", "mock": True})
+    assert bad_un.status_code == 400
+    ok_un = client.post("/api/wizard/unlock-permanent", json={"confirm_token": "REOPEN", "mock": True})
+    assert ok_un.status_code == 200 and ok_un.json()["hab_status"] == "OPEN"
+
     fl = client.post("/api/wizard/flash-slot-a", json={"confirm_token": "FLASH_SLOT_A", "mock": True})
     assert fl.status_code == 200
     assert fl.json()["target_slot"] == "app_a"
     assert fl.json()["readback_verified"] is True
+    assert fl.json()["hcd_injected"] is True
+    assert fl.json()["bootloader_a_val_rc"] == 0
     assert fl.json()["slot_b_untouched"] is True

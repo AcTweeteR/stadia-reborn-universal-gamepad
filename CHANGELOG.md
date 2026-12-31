@@ -1,3 +1,11 @@
+# 0.8.0-alpha
+
+- **Inyección local de Bluetooth `.hcd` sin compilador ARM (`HCD1` @ `0x60080000`, `PASS_HARDWARE`):**
+  - El binario open-source MIT `suf-xip.bin` (`57,108 B`, con `TRNG` hardware habilitado) lee automáticamente el `bcm43458f.hcd` local del usuario desde el hueco Flash dedicado `0x60080000` (`HCD1` + longitud + CRC-32 IEEE), verificado en hardware real (`ver = 0.8.0`, `rate = 1000 Hz`, `soc = 63 %`, `4093 mV`, `bt_state = 4 READY`, `faults = 0`, `boot_err = 0`, `Bootloader A val_rc = 0`).
+- **SUF Studio All-in-One (`v0.8.0-alpha`, `macOS arm64` + `Windows x64`):**
+  - `POST /api/wizard/flash-slot-a`: flashea `suf-xip.bin` en `0x040000` + inyecta automáticamente `bcm43458f.hcd` en `0x080000` + verifica SHA-256 de ambas regiones + valida `Bootloader A (val_rc = 0)` + reinicio autónomo automático (`auto_reboot = true`).
+  - `POST /api/wizard/unlock-permanent`: paso guiado opcional para invocar `nxp-sdp-overrun --permanent` externo con confirmación `REOPEN` (sin redistribuir código GPL-3.0).
+
 # 0.7.0-alpha
 
 - **Arranque autónomo persistente desde NOR Flash Slot A + Bluetooth Classic real (`PASS_HARDWARE`, unidad `PVT` `9B13**********` en macOS Apple Silicon):**

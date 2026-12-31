@@ -77,6 +77,7 @@ SECTIONS
     ASSERT((ADDR(.isr_vector) & 1023) == 0, "VTOR alignment")
     ASSERT(SIZEOF(.isr_vector) == 1024, "RT1061 vector table + Bootloader A sentinel")
     ASSERT(SIZEOF(.ivt) == 52, "IVT + boot_data + empty CSF size")
+    ASSERT(_sidata + SIZEOF(.data) <= 0x60080000, "XIP image overlaps user HCD1 slot at 0x60080000")
     ASSERT(SIZEOF(.ocram_dma) > 0, "missing DMA pool")
     /DISCARD/ :
     {

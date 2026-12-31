@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml/badge.svg)](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.7.0--alpha-orange.svg)](releases/v0.7.0-alpha/RELEASE_NOTES.md)
+[![Version](https://img.shields.io/badge/version-0.8.0--alpha-orange.svg)](releases/v0.8.0-alpha/RELEASE_NOTES.md)
 [![MCU](https://img.shields.io/badge/MCU-NXP%20i.MX%20RT1061%20(Cortex--M7)-007ACC.svg)](RUNTIME_INTEGRATION.md)
 
 🌐 **Languages / Idiomas:** **[🇬🇧 English](#english)** · **[🇪🇸 Español](#español)**
@@ -19,7 +19,7 @@
 
 ### ⬇️ One-Click Download (All-in-One App for macOS & Windows)
 
-**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` with **100% Guided All-in-One Wizard** + virtual gamepad bridge + `suf-cli` + compiled `0.7.0-alpha` firmware images + licenses):
+**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` with **100% Guided All-in-One Wizard** + zero-compiler Bluetooth `.hcd` injector + virtual gamepad bridge + `suf-cli` + compiled `0.8.0-alpha` firmware images + licenses):
 
 | Platform | Download | How to Run |
 |---|---|---|
@@ -28,12 +28,12 @@
 
 > **Advanced CLI / Virtual Bridge inside the All-in-One executable:** From Terminal / PowerShell inside the unzipped folder you can also run `"SUF Studio" --bridge --source usb` (or `--cli ...`) without installing Python.
 
-### ✅ Current Status (`0.7.0-alpha`) & Physical Hardware Bring-Up (`PASS_HARDWARE`)
+### ✅ Current Status (`0.8.0-alpha`) & Zero-Compiler Persistent Hardware Bring-Up (`PASS_HARDWARE`)
 
 > **Verified on real physical hardware (`PVT` unit `9B13**********` on macOS Apple Silicon):**
 >
 > - **Autonomous cold-boot from internal NOR Flash Slot A (`0x60040000`):** Verified through Google Bootloader A (`val_rc = 0`, `FIELD_RETURN` permanent `HAB = OPEN`, `SRC_GPR7` slot handoff, Cortex-M7 MPU + I/D-Cache cleanup, minimal 4-byte empty HAB 4.2 CSF header).
-> - **Real Bluetooth Classic (`BCM43458F` on `LPUART3`) + `TRNG`:** Local user-extracted `bcm43458f.hcd` (`53,450 B`, 228 HCI commands) boots cleanly to **`bt_state = 4 (READY)` with `0` faults** directly from persistent NOR Flash.
+> - **Real Bluetooth Classic (`BCM43458F` on `LPUART3`) + `TRNG` with Zero-Compiler `.hcd` Injection:** Stock open-source MIT `suf-xip.bin` (`57,108 B`) reads the user's locally extracted `bcm43458f.hcd` (`53,450 B`) from dedicated Flash slot `0x60080000` (`HCD1` + IEEE CRC-32) injected automatically by SUF Studio, booting cleanly to **`bt_state = 4 (READY)` with `0` faults** directly from persistent NOR Flash — **no ARM compiler required**.
 > - **Real 1000 Hz USB + Live Profiles + Telemetry:** Verified `992.31 Hz` (`1.000 ms` median, `0.019 ms` jitter), live USB profile switching (`045E:02F0` ↔ `1209:945F`), real `BQ2742X` battery telemetry (`3975 mV`, `32%`), centered 12-bit ADC sticks & Hall triggers, and software SDP reboot (`0xF7 -> 0x03`).
 > - **Slot-A-only NOR Flasher (`0xFA`/`0xFB`) + Full SHA-256 Readback (`0xF9`):** Firmware C code hard-locks writes strictly to Slot A (`0x040000..0x7FFFFF`); `FCB` (`0x000000`), `Factory KVS`, `Bootloader A` (`0x800000`), and `Slot B` (`0x840000`, stock fallback) remain 100% untouched.
 > - **Zero proprietary binaries:** This repository **never contains or redistributes** proprietary Google firmware (`bruce`, `gotham`), signed NXP flashloaders, Broadcom `.hcd` patchrams, or private keys (enforced in CI via `hygiene_check.py`). Each user extracts their own `.hcd` locally via SUF Studio's guided backup.
@@ -263,7 +263,7 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 ### ⬇️ Descarga Directa (Aplicación Todo-en-Uno para Mac y Windows)
 
-**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` con **Asistente Todo-en-Uno 100 % Guiado** + puente virtual + `suf-cli` + imágenes compiladas `0.7.0-alpha` + licencias):
+**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` con **Asistente Todo-en-Uno 100 % Guiado** + inyector automático de `.hcd` Bluetooth sin compilador + puente virtual + `suf-cli` + imágenes compiladas `0.8.0-alpha` + licencias):
 
 | Plataforma | Descarga | Cómo Ejecutar |
 |---|---|---|
@@ -272,12 +272,12 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 > **Uso avanzado desde Terminal / PowerShell:** dentro de la carpeta descomprimida puedes lanzar también `"SUF Studio" --bridge --source usb` (o `--cli ...`) sin instalar Python.
 
-### ✅ Estado Actual (`0.7.0-alpha`) y Validación en Hardware Real (`PASS_HARDWARE`)
+### ✅ Estado Actual (`0.8.0-alpha`) e Instalación Persistente Sin Compilador (`PASS_HARDWARE`)
 
 > **Verificado en hardware físico real (unidad `PVT` `9B13**********` en macOS Apple Silicon):**
 >
 > - **Arranque autónomo desde Flash NOR interna Slot A (`0x60040000`):** Validado a través de Google Bootloader A (`val_rc = 0`, `FIELD_RETURN` `HAB = OPEN` permanente, `SRC_GPR7`, limpieza de MPU y cachés I/D Cortex-M7, cabecera CSF vacía HAB 4.2 de 4 bytes).
-> - **Bluetooth Classic real (`BCM43458F` en `LPUART3`) + `TRNG`:** El `.hcd` extraído localmente por el usuario (`53,450 B`, 228 comandos HCI) arranca limpiamente hasta **`bt_state = 4 (READY)` con `0` fallos** directamente desde Flash NOR persistente.
+> - **Bluetooth Classic real (`BCM43458F` en `LPUART3`) + `TRNG` con inyección `.hcd` sin compilador:** El binario open-source MIT `suf-xip.bin` (`57,108 B`) lee el `bcm43458f.hcd` (`53,450 B`) extraído localmente por el usuario desde el hueco Flash dedicado `0x60080000` (`HCD1` + CRC-32 IEEE) inyectado automáticamente por SUF Studio, arrancando hasta **`bt_state = 4 (READY)` con `0` fallos** directamente desde Flash NOR — **sin necesidad de instalar compilador ARM**.
 > - **USB real a 1000 Hz + Perfiles en vivo + Telemetría:** Medido `992.31 Hz` (`1.000 ms` mediana, `0.019 ms` jitter), cambio de perfil en vivo (`045E:02F0` ↔ `1209:945F`), telemetría real de batería (`BQ2742X`, `3975 mV`, `32%`), sticks ADC 12-bit centrados y gatillos Hall, más reinicio software a SDP (`0xF7 -> 0x03`).
 > - **Flasheador NOR exclusivo de Slot A (`0xFA`/`0xFB`) + Verificación SHA-256 (`0xF9`):** El código C bloquea estrictamente las escrituras a Slot A (`0x040000..0x7FFFFF`); `FCB` (`0x000000`), `Factory KVS`, `Bootloader A` (`0x800000`) y `Slot B` (`0x840000`, respaldo original) quedan 100 % intactos.
 > - **Cero binarios propietarios:** Este repositorio **nunca contiene ni redistribuye** firmware propietario de Google (`bruce`, `gotham`), loaders firmados de NXP, patchrams `.hcd` de Broadcom ni claves privadas (verificado en CI mediante `hygiene_check.py`). Cada usuario extrae su propio `.hcd` localmente con el asistente de backup de SUF Studio.
