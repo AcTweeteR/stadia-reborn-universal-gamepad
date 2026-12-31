@@ -25,7 +25,7 @@ If you discover:
 - A remote execution, CSRF, network exposure, or sensitive data leak (full serial numbers, Bluetooth keys, audio) in `SUF Studio` or `tools/`.
 - Any tracked file that violates our licensing or non-redistribution policy ([NOTICE.md](NOTICE.md)).
 
-Please use GitHub's **[Private Vulnerability Reporting / Security Advisories](https://github.com/AcTweeteR/Stadia-controller/security/advisories/new)** on this repository (or open an Issue without active exploit payloads or proprietary dumps for general defensive hardening) so we can verify and publish a fix promptly.
+Please use GitHub's **[Private Vulnerability Reporting / Security Advisories](https://github.com/AcTweeteR/stadia-reborn-universal-gamepad/security/advisories/new)** on this repository (or open an Issue without active exploit payloads or proprietary dumps for general defensive hardening) so we can verify and publish a fix promptly.
 
 ---
 
@@ -50,4 +50,4 @@ Si descubres:
 - Una vulnerabilidad de ejecución remota, CSRF, exposición de red o fuga de datos sensibles (seriales completos, claves Bluetooth, audio) en `SUF Studio` o `tools/`.
 - Un archivo rastreado que vulnere la política de licencias o no redistribución ([NOTICE.md](NOTICE.md)).
 
-Por favor, utiliza la función **[Private Vulnerability Reporting / Security Advisories](https://github.com/AcTweeteR/Stadia-controller/security/advisories/new)** del repositorio en GitHub (o abre un Issue sin incluir exploits activos ni volcados propietarios si se trata de un endurecimiento defensivo general) para que podamos corregirlo y publicar un parche verificado con rapidez.
+Por favor, utiliza la función **[Private Vulnerability Reporting / Security Advisories](https://github.com/AcTweeteR/stadia-reborn-universal-gamepad/security/advisories/new)** del repositorio en GitHub (o abre un Issue sin incluir exploits activos ni volcados propietarios si se trata de un endurecimiento defensivo general) para que podamos corregirlo y publicar un parche verificado con rapidez.

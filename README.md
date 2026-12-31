@@ -1,7 +1,7 @@
-# Stadia Universal Firmware (SUF)
+# Stadia Reborn — Universal Gamepad (SUF)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml/badge.svg)](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml)
+[![CI](https://github.com/AcTweeteR/stadia-reborn-universal-gamepad/actions/workflows/ci.yml/badge.svg)](https://github.com/AcTweeteR/stadia-reborn-universal-gamepad/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-0.9.0--alpha-orange.svg)](releases/v0.9.0-alpha/RELEASE_NOTES.md)
 [![MCU](https://img.shields.io/badge/MCU-NXP%20i.MX%20RT1061%20(Cortex--M7)-007ACC.svg)](RUNTIME_INTEGRATION.md)
 
@@ -19,7 +19,7 @@
 
 ### ⬇️ One-Click Download (All-in-One App for macOS & Windows)
 
-**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` with **100% Guided All-in-One Wizard** + zero-compiler Bluetooth `.hcd` injector + mode activation cheat sheet + virtual gamepad bridge + `suf-cli` + compiled `0.9.0-alpha` firmware images + licenses):
+**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/stadia-reborn-universal-gamepad/releases)** (`SUF Studio` with **100% Guided All-in-One Wizard** + zero-compiler Bluetooth `.hcd` injector + mode activation cheat sheet + virtual gamepad bridge + `suf-cli` + compiled `0.9.0-alpha` firmware images + licenses):
 
 | Platform | Download | How to Run |
 |---|---|---|
@@ -151,8 +151,8 @@ sudo apt-get install -y build-essential gcc-arm-none-eabi binutils-arm-none-eabi
 #### 2. Clone & set up the Python environment
 
 ```bash
-git clone https://github.com/AcTweeteR/Stadia-controller.git
-cd Stadia-controller
+git clone https://github.com/AcTweeteR/stadia-reborn-universal-gamepad.git
+cd stadia-reborn-universal-gamepad
 
 python3 -m venv tools/.venv
 tools/.venv/bin/pip install -r tools/requirements-audit.txt
@@ -280,7 +280,7 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 ### ⬇️ Descarga Directa (Aplicación Todo-en-Uno para Mac y Windows)
 
-**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` con **Asistente Todo-en-Uno 100 % Guiado** + inyector automático de `.hcd` Bluetooth sin compilador + guía de activación de modos + puente virtual + `suf-cli` + imágenes compiladas `0.9.0-alpha` + licencias):
+**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/stadia-reborn-universal-gamepad/releases)** (incluye `SUF Studio` con **Asistente Todo-en-Uno 100 % Guiado** + inyector automático de `.hcd` Bluetooth sin compilador + guía de activación de modos + puente virtual + `suf-cli` + imágenes compiladas `0.9.0-alpha` + licencias):
 
 | Plataforma | Descarga | Cómo Ejecutar |
 |---|---|---|
@@ -379,8 +379,8 @@ sudo apt-get install -y build-essential gcc-arm-none-eabi binutils-arm-none-eabi
 #### 2. Clonar y preparar el entorno Python
 
 ```bash
-git clone https://github.com/AcTweeteR/Stadia-controller.git
-cd Stadia-controller
+git clone https://github.com/AcTweeteR/stadia-reborn-universal-gamepad.git
+cd stadia-reborn-universal-gamepad
 
 python3 -m venv tools/.venv
 tools/.venv/bin/pip install -r tools/requirements-audit.txt
