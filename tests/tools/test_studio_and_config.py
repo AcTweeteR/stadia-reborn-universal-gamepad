@@ -565,7 +565,7 @@ def test_studio_guided_wizard_mock_flow(tmp_path: Path) -> None:
     body = st.json()
     assert body["mode"] == "suf_live"
     assert body["installation_allowed"] is False
-    assert body["live_telemetry"]["fw_version"] == "0.6.0"
+    assert body["live_telemetry"]["fw_version"] == "0.7.0"
 
     rb = client.post("/api/wizard/ram-boot?mock=true")
     assert rb.status_code == 200
@@ -582,3 +582,12 @@ def test_studio_guided_wizard_mock_flow(tmp_path: Path) -> None:
     assert pr.status_code == 200
     assert pr.json()["profile"] == "SWITCH_PRO"
     assert pr.json()["poll_rate_hz"] == 1000
+
+    bad_fl = client.post("/api/wizard/flash-slot-a", json={"confirm_token": "WRONG", "mock": True})
+    assert bad_fl.status_code == 400
+
+    fl = client.post("/api/wizard/flash-slot-a", json={"confirm_token": "FLASH_SLOT_A", "mock": True})
+    assert fl.status_code == 200
+    assert fl.json()["target_slot"] == "app_a"
+    assert fl.json()["readback_verified"] is True
+    assert fl.json()["slot_b_untouched"] is True

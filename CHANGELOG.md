@@ -1,3 +1,13 @@
+# 0.7.0-alpha
+
+- **Arranque autónomo persistente desde NOR Flash Slot A + Bluetooth Classic real (`PASS_HARDWARE`, unidad `PVT` `9B13**********` en macOS Apple Silicon):**
+  - **Desbloqueo permanente `FIELD_RETURN` verificado:** `FR Blank RT Family` (`1FC9:0135`, `HAB = OPEN` permanente sin `ROMC`).
+  - **Flasheador NOR exclusivo de Slot A (`0xFA` borrado 4 KiB, `0xFB` programación 256 B) + verificación SHA-256 bit a bit (`0xF9`):** bloqueado en firmware C estrictamente a `0x040000..0x7FFFFF` (FCB `0x000000`, Factory KVS, Bootloader A `0x800000` y Slot B `0x840000` quedan 100 % intactos).
+  - **Contrato real de Google Bootloader A (`0x6080200C`) implementado y validado en silicio (`val_rc = 0`):** tabla de vectores en `0x60040000` con centinela `0xFFFFFFFF` en `+0x3FC`, `vector[7] -> IVT @ 0x60040600`, `BuildInfo @ 0x60040400`, cabecera CSF vacía HAB 4.2 (`D4 00 04 42`) en `IVT+0x30`, limpieza de MPU y cachés I/D Cortex-M7 al arranque XIP, y señalización `SRC_GPR7` (`kSwitchToAppA` / `kBootAttemptPassed`).
+  - **Bluetooth Classic `BCM43458F` real operativo desde Flash NOR:** carga de los 228 comandos del `.hcd` local en `LPUART3` (`IOMUXC_GPR28/29`, `BT_DEV_WAKE` activo a nivel bajo, `TRNG`) alcanzando `bt_state = 4 (READY)` con `faults = 0` y `boot_err = 0`, junto con USB a `1000 Hz`, telemetría real de batería (`BQ2742X`, `3975 mV`, `32 %`) y reinicio software a SDP (`0xF7 -> 0x03`).
+- **SUF Studio All-in-One (`v0.7.0-alpha`, `macOS arm64` + `Windows x64`):**
+  - Paso 5 integrado en el Asistente Guiado Todo-en-Uno: **Flasheo persistente a Slot A (`POST /api/wizard/flash-slot-a`)** con confirmación explícita `FLASH_SLOT_A` y verificación SHA-256 completa, dejando Slot B intacto como respaldo.
+
 # 0.6.0-alpha
 
 - **Primera validación física en hardware real (`PASS_HARDWARE`, unidad `PVT` `9B13**********` en macOS Apple Silicon):**

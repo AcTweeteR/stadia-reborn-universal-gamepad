@@ -9,7 +9,7 @@ from pathlib import Path
 def check(prefix, ram):
     elf = prefix.with_suffix(".elf")
     image = prefix.with_suffix(".bin").read_bytes()
-    base, ivt, vector = (0x20000000, 1024, 0) if ram else (0x60040000, 0, 2048)
+    base, ivt, vector = (0x20000000, 1024, 0) if ram else (0x60040000, 0x600, 0)
     symbols = {}
     for line in subprocess.check_output(["arm-none-eabi-nm", "--defined-only", elf],
                                         text=True).splitlines():
@@ -25,15 +25,22 @@ def check(prefix, ram):
     verify(symbols["_ebss"] <= 0x2001C000, "stack overlap")
     verify(symbols["__ocram_dma_start__"] == 0x20200000 and
            symbols["__ocram_dma_end__"] <= 0x20220000, "DMA pool")
-    entry = symbols["Reset_Handler"] | 1
+    entry = (symbols["Reset_Handler"] | 1) if ram else base
+    boot_data = 0 if ram else base + ivt + 32
+    csf = 0 if ram else base + ivt + 48
     verify(struct.unpack_from("<8I", image, ivt) ==
-           (0x412000D1, entry, 0, 0, 0, base + ivt, 0, 0), "IVT")
+           (0x412000D1, entry, 0, 0, boot_data, base + ivt, csf, 0), "IVT")
+    if not ram:
+        verify(struct.unpack_from("<I", image, ivt + 48)[0] == 0x420400D4, "empty HAB 4.2 CSF")
     table = struct.unpack_from("<174I", image, vector)
     verify(table[0] == 0x20020000, "MSP")
     verify(symbols["g_isr_vector"] == base + vector, "VTOR")
     handlers = {1: "Reset_Handler", 15: "SysTick_Handler",
                 98: "GPIO2_Combined_0_15_IRQHandler", 129: "USB_OTG1_IRQHandler"}
     for index in range(1, len(table)):
+        if index == 7 and not ram:
+            verify(table[index] == base + ivt, "XIP Bootloader A IVT pointer")
+            continue
         if index in (7, 8, 9, 10, 13):
             verify(table[index] == 0, f"reserved vector {index}")
             continue

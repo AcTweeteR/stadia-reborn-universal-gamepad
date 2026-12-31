@@ -58,7 +58,10 @@ typedef struct {
     void (*usb_reenum)(void *ctx, suf_usb_ctx_t *usb, uint32_t now_ms);
     void (*enter_stop_sleep)(void *ctx);
     void (*reboot_normal)(void *ctx);
+    void (*reboot_sdp)(void *ctx);
     int (*nor_read)(void *ctx, uint32_t offset, uint8_t *dst, size_t len);
+    int (*nor_erase_4k)(void *ctx, uint32_t offset);
+    int (*nor_prog_page)(void *ctx, uint32_t offset, const uint8_t *page256);
     bool audio_hw_verified;
     bool haptics_hw_verified;
     bool bt_enabled;

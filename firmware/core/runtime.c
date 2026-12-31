@@ -138,6 +138,9 @@ void suf_runtime_sync_vendor(suf_runtime_t *rt) {
     rt->vendor.bt_state = (uint8_t)rt->bt_rt.state;
     rt->vendor.bt_mode = (uint8_t)rt->bt_rt.mode;
     rt->vendor.bt_connected = (rt->bt_rt.state == SUF_BT_STATE_CONNECTED);
+    rt->vendor.bt_last_error = rt->bt_rt.last_error;
+    rt->vendor.bt_boot_state = (uint8_t)rt->bt_rt.boot.state;
+    rt->vendor.bt_boot_error = (uint8_t)rt->bt_rt.boot.error;
     rt->profile_rt.bt_connected = rt->vendor.bt_connected;
     rt->vendor.bt_fault_count = clamp_u8(rt->bt_rt.fault_count);
     rt->vendor.bt_active_slot = rt->bt_rt.active_slot;
@@ -213,8 +216,10 @@ static void handle_vendor_requests(suf_runtime_t *rt, uint32_t now_ms) {
         rt->vendor.reboot_request = SUF_REBOOT_NONE;
         if (mode == SUF_REBOOT_NORMAL && rt->board->reboot_normal != NULL) {
             rt->board->reboot_normal(rt->board->ctx);
+        } else if (mode == SUF_REBOOT_SDP_RECOVERY && rt->board->reboot_sdp != NULL) {
+            rt->board->reboot_sdp(rt->board->ctx);
         }
-        /* SLOT_B_WIFI and SDP_RECOVERY stay no-op on unverified boards. */
+        /* SLOT_B_WIFI stays no-op on unverified boards. */
     }
 }
 
@@ -255,6 +260,8 @@ bool suf_runtime_init(suf_runtime_t *rt, const suf_board_ops_t *board) {
     suf_settings_refresh_crc(&rt->settings);
     rt->vendor.nor_ctx = board->ctx;
     rt->vendor.nor_read = board->nor_read;
+    rt->vendor.nor_erase_4k = board->nor_erase_4k;
+    rt->vendor.nor_prog_page = board->nor_prog_page;
 
     uint32_t now_ms = (board->millis != NULL) ? board->millis(board->ctx) : 0u;
     suf_input_init(&rt->input_ctx);

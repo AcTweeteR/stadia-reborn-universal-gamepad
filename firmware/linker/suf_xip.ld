@@ -14,10 +14,13 @@ _estack = ORIGIN(DTCM) + LENGTH(DTCM);
 
 SECTIONS
 {
-    /* NXP IVT header at Slot A + 0x0000 (0x60040000). */
-    .ivt 0x60040000 : ALIGN(4)
+    /* Cortex-M7 interrupt vector table at Slot A + 0x0000 (0x60040000, matches Google Bootloader A).
+     * Bootloader A (0x60801FD6) requires word at +0x3FC == 0xFFFFFFFF as vector-table end sentinel. */
+    .isr_vector 0x60040000 : ALIGN(1024)
     {
-        KEEP(*(.ivt))
+        KEEP(*(.isr_vector))
+        . = 0x3FC;
+        LONG(0xFFFFFFFF);
     } > FLASH
 
     /* Google BuildInfo block at Slot A + 0x0400 (0x60040400). */
@@ -26,13 +29,16 @@ SECTIONS
         KEEP(*(.buildinfo))
     } > FLASH
 
-    /* Cortex-M7 interrupt vector table at Slot A + 0x0800 (0x60040800). */
-    .isr_vector 0x60040800 : ALIGN(1024)
+    /* NXP IVT + boot_data + empty HAB 4.2 CSF header at Slot A + 0x0600 (vector[7] -> 0x60040600). */
+    .ivt 0x60040600 : ALIGN(4)
     {
-        KEEP(*(.isr_vector))
+        KEEP(*(.ivt))
+        KEEP(*(.boot_data))
+        . = 0x30;
+        KEEP(*(.csf))
     } > FLASH
 
-    .text : ALIGN(4)
+    .text 0x60040640 : ALIGN(4)
     {
         *(.text*)
         *(.rodata*)
@@ -69,8 +75,8 @@ SECTIONS
     _stack_limit = _estack - 16K;
     ASSERT(_ebss <= _stack_limit, "DTCM overlaps reserved stack")
     ASSERT((ADDR(.isr_vector) & 1023) == 0, "VTOR alignment")
-    ASSERT(SIZEOF(.isr_vector) == 174 * 4, "RT1061 vector count")
-    ASSERT(SIZEOF(.ivt) == 32, "IVT size")
+    ASSERT(SIZEOF(.isr_vector) == 1024, "RT1061 vector table + Bootloader A sentinel")
+    ASSERT(SIZEOF(.ivt) == 52, "IVT + boot_data + empty CSF size")
     ASSERT(SIZEOF(.ocram_dma) > 0, "missing DMA pool")
     /DISCARD/ :
     {

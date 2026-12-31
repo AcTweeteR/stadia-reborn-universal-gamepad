@@ -105,7 +105,9 @@ typedef enum {
     SUF_VENDOR_PERSIST        = 0xF6,
     SUF_VENDOR_REBOOT         = 0xF7,
     SUF_VENDOR_BT_AUDIO_DIAG  = 0xF8,
-    SUF_VENDOR_NOR_READ       = 0xF9
+    SUF_VENDOR_NOR_READ       = 0xF9,
+    SUF_VENDOR_NOR_ERASE_4K   = 0xFA,
+    SUF_VENDOR_NOR_PROG_PAGE  = 0xFB
 } suf_vendor_report_id_t;
 
 typedef enum {
@@ -145,6 +147,9 @@ typedef struct {
     uint32_t audio_capture_dropped;
     uint32_t audio_feedback_q16;
     uint8_t bt_fault_count;
+    uint8_t bt_last_error;
+    uint8_t bt_boot_state;
+    uint8_t bt_boot_error;
     uint8_t audio_fault_count;
     bool bt_switch_slot_requested;
     uint8_t bt_target_slot;
@@ -156,6 +161,9 @@ typedef struct {
     const suf_bt_host_slot_t *bt_slots_ro; /* Read-only; link_key is never exported. */
     void *nor_ctx;
     int (*nor_read)(void *ctx, uint32_t offset, uint8_t *dst, size_t len);
+    int (*nor_erase_4k)(void *ctx, uint32_t offset);
+    int (*nor_prog_page)(void *ctx, uint32_t offset, const uint8_t *page256);
+    uint8_t nor_page_buf[256];
 } suf_vendor_ctx_t;
 
 #define SUF_VENDOR_PACKET_SIZE 64u

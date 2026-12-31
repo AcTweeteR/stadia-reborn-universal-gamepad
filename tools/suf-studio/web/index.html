@@ -107,6 +107,15 @@
               <button type="button" class="btn primary" id="btn-wiz-profile" data-i18n="btnApply">Aplicar</button>
             </div>
           </div>
+          <div class="card">
+            <span class="step-tag">5 · FLASH SLOT A</span>
+            <h3 data-i18n="wizFlashTitle">Instalación Persistente en Slot A (0x040000)</h3>
+            <p class="muted" data-i18n="wizFlashDesc">Graba suf-xip.bin en Slot A con verificación SHA-256. Requiere respaldo previo y FIELD_RETURN para arranque autónomo. Slot B y FCB quedan intactos.</p>
+            <div class="row">
+              <input id="wiz-flash-confirm" type="text" placeholder="FLASH_SLOT_A" />
+              <button type="button" class="btn primary" id="btn-wiz-flash-slot-a" data-i18n="wizFlashBtn">Flashear Slot A</button>
+            </div>
+          </div>
         </div>
         <pre id="wiz-out" class="code-box hidden"></pre>
       </article>

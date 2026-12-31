@@ -42,7 +42,7 @@ def collect_licenses(destination: Path) -> None:
 
 
 def _copy_release_firmware(destination: Path) -> None:
-    rel = PROJECT / "releases" / "v0.6.0-alpha"
+    rel = PROJECT / "releases" / "v0.7.0-alpha"
     if not rel.is_dir():
         return
     fw_out = destination / "firmware"

@@ -69,6 +69,7 @@ from flasher.ram_nor import (  # noqa: E402
     boot_suf_ram,
     find_overrun_helper,
     find_suf_vendor_device,
+    flash_slot_a_via_ram,
 )
 from flasher.safety import (  # noqa: E402
     OperationLog,
@@ -124,7 +125,7 @@ _sp_mod = importlib.util.module_from_spec(_sp_spec)
 sys.modules["stadiacast_proto"] = _sp_mod
 _sp_spec.loader.exec_module(_sp_mod)
 
-APP_VERSION = "0.6.0-alpha"
+APP_VERSION = "0.7.0-alpha"
 MAX_IMAGE_BYTES = FLASH_SIZE
 
 BACKUP_REGIONS: dict[str, tuple[int, int]] = {
@@ -150,13 +151,32 @@ class WizardProfileRequest(BaseModel):
     mock: bool | None = None
 
 
+class WizardFlashSlotARequest(BaseModel):
+    confirm_token: str = ""
+    mock: bool | None = None
+
+
 def _find_ram_image() -> Path | None:
     candidates = [
         STUDIO_DIR / "firmware" / "suf-ram-minimal.bin",
         STUDIO_DIR.parent / "firmware" / "suf-ram-minimal.bin",
         REPO_ROOT / "firmware" / "build" / "suf-ram-minimal.bin",
+        REPO_ROOT / "releases" / "v0.7.0-alpha" / "suf-ram-minimal.bin",
         REPO_ROOT / "releases" / "v0.6.0-alpha" / "suf-ram-minimal.bin",
-        REPO_ROOT / "releases" / "v0.5.0-alpha" / "suf-ram-minimal.bin",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
+def _find_xip_image() -> Path | None:
+    candidates = [
+        STUDIO_DIR / "firmware" / "suf-xip.bin",
+        STUDIO_DIR.parent / "firmware" / "suf-xip.bin",
+        REPO_ROOT / "firmware" / "build" / "suf-xip.bin",
+        REPO_ROOT / "releases" / "v0.7.0-alpha" / "suf-xip.bin",
+        REPO_ROOT / "releases" / "v0.6.0-alpha" / "suf-xip.bin",
     ]
     for path in candidates:
         if path.is_file():
@@ -972,7 +992,7 @@ def create_app(
                 "overrun_available": True,
                 "ram_image_available": True,
                 "live_telemetry": {
-                    "fw_version": "0.6.0",
+                    "fw_version": "0.7.0",
                     "active_profile": mock_config_dev.config.active_profile,
                     "poll_rate_hz": mock_config_dev.config.poll_rate_hz,
                     "voltage_mv": 3920,
@@ -1158,6 +1178,41 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         oplog.record("wizard_profile", "ok", profile=prof, poll_rate_hz=rate)
         return {"status": "ok", "profile": prof, "poll_rate_hz": rate, "mock_mode": False}
+
+    @app.post("/api/wizard/flash-slot-a")
+    async def wizard_flash_slot_a(req: WizardFlashSlotARequest) -> dict[str, Any]:
+        if req.confirm_token != "FLASH_SLOT_A":
+            raise HTTPException(
+                status_code=400,
+                detail="Confirmation token must be exact string 'FLASH_SLOT_A'.",
+            )
+        is_mock = use_mock(req.mock)
+        if is_mock:
+            oplog.record("wizard_flash_slot_a", "mock_ok", slot="app_a")
+            return {
+                "status": "ok",
+                "target_slot": "app_a",
+                "offset": "0x040000",
+                "image": "suf-xip.bin",
+                "image_size": 56584,
+                "sectors_erased": 14,
+                "pages_programmed": 222,
+                "readback_verified": True,
+                "slot_b_untouched": True,
+                "mock_mode": True,
+            }
+        xip_img = _find_xip_image()
+        if xip_img is None:
+            raise HTTPException(status_code=400, detail="suf-xip.bin not found in bundle or firmware/build.")
+        try:
+            res = flash_slot_a_via_ram(xip_img)
+        except Exception as exc:
+            oplog.record("wizard_flash_slot_a", "error", error=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        oplog.record("wizard_flash_slot_a", "ok", slot="app_a", sha256=res.get("sha256"))
+        res["slot_b_untouched"] = True
+        res["mock_mode"] = False
+        return res
 
     @app.get("/api/history")
     def history(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, Any]:

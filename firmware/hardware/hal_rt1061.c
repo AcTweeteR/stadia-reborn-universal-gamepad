@@ -518,8 +518,13 @@ bool hal_uart3_init(uint32_t baud) {
     RT_LPUART3_MODIR = 1u << 3; /* RXRTSE. Match upstream, without TXCTSE. */
     RT_LPUART3_WATER = 0u;
     RT_LPUART3_FIFO = UART3_FIFO_ENABLE | UART3_FIFO_FLUSH | UART3_FIFO_ERRORS;
-    RT_LPUART3_STAT = UART3_STAT_ERRORS; /* W1C */
+    RT_LPUART3_STAT = 0xC01FC000u; /* W1C */
     RT_LPUART3_CTRL = (1u << 19) | (1u << 18); /* TE | RE */
+    (void)hal_delay_ms(20u);
+    while (RT_LPUART3_STAT & (1u << 21)) {
+        (void)RT_LPUART3_DATA;
+    }
+    RT_LPUART3_STAT = 0xC01FC000u;
     g_uart3.fault = false;
     return true;
 }
@@ -535,11 +540,14 @@ int hal_uart3_tx(void *ctx, const uint8_t *data, size_t len) {
 }
 
 bool hal_bt_reset_with_cts_strap(void) {
-    /* BT_REG_ON (GPIO3_20) & BT_DEV_WAKE (GPIO3_27) outputs. */
+    /* Ensure GPIO3 (GPR28) and GPIO4 (GPR29) own BT_REG_ON, BT_DEV_WAKE and CTS strap. */
+    SUF_REG32(0x400AC070u) &= ~((1u << 20) | (1u << 27));
+    SUF_REG32(0x400AC074u) &= ~(1u << 15);
+
+    /* BT_REG_ON (GPIO3_20) & BT_DEV_WAKE (GPIO3_27) outputs (both LOW during reset). */
     iomux_cfg(RT_MUX_GPIO_EMC_34, 5u, RT_PAD_OUT_STD);
     iomux_cfg(RT_MUX_GPIO_EMC_41, 5u, RT_PAD_OUT_STD);
-    RT_GPIO_DR_CLEAR(RT_GPIO3_BASE) = (1u << 20);
-    RT_GPIO_DR_SET(RT_GPIO3_BASE) = (1u << 27);
+    RT_GPIO_DR_CLEAR(RT_GPIO3_BASE) = (1u << 20) | (1u << 27);
     RT_GPIO_GDIR(RT_GPIO3_BASE) |= (1u << 20) | (1u << 27);
 
     /* Drive GPIO_EMC_15 (GPIO4_15) LOW during 50 ms BT_REG_ON reset pulse. */
@@ -550,14 +558,13 @@ bool hal_bt_reset_with_cts_strap(void) {
     bool ready = hal_delay_ms(50u);
     if (ready) {
         RT_GPIO_DR_SET(RT_GPIO3_BASE) = (1u << 20); /* Release BT_REG_ON HIGH */
-        ready = hal_delay_ms(50u);
+        ready = hal_delay_ms(120u);
     }
     if (!ready) RT_GPIO_DR_CLEAR(RT_GPIO3_BASE) = (1u << 20);
 
-
     /* Release GPIO_EMC_15 back to ALT2 LPUART3_CTS_B. */
     RT_GPIO_GDIR(RT_GPIO4_BASE) &= ~(1u << 15);
-    iomux_cfg(RT_MUX_GPIO_EMC_15, 2u, RT_PAD_BTN_PULLUP);
+    iomux_cfg(RT_MUX_GPIO_EMC_15, 2u, RT_PAD_OUT_STD);
     SUF_REG32(RT_SEL_LPUART3_CTS_B) = 0u;
     return ready;
 }
@@ -687,6 +694,11 @@ static void hal_entropy_init(void);
 #endif
 static void hal_init_peripherals_shim(void *ctx) {
     (void)ctx;
+#if defined(SUF_BUILD_XIP) && !defined(SUF_HOST_TEST)
+    /* Signal Google Bootloader A (SRC_GPR7 bit 2 = kBootAttemptPassed) on Slot A boot. */
+    SUF_REG32(0x400F8038u) |= 0x04u;
+    __DSB();
+#endif
     hal_systick_init(1000u);
 #if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
     hal_entropy_init();
@@ -919,7 +931,31 @@ static void hal_enter_stop_sleep_shim(void *ctx) {
 
 static void hal_reboot_normal_shim(void *ctx) {
     (void)ctx;
+#if defined(SUF_BUILD_RAM) && !defined(SUF_HOST_TEST)
+    /* Signal Google Bootloader A (SRC_GPR7 bit 0 = kSwitchToAppA) to boot Slot A. */
+    SUF_REG32(0x400F8038u) = 0x01u;
+    __DSB();
+#endif
     hal_reboot_normal();
+}
+
+static void hal_reboot_sdp_shim(void *ctx) {
+    (void)ctx;
+#if !defined(SUF_HOST_TEST)
+    typedef struct {
+        uint32_t version;
+        const char *copyright;
+        void (*run_bootloader)(void *arg);
+    } suf_rom_boot_entry_t;
+    const suf_rom_boot_entry_t *tree = *(const suf_rom_boot_entry_t *const *)RT_ROM_API_TREE;
+    if (tree != NULL && tree->run_bootloader != NULL) {
+        uint32_t arg = 0xEB100000u; /* BootROM USB HID SDP */
+        __disable_irq();
+        SUF_REG32(0x402E0140u) &= ~1u; /* USB1_USBCMD RS=0 disconnect before ROM SDP */
+        __DSB();
+        tree->run_bootloader(&arg);
+    }
+#endif
 }
 
 #if defined(SUF_BUILD_RAM) && !defined(SUF_HOST_TEST)
@@ -957,11 +993,7 @@ typedef struct {
 static uint32_t g_nor_cfg_words[128] __attribute__((section(".ocram_dma"))); /* 512-byte flexspi_nor_config_t */
 static bool g_nor_cfg_ready = false;
 
-static int hal_nor_read_shim(void *ctx, uint32_t offset, uint8_t *dst, size_t len) {
-    (void)ctx;
-    if (dst == NULL || len == 0u || len > 56u || (offset & 3u) != 0u) {
-        return -1;
-    }
+static int hal_nor_ensure_init(const suf_rom_flexspi_nor_full_t **out_nor) {
     const suf_rom_api_tree_t *tree = *(const suf_rom_api_tree_t *const *)RT_ROM_API_TREE;
     if (tree == NULL || tree->flexspi_nor == NULL) {
         return -1;
@@ -980,6 +1012,43 @@ static int hal_nor_read_shim(void *ctx, uint32_t offset, uint8_t *dst, size_t le
         }
         g_nor_cfg_ready = true;
     }
+    *out_nor = nor;
+    return 0;
+}
+
+static int hal_nor_read_shim(void *ctx, uint32_t offset, uint8_t *dst, size_t len) {
+    (void)ctx;
+    if (offset == 0xFFFFFFFFu && dst != NULL && len >= 20u) {
+        /* Read-only diagnostic: HAB status + Bootloader A validator rc + SRC_GPR6/7 + Slot A[0..1]. */
+        const suf_rom_flexspi_nor_full_t *nor = NULL;
+        (void)hal_nor_ensure_init(&nor);
+        typedef uint32_t (*hab_report_status_fn)(uint8_t *cfg, uint8_t *state);
+        typedef uint8_t (*bl_a_validate_fn)(uint32_t addr);
+        hab_report_status_fn report_status = *(const hab_report_status_fn *)0x00200324u;
+        uint8_t cfg = 0xCCu, state = 0xCCu;
+        uint32_t hab_rc = report_status ? report_status(&cfg, &state) : 0u;
+        uint8_t val_rc = ((bl_a_validate_fn)0x6080200Du)(0x60040000u);
+        dst[0] = (uint8_t)hab_rc;
+        dst[1] = cfg;
+        dst[2] = state;
+        dst[3] = val_rc;
+        uint32_t gpr6 = SUF_REG32(0x400F8034u);
+        uint32_t gpr7 = SUF_REG32(0x400F8038u);
+        uint32_t w0 = SUF_REG32(0x60040000u);
+        uint32_t w1 = SUF_REG32(0x60040004u);
+        memcpy(dst + 4u, &gpr6, 4u);
+        memcpy(dst + 8u, &gpr7, 4u);
+        memcpy(dst + 12u, &w0, 4u);
+        memcpy(dst + 16u, &w1, 4u);
+        return 0;
+    }
+    if (dst == NULL || len == 0u || len > 56u || (offset & 3u) != 0u) {
+        return -1;
+    }
+    const suf_rom_flexspi_nor_full_t *nor = NULL;
+    if (hal_nor_ensure_init(&nor) != 0) {
+        return -1;
+    }
     uint32_t tmp[16];
     uint32_t aligned_len = (uint32_t)((len + 3u) & ~3u);
     if (nor->read(0u, g_nor_cfg_words, tmp, offset, aligned_len) != 0) {
@@ -987,6 +1056,38 @@ static int hal_nor_read_shim(void *ctx, uint32_t offset, uint8_t *dst, size_t le
     }
     memcpy(dst, tmp, len);
     return 0;
+}
+
+static int hal_nor_erase_4k_shim(void *ctx, uint32_t offset) {
+    (void)ctx;
+    /* Hard hardware lock: ONLY Application Slot A (0x040000..0x7FFFFF). */
+    if (offset < 0x040000u || offset >= 0x800000u || (offset & 0xFFFu) != 0u) {
+        return -1;
+    }
+    const suf_rom_flexspi_nor_full_t *nor = NULL;
+    if (hal_nor_ensure_init(&nor) != 0) {
+        return -1;
+    }
+    int32_t st = nor->erase(0u, g_nor_cfg_words, offset, 4096u);
+    nor->clear_cache(0u);
+    return (st == 0) ? 0 : -1;
+}
+
+static uint32_t g_nor_prog_tmp[64] __attribute__((section(".ocram_dma")));
+
+static int hal_nor_prog_page_shim(void *ctx, uint32_t offset, const uint8_t *page256) {
+    (void)ctx;
+    if (page256 == NULL || offset < 0x040000u || offset > (0x800000u - 256u) || (offset & 0xFFu) != 0u) {
+        return -1;
+    }
+    const suf_rom_flexspi_nor_full_t *nor = NULL;
+    if (hal_nor_ensure_init(&nor) != 0) {
+        return -1;
+    }
+    memcpy(g_nor_prog_tmp, page256, 256u);
+    int32_t st = nor->program(0u, g_nor_cfg_words, offset, g_nor_prog_tmp);
+    nor->clear_cache(0u);
+    return (st == 0) ? 0 : -1;
 }
 #endif
 
@@ -1057,10 +1158,15 @@ static const suf_board_ops_t g_hal_board_ops = {
     .usb_reenum = hal_usb_reenum_shim,
     .enter_stop_sleep = hal_enter_stop_sleep_shim,
     .reboot_normal = hal_reboot_normal_shim,
+    .reboot_sdp = hal_reboot_sdp_shim,
 #if defined(SUF_BUILD_RAM) && !defined(SUF_HOST_TEST)
     .nor_read = hal_nor_read_shim,
+    .nor_erase_4k = hal_nor_erase_4k_shim,
+    .nor_prog_page = hal_nor_prog_page_shim,
 #else
     .nor_read = NULL,
+    .nor_erase_4k = NULL,
+    .nor_prog_page = NULL,
 #endif
     .audio_hw_verified = false,
     .haptics_hw_verified = false,

@@ -31,7 +31,13 @@ typedef struct {
 } suf_ivt_t;
 
 #if defined(SUF_BUILD_XIP)
-#define SUF_IVT_SELF_ADDR 0x60040000u
+#define SUF_IVT_SELF_ADDR 0x60040600u
+
+typedef struct {
+    uint32_t start;
+    uint32_t length;
+    uint32_t plugin;
+} suf_boot_data_t;
 
 typedef struct {
     uint32_t magic;
@@ -44,9 +50,21 @@ __attribute__((section(".buildinfo"), used))
 const suf_buildinfo_t g_suf_buildinfo = {
     .magic = 0x747315A2u,
     .build_number = 1u,
-    .info = "SUF-0.6.0-rt1061-xip",
+    .info = "SUF-0.7.0-rt1061-xip",
     .footer = 0x4786CD88u
 };
+
+__attribute__((section(".boot_data"), used))
+const suf_boot_data_t g_suf_boot_data = {
+    .start  = 0x60040000u,
+    .length = 0x007C0000u,
+    .plugin = 0u
+};
+
+/* Minimal 4-byte empty HAB 4.2 CSF header (D4 00 04 42) at IVT+0x30 so Google
+ * Bootloader A (0x6080200C -> 0x60801F5C) accepts Slot A on FIELD_RETURN. */
+__attribute__((section(".csf"), used))
+const uint32_t g_suf_csf_empty = 0x420400D4u;
 #else
 #define SUF_IVT_SELF_ADDR 0x20000400u
 #endif
@@ -54,12 +72,21 @@ const suf_buildinfo_t g_suf_buildinfo = {
 __attribute__((section(".ivt"), used))
 const suf_ivt_t g_suf_ivt = {
     .header    = 0x412000D1u,
+#if defined(SUF_BUILD_XIP)
+    .entry     = 0x60040000u,
+    .reserved1 = 0u,
+    .dcd       = 0u,
+    .boot_data = 0x60040620u,
+    .self_addr = SUF_IVT_SELF_ADDR,
+    .csf       = 0x60040630u,
+#else
     .entry     = (uint32_t)Reset_Handler,
     .reserved1 = 0u,
     .dcd       = 0u,
     .boot_data = 0u,
     .self_addr = SUF_IVT_SELF_ADDR,
-    .csf       = 0u, /* Unsigned image (requires ROMC session or FIELD_RETURN). */
+    .csf       = 0u,
+#endif
     .reserved2 = 0u
 };
 
@@ -73,6 +100,9 @@ void (*const g_isr_vector[16 + 158])(void) = {
     [4]  = Default_Handler, /* MemManage */
     [5]  = Default_Handler, /* BusFault */
     [6]  = Default_Handler, /* UsageFault */
+#if defined(SUF_BUILD_XIP)
+    [7]  = (void (*)(void))(SUF_IVT_SELF_ADDR), /* Google Bootloader A IVT pointer */
+#endif
     [11] = Default_Handler, /* SVCall */
     [12] = Default_Handler, /* DebugMonitor */
     [14] = Default_Handler, /* PendSV */
@@ -103,6 +133,31 @@ __attribute__((used, noreturn)) static void suf_start(void) {
         RT_NVIC_ICPR(bank) = UINT32_MAX;
     }
     __asm volatile("dsb\nisb" ::: "memory");
+#if defined(SUF_BUILD_XIP)
+    /* Disable Bootloader A's MPU and I/D caches so EHCI DMA in OCRAM is coherent. */
+    SUF_REG32(0xE000ED94u) = 0u; /* MPU_CTRL = 0 */
+    if (SUF_REG32(0xE000ED14u) & (1u << 16)) {
+        /* Clean & invalidate all D-Cache sets/ways before disabling DC bit. */
+        SUF_REG32(0xE000ED84u) = 0u; /* CSSELR = L1 Data */
+        __asm volatile("dsb" ::: "memory");
+        uint32_t ccsidr = SUF_REG32(0xE000ED80u);
+        uint32_t sets = ((ccsidr >> 13) & 0x7FFFu) + 1u;
+        uint32_t ways = ((ccsidr >> 3) & 0x3FFu) + 1u;
+        for (uint32_t s = 0; s < sets; ++s) {
+            for (uint32_t w = 0; w < ways; ++w) {
+                SUF_REG32(0xE000EF74u) = (w << 30) | (s << 5); /* DCCISW */
+            }
+        }
+        __asm volatile("dsb" ::: "memory");
+        SUF_REG32(0xE000ED14u) &= ~(1u << 16); /* SCB_CCR.DC = 0 */
+        __asm volatile("dsb\nisb" ::: "memory");
+    }
+    if (SUF_REG32(0xE000ED14u) & (1u << 17)) {
+        SUF_REG32(0xE000ED14u) &= ~(1u << 17); /* SCB_CCR.IC = 0 */
+        SUF_REG32(0xE000EF50u) = 0u;           /* ICIALLU */
+        __asm volatile("dsb\nisb" ::: "memory");
+    }
+#endif
     RT_SCB_VTOR = (uint32_t)g_isr_vector;
 
     __asm volatile("dsb\nisb" ::: "memory");

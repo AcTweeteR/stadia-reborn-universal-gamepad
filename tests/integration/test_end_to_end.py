@@ -41,8 +41,9 @@ def test_compiled_xip_and_ram_binaries_pass_flasher_inspection():
         assert xip_info.target_slot == "app_a"
         assert xip_info.size_ok is True
         assert xip_info.errors == []
-        assert xip_info.ivt is not None and xip_info.ivt.offset == 0
-        assert xip_info.ivt.self_addr == APP_A_ADDR
+        assert xip_info.ivt is not None and xip_info.ivt.offset == 0x600
+        assert xip_info.ivt.self_addr == APP_A_ADDR + 0x600
+        assert xip_info.ivt.entry == APP_A_ADDR
         assert xip_info.build_info is not None and xip_info.build_info.offset == 0x400
         assert "SUF" in (xip_info.build_info.target_hint or "")
 
@@ -164,10 +165,10 @@ def test_campaign_read_only():
     assert "990101234567" not in json.dumps(report)
 
 
-@pytest.mark.parametrize(("name", "vector"), [("suf-ram.bin", 0), ("suf-xip.bin", 0x800)])
+@pytest.mark.parametrize(("name", "vector"), [("suf-ram.bin", 0), ("suf-xip.bin", 0)])
 def test_suf_images_reject_modified_vectors(name, vector):
     image = bytearray((ROOT / "firmware/build" / name).read_bytes())
-    # XIP alpha.audit1 and later place their vector table at 0x800.
+    # Both RAM and Bootloader-A XIP images place their vector table at offset 0.
     image[vector + 4] ^= 1
     assert inspect_firmware_image(image).errors
 

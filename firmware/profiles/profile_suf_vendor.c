@@ -29,7 +29,7 @@ size_t suf_vendor_handle_packet(
     if ((id <= SUF_VENDOR_HW_OPTIONS && op > VENDOR_OP_SET) ||
         (id == SUF_VENDOR_INFO_TELEMETRY && op != VENDOR_OP_GET) ||
         (id == SUF_VENDOR_SELF_TEST && op != VENDOR_OP_SET) ||
-        (id == SUF_VENDOR_NOR_READ && op != VENDOR_OP_GET)) {
+        (id == SUF_VENDOR_NOR_READ && op > VENDOR_OP_SET)) {
         resp[1] = VENDOR_ERR_ARG;
         return SUF_VENDOR_PACKET_SIZE;
     }
@@ -281,7 +281,7 @@ size_t suf_vendor_handle_packet(
         return SUF_VENDOR_PACKET_SIZE;
 
     case SUF_VENDOR_REBOOT:
-        if (op == SUF_REBOOT_NORMAL) {
+        if (op == SUF_REBOOT_NORMAL || op == SUF_REBOOT_SDP_RECOVERY) {
             ctx->reboot_request = (suf_reboot_mode_t)op;
             resp[2] = op;
         } else {
@@ -316,6 +316,9 @@ size_t suf_vendor_handle_packet(
             suf_write_le32(resp + 36u, ctx->audio_playback_dropped);
             suf_write_le32(resp + 40u, ctx->audio_capture_dropped);
             suf_write_le32(resp + 44u, ctx->audio_feedback_q16);
+            resp[48] = ctx->bt_last_error;
+            resp[49] = ctx->bt_boot_state;
+            resp[50] = ctx->bt_boot_error;
         } else if (op == 0x01u) {
             if (req_len < 3u || req[2] >= SUF_BT_SLOT_COUNT) {
                 resp[1] = VENDOR_ERR_ARG;
@@ -363,6 +366,15 @@ size_t suf_vendor_handle_packet(
         {
             uint32_t offset = suf_read_le32(req + 2);
             uint8_t len = req[6];
+            if (op == 0x01u && offset == 0u && len == 20u) {
+                /* RAM-only Bootloader A & HAB diagnostic probe (read-only). */
+                if (ctx->nor_read(ctx->nor_ctx, 0xFFFFFFFFu, resp + 4, 20u) != 0) {
+                    resp[1] = VENDOR_ERR_CMD;
+                    return SUF_VENDOR_PACKET_SIZE;
+                }
+                resp[2] = 20u;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
             if (len == 0u || len > 56u || (offset & 3u) != 0u ||
                 offset > 0x1000000u || (uint32_t)len > (0x1000000u - offset)) {
                 resp[1] = VENDOR_ERR_ARG;
@@ -373,6 +385,68 @@ size_t suf_vendor_handle_packet(
                 return SUF_VENDOR_PACKET_SIZE;
             }
             resp[2] = len;
+        }
+        return SUF_VENDOR_PACKET_SIZE;
+
+    case SUF_VENDOR_NOR_ERASE_4K:
+        /* Strictly locked to Application Slot A (0x040000..0x7FFFFF), 4 KiB aligned, magic "ER". */
+        if (op != VENDOR_OP_SET || req_len < 8u || suf_read_le16(req + 6) != 0x4552u) {
+            resp[1] = VENDOR_ERR_ARG;
+            return SUF_VENDOR_PACKET_SIZE;
+        }
+        if (ctx->nor_erase_4k == NULL) {
+            resp[1] = VENDOR_ERR_CMD;
+            return SUF_VENDOR_PACKET_SIZE;
+        }
+        {
+            uint32_t offset = suf_read_le32(req + 2);
+            if (offset < 0x040000u || offset >= 0x800000u || (offset & 0xFFFu) != 0u) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            if (ctx->nor_erase_4k(ctx->nor_ctx, offset) != 0) {
+                resp[1] = VENDOR_ERR_CMD;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+        }
+        return SUF_VENDOR_PACKET_SIZE;
+
+    case SUF_VENDOR_NOR_PROG_PAGE:
+        /* op=0: stage chunk (req[2]=off_in_page, req[3]=len<=56, req[4..]=data).
+         * op=1: commit 256 B page to Slot A (0x040000..0x7FFF00), magic "PG". */
+        if (op == VENDOR_OP_GET) {
+            if (req_len < 4u) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            uint16_t pos = req[2];
+            uint16_t len = req[3];
+            if (len == 0u || len > 56u || pos + len > 256u || (size_t)(4u + len) > req_len) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            suf_memcpy(ctx->nor_page_buf + pos, req + 4, len);
+            resp[2] = (uint8_t)len;
+        } else if (op == VENDOR_OP_SET) {
+            if (req_len < 8u || suf_read_le16(req + 6) != 0x5047u) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            if (ctx->nor_prog_page == NULL) {
+                resp[1] = VENDOR_ERR_CMD;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            uint32_t offset = suf_read_le32(req + 2);
+            if (offset < 0x040000u || offset > (0x800000u - 256u) || (offset & 0xFFu) != 0u) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            if (ctx->nor_prog_page(ctx->nor_ctx, offset, ctx->nor_page_buf) != 0) {
+                resp[1] = VENDOR_ERR_CMD;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+        } else {
+            resp[1] = VENDOR_ERR_ARG;
         }
         return SUF_VENDOR_PACKET_SIZE;
 

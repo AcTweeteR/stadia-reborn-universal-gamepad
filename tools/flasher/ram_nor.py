@@ -15,11 +15,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from .safety import inspect_firmware_image
 from .sdp import SdpClient, SdpError
 from .transport import HidTransport, _import_hid
 from .usb_ids import (
+    APP_A_ADDR,
+    APP_A_SIZE,
     DTCM_BASE,
     EXPECTED_DIGPROG_VALUE,
+    FLASH_BASE,
     PID_NXP_SDP,
     USB_ANALOG_DIGPROG,
     VID_NXP_SDP,
@@ -27,7 +31,15 @@ from .usb_ids import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 VENDOR_USAGE_PAGE = 0xFF53
+REPORT_REBOOT = 0xF7
+REBOOT_SDP_RECOVERY = 0x03
 REPORT_NOR_READ = 0xF9
+REPORT_NOR_ERASE_4K = 0xFA
+REPORT_NOR_PROG_PAGE = 0xFB
+NOR_ERASE_MAGIC = 0x4552
+NOR_PROG_MAGIC = 0x5047
+SLOT_A_OFF = APP_A_ADDR - FLASH_BASE
+SLOT_A_END = SLOT_A_OFF + APP_A_SIZE
 
 NOR_SLICES: dict[str, tuple[int, int]] = {
     "low_256k": (0x000000, 256 * 1024),
@@ -259,4 +271,146 @@ def backup_nor_via_ram(
         "ivt_magic_ok": ivt_magic_ok,
         "files": manifest["files"],
         "hcd": hcd_info,
+    }
+
+
+def reboot_to_sdp_via_hid(*, wait_s: float = 4.0) -> bool:
+    """Ask a running SUF firmware (0xFF53) to jump cleanly into NXP BootROM SDP (1FC9:0135)."""
+    vendor_dev = find_suf_vendor_device()
+    if vendor_dev is None:
+        return False
+    hid = _import_hid()
+    dev = hid.device()
+    dev.open_path(vendor_dev["path"])
+    try:
+        req = struct.pack("<BB", REPORT_REBOOT, REBOOT_SDP_RECOVERY) + b"\x00" * 62
+        dev.write(req)
+        try:
+            dev.read(64, 150)
+        except Exception:
+            pass
+    finally:
+        dev.close()
+
+    deadline = time.monotonic() + max(wait_s, 0.5)
+    while time.monotonic() < deadline:
+        if hid.enumerate(VID_NXP_SDP, PID_NXP_SDP):
+            return True
+        time.sleep(0.15)
+    return False
+
+
+def flash_slot_a_via_ram(
+    image_path: Path,
+    *,
+    progress_cb: Callable[[str, int, int], None] | None = None,
+) -> dict[str, Any]:
+    """Erase, program, and SHA-256 verify Application Slot A (0x040000..0x7FFFFF) via RAM HID.
+
+    Protected regions (0x000000..0x03FFFF FCB/KVS, 0x800000..0x83FFFF Bootloader A/B,
+    0x840000..0xFFFFFF Slot B) are never touched and are additionally locked in firmware C code.
+    """
+    if not image_path.is_file():
+        raise FileNotFoundError(f"XIP firmware image not found: {image_path}")
+    payload = image_path.read_bytes()
+    info = inspect_firmware_image(payload)
+    if info.target_slot != "app_a" or not info.size_ok or info.errors:
+        raise ValueError(
+            f"Refusing to flash {image_path.name}: slot={info.target_slot}, "
+            f"size_ok={info.size_ok}, errors={info.errors}"
+        )
+
+    pad_len = (-len(payload)) % 256
+    padded = payload + (b"\xff" * pad_len)
+    erase_len = (len(padded) + 4095) & ~4095
+    if SLOT_A_OFF + erase_len > SLOT_A_END:
+        raise ValueError(f"Erase length {erase_len} exceeds Slot A bounds.")
+
+    vendor_dev = find_suf_vendor_device()
+    if vendor_dev is None:
+        raise RuntimeError("SUF RAM firmware (Vendor HID 0xFF53) is not connected.")
+
+    hid = _import_hid()
+    dev = hid.device()
+    dev.open_path(vendor_dev["path"])
+    try:
+        # 1. Erase 4 KiB sectors in Slot A only.
+        total_sectors = erase_len // 4096
+        for idx in range(total_sectors):
+            off = SLOT_A_OFF + idx * 4096
+            req = struct.pack("<BBIH", REPORT_NOR_ERASE_4K, 0x01, off, NOR_ERASE_MAGIC) + b"\x00" * 56
+            dev.write(req)
+            resp = bytes(dev.read(64, 4000))
+            if len(resp) < 2 or resp[0] != REPORT_NOR_ERASE_4K or resp[1] != 0:
+                status = resp[1] if len(resp) > 1 else None
+                raise RuntimeError(f"NOR erase failed at 0x{off:06X} (len={len(resp)}, status={status}).")
+            if progress_cb is not None:
+                progress_cb("erase", idx + 1, total_sectors)
+
+        # 2. Stage and program 256 B pages.
+        total_pages = len(padded) // 256
+        for pidx in range(total_pages):
+            page = padded[pidx * 256 : (pidx + 1) * 256]
+            pos = 0
+            while pos < 256:
+                clen = min(56, 256 - pos)
+                req = (
+                    struct.pack("<BBBB", REPORT_NOR_PROG_PAGE, 0x00, pos, clen)
+                    + page[pos : pos + clen]
+                    + b"\x00" * (60 - clen)
+                )
+                dev.write(req)
+                resp = bytes(dev.read(64, 2000))
+                if len(resp) < 2 or resp[0] != REPORT_NOR_PROG_PAGE or resp[1] != 0:
+                    status = resp[1] if len(resp) > 1 else None
+                    raise RuntimeError(
+                        f"NOR stage failed at page {pidx} +{pos} (len={len(resp)}, status={status})."
+                    )
+                pos += clen
+
+            off = SLOT_A_OFF + pidx * 256
+            req = struct.pack("<BBIH", REPORT_NOR_PROG_PAGE, 0x01, off, NOR_PROG_MAGIC) + b"\x00" * 56
+            dev.write(req)
+            resp = bytes(dev.read(64, 4000))
+            if len(resp) < 2 or resp[0] != REPORT_NOR_PROG_PAGE or resp[1] != 0:
+                status = resp[1] if len(resp) > 1 else None
+                raise RuntimeError(f"NOR program failed at 0x{off:06X} (len={len(resp)}, status={status}).")
+            if progress_cb is not None:
+                progress_cb("program", pidx + 1, total_pages)
+
+        # 3. Full byte-for-byte SHA-256 readback verification via 0xF9.
+        readback = bytearray()
+        off = SLOT_A_OFF
+        end = SLOT_A_OFF + len(payload)
+        while off < end:
+            chunk = min(56, end - off)
+            req = struct.pack("<BBIB", REPORT_NOR_READ, 0x00, off, chunk) + b"\x00" * 57
+            dev.write(req)
+            resp = bytes(dev.read(64, 2000))
+            if len(resp) < 4 + chunk or resp[0] != REPORT_NOR_READ or resp[1] != 0:
+                status = resp[1] if len(resp) > 1 else None
+                raise RuntimeError(f"NOR verify read failed at 0x{off:06X} (len={len(resp)}, status={status}).")
+            readback.extend(resp[4 : 4 + chunk])
+            off += chunk
+            if progress_cb is not None:
+                progress_cb("verify", off - SLOT_A_OFF, len(payload))
+    finally:
+        dev.close()
+
+    readback_sha256 = hashlib.sha256(readback).hexdigest()
+    if readback_sha256 != info.sha256:
+        raise RuntimeError(
+            f"NOR readback SHA-256 mismatch! expected={info.sha256}, actual={readback_sha256}"
+        )
+
+    return {
+        "status": "ok",
+        "target_slot": "app_a",
+        "offset": f"0x{SLOT_A_OFF:06X}",
+        "image": image_path.name,
+        "image_size": len(payload),
+        "sectors_erased": total_sectors,
+        "pages_programmed": total_pages,
+        "sha256": info.sha256,
+        "readback_verified": True,
     }

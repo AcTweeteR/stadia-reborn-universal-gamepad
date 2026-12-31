@@ -85,7 +85,7 @@ def main(destination):
     info = {
         "CFBundlePackageType": "APPL", "CFBundleIdentifier": "local.suf.studio",
         "CFBundleName": NAME, "CFBundleExecutable": "Studio",
-        "CFBundleShortVersionString": "0.6.0", "CFBundleVersion": "600",
+        "CFBundleShortVersionString": "0.7.0", "CFBundleVersion": "700",
         "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "13.0",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
     }
@@ -98,7 +98,7 @@ def main(destination):
     collect_licenses(bundle / "Third-party licenses")
     shutil.copyfile(STUDIO / "PORTABLE_ES.md", bundle / "LEEME.md")
     shutil.copyfile(STUDIO.parent / "wifi-companion/STADIACAST-LICENSE.txt", bundle / "LICENSE-StadiaCast")
-    rel = PROJECT / "releases" / "v0.6.0-alpha"
+    rel = PROJECT / "releases" / "v0.7.0-alpha"
     if rel.is_dir():
         fw_out = bundle / "firmware"
         fw_out.mkdir(exist_ok=True)

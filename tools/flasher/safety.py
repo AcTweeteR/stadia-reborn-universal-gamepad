@@ -296,7 +296,7 @@ def inspect_firmware_image(data: bytes) -> ImageInfo:
             errors=["Firmware image is empty."],
         )
 
-    ivt = _parse_ivt_at(data, 0) or _parse_ivt_at(data, 0x400) or _parse_ivt_at(data, 0x1000)
+    ivt = _parse_ivt_at(data, 0) or _parse_ivt_at(data, 0x400) or _parse_ivt_at(data, 0x600) or _parse_ivt_at(data, 0x1000)
     build_info = _parse_build_info(data)
 
     initial_sp: int | None = None
@@ -325,18 +325,51 @@ def inspect_firmware_image(data: bytes) -> ImageInfo:
     is_suf_xip = bool(build_info and (build_info.target_hint or "").startswith("SUF-"))
     is_suf_ram = bool(ivt and ivt.offset == 0x400 and ivt.self_addr == DTCM_BASE + 0x400
                       and not any((ivt.boot_data, ivt.dcd, ivt.csf)))
-    if is_suf_xip or is_suf_ram:
-        base, vec, ivt_offset = (APP_A_ADDR, 0x800, 0) if is_suf_xip else (DTCM_BASE, 0, 0x400)
-        if len(data) >= vec + 174 * 4:
-            initial_sp, reset_handler = struct.unpack_from("<2I", data, vec)
-            vector_ok = (initial_sp == DTCM_BASE + DTCM_SIZE
-                         and reset_handler % 2 == 1
-                         and base + vec + 174 * 4 <= reset_handler - 1 < base + size)
-        else:
-            vector_ok = False
-        if not (vector_ok and ivt and ivt.offset == ivt_offset
-                and ivt.self_addr == base + ivt_offset and ivt.entry == reset_handler
-                and not any((ivt.boot_data, ivt.dcd, ivt.csf))):
+    if is_suf_xip:
+        # Real Google Bootloader A XIP layout (FIELD_RETURN / HAB OPEN):
+        # vectors @ 0x000 (slot[7] -> IVT @ 0x600), BuildInfo @ 0x400,
+        # IVT @ 0x600 (entry=APP_A_ADDR, boot_data=APP_A_ADDR+0x620, csf=APP_A_ADDR+0x630),
+        # minimal empty HAB 4.2 CSF header @ 0x630, text @ 0x640.
+        vector_ok = False
+        if len(data) >= 0x640:
+            initial_sp, reset_handler = struct.unpack_from("<2I", data, 0)
+            ivt_ptr = struct.unpack_from("<I", data, 7 * 4)[0]
+            csf_hdr = struct.unpack_from("<I", data, 0x630)[0]
+            vector_ok = (
+                initial_sp == DTCM_BASE + DTCM_SIZE
+                and reset_handler % 2 == 1
+                and APP_A_ADDR + 0x640 <= reset_handler - 1 < APP_A_ADDR + size
+                and ivt_ptr == APP_A_ADDR + 0x600
+                and csf_hdr == 0x420400D4
+            )
+        if not (
+            vector_ok
+            and ivt
+            and ivt.offset == 0x600
+            and ivt.self_addr == APP_A_ADDR + 0x600
+            and ivt.entry == APP_A_ADDR
+            and ivt.boot_data == APP_A_ADDR + 0x620
+            and ivt.csf == APP_A_ADDR + 0x630
+            and ivt.dcd == 0
+        ):
+            errors.append("Experimental SUF image has inconsistent IVT or vectors.")
+    elif is_suf_ram:
+        vector_ok = False
+        if len(data) >= 174 * 4:
+            initial_sp, reset_handler = struct.unpack_from("<2I", data, 0)
+            vector_ok = (
+                initial_sp == DTCM_BASE + DTCM_SIZE
+                and reset_handler % 2 == 1
+                and DTCM_BASE + 174 * 4 <= reset_handler - 1 < DTCM_BASE + size
+            )
+        if not (
+            vector_ok
+            and ivt
+            and ivt.offset == 0x400
+            and ivt.self_addr == DTCM_BASE + 0x400
+            and ivt.entry == reset_handler
+            and not any((ivt.boot_data, ivt.dcd, ivt.csf))
+        ):
             errors.append("Experimental SUF image has inconsistent IVT or vectors.")
 
     return ImageInfo(
