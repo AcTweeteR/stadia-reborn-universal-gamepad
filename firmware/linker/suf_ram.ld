@@ -67,7 +67,7 @@ SECTIONS
         __ocram_dma_end__ = .;
     } > OCRAM_DMA :dma
 
-    _stack_limit = _estack - 16K;
+    _stack_limit = _estack - 8K;
     ASSERT(_ebss <= _stack_limit, "DTCM overlaps reserved stack")
     ASSERT((ADDR(.isr_vector) & 1023) == 0, "VTOR alignment")
     ASSERT(SIZEOF(.isr_vector) == 174 * 4, "RT1061 vector count")

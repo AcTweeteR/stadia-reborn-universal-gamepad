@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![CI](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml/badge.svg)](https://github.com/AcTweeteR/Stadia-controller/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.5.0--alpha-orange.svg)](VALIDACION_050.md)
+[![Version](https://img.shields.io/badge/version-0.6.0--alpha-orange.svg)](releases/v0.6.0-alpha/RELEASE_NOTES.md)
 [![MCU](https://img.shields.io/badge/MCU-NXP%20i.MX%20RT1061%20(Cortex--M7)-007ACC.svg)](RUNTIME_INTEGRATION.md)
 
 🌐 **Languages / Idiomas:** **[🇬🇧 English](#english)** · **[🇪🇸 Español](#español)**
@@ -19,7 +19,7 @@
 
 ### ⬇️ One-Click Download (All-in-One App for macOS & Windows)
 
-**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` + virtual gamepad bridge + `suf-cli` + compiled `0.5.0-alpha` firmware images + licenses):
+**You do NOT need to install Python, Homebrew, or ARM compilers.** Download the portable All-in-One bundle from **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (`SUF Studio` with **100% Guided Wizard** + virtual gamepad bridge + `suf-cli` + compiled `0.6.0-alpha` firmware images + licenses):
 
 | Platform | Download | How to Run |
 |---|---|---|
@@ -264,7 +264,7 @@ Before opening a Pull Request, please read **[CONTRIBUTING.md](CONTRIBUTING.md)*
 
 ### ⬇️ Descarga Directa (Aplicación Todo-en-Uno para Mac y Windows)
 
-**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` + puente virtual + `suf-cli` + imágenes compiladas `0.5.0-alpha` + licencias):
+**NO necesitas instalar Python, Homebrew ni compiladores ARM.** Descarga el paquete portátil Todo-en-Uno desde **[GitHub Releases](https://github.com/AcTweeteR/Stadia-controller/releases)** (incluye `SUF Studio` con **Asistente 100 % Guiado** + puente virtual + `suf-cli` + imágenes compiladas `0.6.0-alpha` + licencias):
 
 | Plataforma | Descarga | Cómo Ejecutar |
 |---|---|---|

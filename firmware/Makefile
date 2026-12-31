@@ -236,11 +236,11 @@ audit-test:
 
 # Private RAM-only link check. Never overwrite or package release objects.
 .PHONY: private-hcd-check
-private-hcd-check: $(RAM_INTEG_OBJS)
+private-hcd-check: $(RAM_OBJS)
 	@set -eu; umask 077; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	python3 ../tools/firmware-builder/private_hcd.py "$(LOCAL_HCD)" "$(LOCAL_HCD_SHA256)" > "$$tmp/provider.c"; \
 	$(CC) $(SUF_CFLAGS) -c "$$tmp/provider.c" -o "$$tmp/provider.o"; \
-	$(CC) -mcpu=cortex-m7 -mthumb -nostdlib -Wl,--gc-sections -T linker/suf_ram.ld $(RAM_INTEG_OBJS) "$$tmp/provider.o" -lgcc -o "$$tmp/private.elf"; \
+	$(CC) -mcpu=cortex-m7 -mthumb -nostdlib -Wl,--gc-sections -T linker/suf_ram.ld $(RAM_OBJS) "$$tmp/provider.o" -lgcc -o "$$tmp/private.elf"; \
 	arm-none-eabi-nm "$$tmp/private.elf" | grep ' T hal_bt_get_hcd_weak$$'; \
 	$(SIZE) "$$tmp/private.elf"
 

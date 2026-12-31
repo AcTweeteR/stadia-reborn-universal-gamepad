@@ -207,15 +207,15 @@ def test_release_guard_archive_and_header(tmp_path):
     artifact = tmp_path / "test.bin"
     artifact.write_bytes(b"fixture")
     sources = [(artifact, "test.bin", "", "")]
-    folder = tmp_path / "releases" / "v0.5.0-alpha"
+    folder = tmp_path / "releases" / "v0.6.0-alpha"
     folder.mkdir(parents=True)
-    metadata = dict(version="0.5.0-alpha", created_at="2026-12-19T13:00:00Z",
+    metadata = dict(version="0.6.0-alpha", created_at="2026-12-19T13:00:00Z",
                     installation_allowed=False, hardware_certified=False,
                     artifacts=[dict(path="test.bin", sha256=hashlib.sha256(b"fixture").hexdigest())])
     target = folder / "manifest.json"
     target.write_text(json.dumps(metadata))
-    assert release.release_date(tmp_path, "0.5.0-alpha", sources) == metadata["created_at"]
+    assert release.release_date(tmp_path, "0.6.0-alpha", sources) == metadata["created_at"]
     artifact.write_bytes(b"changed")
     with pytest.raises(ValueError, match="preserved"):
-        release.release_date(tmp_path, "0.5.0-alpha", sources)
+        release.release_date(tmp_path, "0.6.0-alpha", sources)
     assert json.loads(target.read_text()) == metadata

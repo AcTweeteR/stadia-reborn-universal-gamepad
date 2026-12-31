@@ -28,7 +28,8 @@ size_t suf_vendor_handle_packet(
 
     if ((id <= SUF_VENDOR_HW_OPTIONS && op > VENDOR_OP_SET) ||
         (id == SUF_VENDOR_INFO_TELEMETRY && op != VENDOR_OP_GET) ||
-        (id == SUF_VENDOR_SELF_TEST && op != VENDOR_OP_SET)) {
+        (id == SUF_VENDOR_SELF_TEST && op != VENDOR_OP_SET) ||
+        (id == SUF_VENDOR_NOR_READ && op != VENDOR_OP_GET)) {
         resp[1] = VENDOR_ERR_ARG;
         return SUF_VENDOR_PACKET_SIZE;
     }
@@ -347,6 +348,31 @@ size_t suf_vendor_handle_packet(
             resp[2] = req[2];
         } else {
             resp[1] = VENDOR_ERR_ARG;
+        }
+        return SUF_VENDOR_PACKET_SIZE;
+
+    case SUF_VENDOR_NOR_READ:
+        if (req_len < 7u) {
+            resp[1] = VENDOR_ERR_ARG;
+            return SUF_VENDOR_PACKET_SIZE;
+        }
+        if (ctx->nor_read == NULL) {
+            resp[1] = VENDOR_ERR_CMD;
+            return SUF_VENDOR_PACKET_SIZE;
+        }
+        {
+            uint32_t offset = suf_read_le32(req + 2);
+            uint8_t len = req[6];
+            if (len == 0u || len > 56u || (offset & 3u) != 0u ||
+                offset > 0x1000000u || (uint32_t)len > (0x1000000u - offset)) {
+                resp[1] = VENDOR_ERR_ARG;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            if (ctx->nor_read(ctx->nor_ctx, offset, resp + 4, len) != 0) {
+                resp[1] = VENDOR_ERR_CMD;
+                return SUF_VENDOR_PACKET_SIZE;
+            }
+            resp[2] = len;
         }
         return SUF_VENDOR_PACKET_SIZE;
 

@@ -89,7 +89,7 @@ def test_vendor_packets_round_trip_all_ids() -> None:
 
     # 0xF0 info telemetry
     info = decode_info_response(dev.handle_packet(encode_info_get()))
-    assert info.fw_version == "0.5.0"
+    assert info.fw_version == "0.6.0"
     assert info.active_profile == "XINPUT"
     assert info.poll_rate_hz == 1000
     assert info.mic_muted is True
@@ -343,7 +343,7 @@ def test_app_cli_refuses_non_loopback_host(capsys) -> None:
     with pytest.raises(SystemExit) as exc:
         _app_mod.main(["--version"])
     assert exc.value.code == 0
-    assert "0.5.0-alpha" in capsys.readouterr().out
+    assert "0.6.0-alpha" in capsys.readouterr().out
 
 
 # --- 3. WifiSecurityGuard policy enforcement ---
@@ -554,3 +554,31 @@ def test_mac_audio_session_pinning_and_no_recording(tmp_path, monkeypatch):
         if simulation:
             assert not calls
     assert calls == [["/usr/sbin/system_profiler", "SPAudioDataType", "-json"]]
+
+
+def test_studio_guided_wizard_mock_flow(tmp_path: Path) -> None:
+    app = create_app(mock=True, log_path=tmp_path / "wiz.jsonl", backup_dir=tmp_path / "backups")
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"X-SUF-Studio": "1"})
+
+    st = client.get("/api/wizard/state?mock=true")
+    assert st.status_code == 200
+    body = st.json()
+    assert body["mode"] == "suf_live"
+    assert body["installation_allowed"] is False
+    assert body["live_telemetry"]["fw_version"] == "0.6.0"
+
+    rb = client.post("/api/wizard/ram-boot?mock=true")
+    assert rb.status_code == 200
+    assert rb.json()["volatile_ram"] is True
+    assert rb.json()["efuse_touched"] is False
+    assert rb.json()["flash_written"] is False
+
+    nb = client.post("/api/wizard/nor-backup?mock=true")
+    assert nb.status_code == 200
+    assert nb.json()["fcb_magic_ok"] is True
+    assert nb.json()["hcd"]["size"] == 53450
+
+    pr = client.post("/api/wizard/profile", json={"profile": "SWITCH_PRO", "poll_rate_hz": 1000, "mock": True})
+    assert pr.status_code == 200
+    assert pr.json()["profile"] == "SWITCH_PRO"
+    assert pr.json()["poll_rate_hz"] == 1000

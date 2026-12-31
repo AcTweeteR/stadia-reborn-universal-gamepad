@@ -3,6 +3,19 @@
 
 const I18N = {
   es: {
+    tabWizard: "Asistente Todo-en-Uno",
+    wizTag: "TODO-EN-UNO · SIN RIESGO DE FLASH",
+    wizTitle: "Asistente Guiado para Mando Stadia",
+    wizDesc: "Detecta el estado del mando, arranca SUF en RAM volátil (sin modificar eFuses ni Flash NOR), guarda copia de seguridad original con .hcd Bluetooth y cambia el perfil USB a 1000 Hz.",
+    wizSdpTitle: "Entrar en modo NXP SDP (1FC9:0135)",
+    wizSdpSteps: "1) Desconecta el cable USB. 2) Mantén pulsado ... (Options) mientras conectas el cable. 3) Pulsa a la vez ... + Assistant + A + Y durante 2 s y pulsa Detectar.",
+    wizRamTitle: "Arrancar SUF en RAM (100 % reversible)",
+    wizRamDesc: "Aplica desbloqueo temporal ROMC si HAB está cerrado y carga suf-ram-minimal.bin en DTCM. Al desenchufar vuelve a Google.",
+    wizRamBtn: "Arrancar SUF en RAM",
+    wizBackupTitle: "Backup NOR + Extraer Bluetooth (.hcd)",
+    wizBackupDesc: "Lee en solo lectura FCB, Boot IVT, Factory KVS, Bootloader A y Slot A (0xF9) y extrae bcm43458f.hcd localmente.",
+    wizBackupBtn: "Crear Backup + .hcd",
+    wizProfTitle: "Cambiar Perfil USB en vivo (1000 Hz)",
     tabInputs: "Entradas",
     macTitle: "Audio del mando en macOS", macRun: "Consultar audio", macSim: "Simular audio",
     macNote: "Busca entradas y salidas con nombre Stadia o SUF. Solo consulta los canales. No graba, reproduce ni cambia el dispositivo de sonido.",
@@ -185,6 +198,19 @@ const I18N = {
     wifiSniLabel: "SNI TLS Clearcut (opcional)",
   },
   en: {
+    tabWizard: "All-in-One Wizard",
+    wizTag: "ALL-IN-ONE · ZERO FLASH RISK",
+    wizTitle: "Guided Stadia Controller Wizard",
+    wizDesc: "Auto-detects controller state, boots SUF in volatile RAM (zero eFuse or NOR writes), backs up original flash with local Bluetooth .hcd extraction, and switches live USB profiles at 1000 Hz.",
+    wizSdpTitle: "Enter NXP SDP Mode (1FC9:0135)",
+    wizSdpSteps: "1) Unplug USB cable. 2) Hold ... (Options) while plugging USB in. 3) Hold ... + Assistant + A + Y together for 2s, then click Detect.",
+    wizRamTitle: "Boot SUF in RAM (100% Reversible)",
+    wizRamDesc: "Runs temporary ROMC unlock if HAB is closed and loads suf-ram-minimal.bin into DTCM. Unplugging restores stock Google firmware.",
+    wizRamBtn: "Boot SUF in RAM",
+    wizBackupTitle: "NOR Backup + Extract Bluetooth (.hcd)",
+    wizBackupDesc: "Read-only backup of FCB, Boot IVT, Factory KVS, Bootloader A & Slot A (0xF9) plus local bcm43458f.hcd extraction.",
+    wizBackupBtn: "Run Backup + .hcd",
+    wizProfTitle: "Switch Live USB Profile (1000 Hz)",
     tabInputs: "Inputs",
     macTitle: "Controller audio on macOS", macRun: "Check audio", macSim: "Simulate audio",
     macNote: "Look for inputs and outputs named Stadia or SUF. This does not record, play or change the audio device.",
@@ -1250,11 +1276,76 @@ function wireEvents() {
   ].forEach(([a, b, s]) => bindSlider(a, b, s));
 }
 
+async function refreshWizardState() {
+  try {
+    const data = await api(`/api/wizard/state?mock=${state.mock}`);
+    $("wiz-state-box").textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runWizardRamBoot() {
+  const out = $("wiz-out");
+  out.classList.remove("hidden");
+  out.textContent = "Booting SUF in volatile RAM…";
+  try {
+    const data = await api(`/api/wizard/ram-boot?mock=${state.mock}`, { method: "POST" });
+    out.textContent = JSON.stringify(data, null, 2);
+    toast("SUF RAM OK");
+    await refreshWizardState();
+  } catch (e) {
+    out.textContent = e.message;
+    toast(e.message, "err");
+  }
+}
+
+async function runWizardNorBackup() {
+  const out = $("wiz-out");
+  out.classList.remove("hidden");
+  out.textContent = "Reading NOR flash (0xF9) + extracting .hcd…";
+  try {
+    const data = await api(`/api/wizard/nor-backup?mock=${state.mock}`, { method: "POST" });
+    out.textContent = JSON.stringify(data, null, 2);
+    toast("Backup + .hcd OK");
+    await refreshWizardState();
+  } catch (e) {
+    out.textContent = e.message;
+    toast(e.message, "err");
+  }
+}
+
+async function runWizardProfile() {
+  const out = $("wiz-out");
+  out.classList.remove("hidden");
+  try {
+    const data = await api("/api/wizard/profile", {
+      method: "POST",
+      body: JSON.stringify({
+        profile: $("wiz-profile").value,
+        poll_rate_hz: Number($("wiz-rate").value),
+        mock: state.mock,
+      }),
+    });
+    out.textContent = JSON.stringify(data, null, 2);
+    toast(`${data.profile} @ ${data.poll_rate_hz} Hz`);
+    await refreshWizardState();
+  } catch (e) {
+    out.textContent = e.message;
+    toast(e.message, "err");
+  }
+}
+
 async function boot() {
   initStaticDropdowns();
   wireEvents();
+  $("btn-wiz-refresh").addEventListener("click", refreshWizardState);
+  $("btn-wiz-ram-boot").addEventListener("click", runWizardRamBoot);
+  $("btn-wiz-nor-backup").addEventListener("click", runWizardNorBackup);
+  $("btn-wiz-profile").addEventListener("click", runWizardProfile);
   await loadHealth();
   await scanDevices();
+  await refreshWizardState();
   if (state.mock) {
     await loadConfig();
     await loadBtStatus();

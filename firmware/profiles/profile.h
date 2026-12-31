@@ -104,7 +104,8 @@ typedef enum {
     SUF_VENDOR_SELF_TEST      = 0xF5,
     SUF_VENDOR_PERSIST        = 0xF6,
     SUF_VENDOR_REBOOT         = 0xF7,
-    SUF_VENDOR_BT_AUDIO_DIAG  = 0xF8
+    SUF_VENDOR_BT_AUDIO_DIAG  = 0xF8,
+    SUF_VENDOR_NOR_READ       = 0xF9
 } suf_vendor_report_id_t;
 
 typedef enum {
@@ -153,6 +154,8 @@ typedef struct {
     bool bt_disconnect_requested;
     bool bt_reconnect_requested;
     const suf_bt_host_slot_t *bt_slots_ro; /* Read-only; link_key is never exported. */
+    void *nor_ctx;
+    int (*nor_read)(void *ctx, uint32_t offset, uint8_t *dst, size_t len);
 } suf_vendor_ctx_t;
 
 #define SUF_VENDOR_PACKET_SIZE 64u

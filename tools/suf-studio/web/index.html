@@ -34,6 +34,9 @@
   </header>
 
   <nav class="tabs" role="tablist">
+    <button type="button" class="tab" data-tab="wizard" role="tab" aria-selected="false" aria-controls="panel-wizard">
+      <span class="tab-num">00</span><span data-i18n="tabWizard">Asistente Todo-en-Uno</span>
+    </button>
     <button type="button" class="tab" data-tab="inputs" role="tab" aria-selected="false" aria-controls="panel-inputs">
       <span data-i18n="tabInputs">Entradas</span>
     </button>
@@ -55,6 +58,59 @@
 
   <main class="container">
     <p id="mode-note" role="status">Instalación desactivada.</p>
+    <!-- TAB 0: GUIDED ALL-IN-ONE WIZARD -->
+    <section id="panel-wizard" class="tab-panel" role="tabpanel">
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <span class="step-tag" data-i18n="wizTag">TODO-EN-UNO · SIN RIESGO DE FLASH</span>
+            <h2 data-i18n="wizTitle">Asistente Guiado para Mando Stadia</h2>
+            <p class="muted" data-i18n="wizDesc">Detecta el estado del mando, arranca SUF en RAM volátil (sin modificar eFuses ni Flash NOR), guarda copia de seguridad original con .hcd Bluetooth y cambia el perfil USB a 1000 Hz.</p>
+          </div>
+          <button type="button" class="btn secondary" id="btn-wiz-refresh" data-i18n="btnScan">Detectar</button>
+        </div>
+        <pre id="wiz-state-box" class="code-box"></pre>
+        <div class="step-grid">
+          <div class="card">
+            <span class="step-tag">1 · SDP</span>
+            <h3 data-i18n="wizSdpTitle">Entrar en modo NXP SDP (1FC9:0135)</h3>
+            <p class="muted" data-i18n="wizSdpSteps">1) Desconecta el cable USB. 2) Mantén pulsado ... (Options) mientras conectas el cable. 3) Pulsa a la vez ... + Assistant + A + Y durante 2 s y pulsa Detectar.</p>
+          </div>
+          <div class="card">
+            <span class="step-tag">2 · RAM</span>
+            <h3 data-i18n="wizRamTitle">Arrancar SUF en RAM (100 % reversible)</h3>
+            <p class="muted" data-i18n="wizRamDesc">Aplica desbloqueo temporal ROMC si HAB está cerrado y carga suf-ram-minimal.bin en DTCM. Al desenchufar vuelve a Google.</p>
+            <button type="button" class="btn primary" id="btn-wiz-ram-boot" data-i18n="wizRamBtn">Arrancar SUF en RAM</button>
+          </div>
+          <div class="card">
+            <span class="step-tag">3 · BACKUP</span>
+            <h3 data-i18n="wizBackupTitle">Backup NOR + Extraer Bluetooth (.hcd)</h3>
+            <p class="muted" data-i18n="wizBackupDesc">Lee en solo lectura FCB, Boot IVT, Factory KVS, Bootloader A y Slot A (0xF9) y extrae bcm43458f.hcd localmente.</p>
+            <button type="button" class="btn primary" id="btn-wiz-nor-backup" data-i18n="wizBackupBtn">Crear Backup + .hcd</button>
+          </div>
+          <div class="card">
+            <span class="step-tag">4 · PERFIL</span>
+            <h3 data-i18n="wizProfTitle">Cambiar Perfil USB en vivo (1000 Hz)</h3>
+            <div class="row">
+              <select id="wiz-profile">
+                <option value="UNIVERSAL_HID">Universal HID (1209:945F)</option>
+                <option value="XINPUT">Xbox / XInput (045E:02F0)</option>
+                <option value="STADIA">Google Stadia (18D1:9400)</option>
+                <option value="SWITCH_PRO">Nintendo Switch Pro (057E:2009)</option>
+                <option value="DS4">DualShock 4 (054C:09CC)</option>
+              </select>
+              <select id="wiz-rate">
+                <option value="1000">1000 Hz</option>
+                <option value="500">500 Hz</option>
+                <option value="250">250 Hz</option>
+              </select>
+              <button type="button" class="btn primary" id="btn-wiz-profile" data-i18n="btnApply">Aplicar</button>
+            </div>
+          </div>
+        </div>
+        <pre id="wiz-out" class="code-box hidden"></pre>
+      </article>
+    </section>
     <section id="panel-inputs" class="tab-panel" role="tabpanel">
       <article class="card input-monitor">
         <div class="card-head">

@@ -64,6 +64,12 @@ from diagnostics.rate_probe import compute_rate_stats, probe_hid_device  # noqa:
 from diagnostics.selfcheck import run_selfcheck  # noqa: E402
 from flasher.backup import run_backup  # noqa: E402
 from flasher.flashloader import FlashloaderClient  # noqa: E402
+from flasher.ram_nor import (  # noqa: E402
+    backup_nor_via_ram,
+    boot_suf_ram,
+    find_overrun_helper,
+    find_suf_vendor_device,
+)
 from flasher.safety import (  # noqa: E402
     OperationLog,
     SafetyError,
@@ -118,7 +124,7 @@ _sp_mod = importlib.util.module_from_spec(_sp_spec)
 sys.modules["stadiacast_proto"] = _sp_mod
 _sp_spec.loader.exec_module(_sp_mod)
 
-APP_VERSION = "0.5.0-alpha"
+APP_VERSION = "0.6.0-alpha"
 MAX_IMAGE_BYTES = FLASH_SIZE
 
 BACKUP_REGIONS: dict[str, tuple[int, int]] = {
@@ -136,6 +142,26 @@ CSP_HEADER = (
     "font-src 'self'; "
     "frame-ancestors 'none'"
 )
+
+
+class WizardProfileRequest(BaseModel):
+    profile: str = "UNIVERSAL_HID"
+    poll_rate_hz: int = 1000
+    mock: bool | None = None
+
+
+def _find_ram_image() -> Path | None:
+    candidates = [
+        STUDIO_DIR / "firmware" / "suf-ram-minimal.bin",
+        STUDIO_DIR.parent / "firmware" / "suf-ram-minimal.bin",
+        REPO_ROOT / "firmware" / "build" / "suf-ram-minimal.bin",
+        REPO_ROOT / "releases" / "v0.6.0-alpha" / "suf-ram-minimal.bin",
+        REPO_ROOT / "releases" / "v0.5.0-alpha" / "suf-ram-minimal.bin",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
 
 
 class BackupRequest(BaseModel):
@@ -379,7 +405,8 @@ def create_app(
         if not mock and request.url.path.startswith("/api/") and request.url.path not in {
             "/api/health", "/api/devices", "/api/history", "/api/wifi-guard/audit",
             "/api/wifi-guard/validate-frame", "/api/inspect", "/api/test/selfcheck", "/api/test/stadia-input",
-            "/api/test/mac-audio",
+            "/api/test/mac-audio", "/api/wizard/state", "/api/wizard/ram-boot", "/api/wizard/nor-backup",
+            "/api/wizard/profile",
         }:
             return JSONResponse({"detail": "Solo diagnóstico / Diagnostics only. Restart with --mock for simulation."}, 403)
         response = await call_next(request)
@@ -931,6 +958,206 @@ def create_app(
                 result["valid"] = False
         oplog.record("wifi_validate_frame", "ok" if result["valid"] else "invalid", mode=result["mode"] or "none")
         return result
+
+    @app.get("/api/wizard/state")
+    async def wizard_state(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:
+        is_mock = use_mock(mock_q)
+        ram_img = _find_ram_image()
+        if is_mock:
+            return {
+                "mode": "suf_live",
+                "serial_prefix": "9901********",
+                "revision": "PVT",
+                "hab_status": "OPEN",
+                "overrun_available": True,
+                "ram_image_available": True,
+                "live_telemetry": {
+                    "fw_version": "0.6.0",
+                    "active_profile": mock_config_dev.config.active_profile,
+                    "poll_rate_hz": mock_config_dev.config.poll_rate_hz,
+                    "voltage_mv": 3920,
+                    "charging": True,
+                },
+                "next_step": 4,
+                "mock_mode": True,
+                "installation_allowed": False,
+            }
+
+        vendor = find_suf_vendor_device()
+        if vendor is not None:
+            tel: dict[str, Any] = {
+                "vid_pid": f"{int(vendor['vendor_id']):04X}:{int(vendor['product_id']):04X}",
+                "product": str(vendor.get("product_string") or "SUF"),
+            }
+            try:
+                import hid  # type: ignore
+
+                class _PathTx:
+                    def __init__(self, p: Any) -> None:
+                        self.d = hid.device()
+                        self.d.open_path(p)
+
+                    def write(self, data: bytes) -> int:
+                        return int(self.d.write(data))
+
+                    def read(self, size: int, timeout_ms: int = 1000) -> bytes:
+                        return bytes(self.d.read(size, timeout_ms))
+
+                    def close(self) -> None:
+                        self.d.close()
+
+                tx = _PathTx(vendor["path"])
+                try:
+                    info = SufConfigClient(tx).get_info()
+                    tel.update({
+                        "fw_version": info.fw_version,
+                        "active_profile": info.active_profile,
+                        "poll_rate_hz": info.poll_rate_hz,
+                        "voltage_mv": info.voltage_mv,
+                        "charging": info.charging,
+                    })
+                finally:
+                    tx.close()
+            except Exception:
+                pass
+            return {
+                "mode": "suf_live",
+                "serial_prefix": None,
+                "revision": None,
+                "hab_status": "OPEN",
+                "overrun_available": find_overrun_helper() is not None,
+                "ram_image_available": ram_img is not None,
+                "live_telemetry": tel,
+                "next_step": 4,
+                "mock_mode": False,
+                "installation_allowed": False,
+            }
+
+        devices = DeviceDetector().enumerate(query_oem=False)
+        mode = "none"
+        serial_prefix = None
+        revision = None
+        hab_status = None
+        next_step = 1
+        for d in devices:
+            if d.mode == "sdp":
+                mode = "sdp"
+                next_step = 3
+                try:
+                    with HidTransport(VID_NXP_SDP, PID_NXP_SDP) as tx:
+                        hab_status = SdpClient(tx).hab_status()
+                except Exception:
+                    hab_status = None
+                break
+            if d.mode == "bootloader":
+                mode = "bootloader"
+                next_step = 2
+                break
+            if d.mode == "oem":
+                mode = "oem"
+                sc = classify_serial(d.serial)
+                serial_prefix = f"{d.serial[:4]}********" if len(d.serial) >= 4 else None
+                revision = sc.revision
+                next_step = 2
+                break
+        return {
+            "mode": mode,
+            "serial_prefix": serial_prefix,
+            "revision": revision,
+            "hab_status": hab_status,
+            "overrun_available": find_overrun_helper() is not None,
+            "ram_image_available": ram_img is not None,
+            "live_telemetry": None,
+            "next_step": next_step,
+            "mock_mode": False,
+            "installation_allowed": False,
+        }
+
+    @app.post("/api/wizard/ram-boot")
+    async def wizard_ram_boot(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:
+        is_mock = use_mock(mock_q)
+        if is_mock:
+            oplog.record("wizard_ram_boot", "mock_ok", volatile_ram=True)
+            return {
+                "status": "ok",
+                "volatile_ram": True,
+                "efuse_touched": False,
+                "flash_written": False,
+                "romc_ran": True,
+                "digprog": "0x006C0000",
+                "image": "suf-ram-minimal.bin",
+                "vid_pid": "045E:02F0",
+                "product": "Xbox Controller",
+                "mock_mode": True,
+            }
+        ram_img = _find_ram_image()
+        if ram_img is None:
+            raise HTTPException(status_code=400, detail="suf-ram-minimal.bin not found in bundle or firmware/build.")
+        try:
+            res = boot_suf_ram(ram_img, auto_romc=True)
+        except Exception as exc:
+            oplog.record("wizard_ram_boot", "error", error=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        oplog.record("wizard_ram_boot", "ok", volatile_ram=True, digprog=res.get("digprog"))
+        res["mock_mode"] = False
+        return res
+
+    @app.post("/api/wizard/nor-backup")
+    async def wizard_nor_backup(mock_q: bool | None = Query(default=None, alias="mock")) -> dict[str, Any]:
+        is_mock = use_mock(mock_q)
+        if is_mock:
+            oplog.record("wizard_nor_backup", "mock_ok")
+            return {
+                "status": "ok",
+                "backup_dir": str(default_backup_dir / "simulation_nor_backup"),
+                "fcb_magic_ok": True,
+                "ivt_magic_ok": True,
+                "files": {
+                    "low_256k.bin": {"offset": "0x000000", "size": 262144},
+                    "bootloader_a_128k.bin": {"offset": "0x800000", "size": 131072},
+                    "app_a_1m.bin": {"offset": "0x040000", "size": 1048576},
+                },
+                "hcd": {"size": 53450, "command_count": 228},
+                "mock_mode": True,
+            }
+        try:
+            hcd_out = default_backup_dir / "bcm43458f.hcd"
+            res = backup_nor_via_ram(default_backup_dir, extract_hcd_path=hcd_out)
+        except Exception as exc:
+            oplog.record("wizard_nor_backup", "error", error=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        oplog.record("wizard_nor_backup", "ok", fcb_ok=res.get("fcb_magic_ok"))
+        res["mock_mode"] = False
+        return res
+
+    @app.post("/api/wizard/profile")
+    async def wizard_profile(req: WizardProfileRequest) -> dict[str, Any]:
+        is_mock = use_mock(req.mock)
+        if req.profile not in PROFILE_NAMES or req.poll_rate_hz not in POLL_RATES:
+            raise HTTPException(status_code=400, detail="Unsupported profile or polling rate.")
+        if is_mock:
+            mock_config_dev.config.active_profile = req.profile
+            mock_config_dev.config.poll_rate_hz = req.poll_rate_hz
+            return {"status": "ok", "profile": req.profile, "poll_rate_hz": req.poll_rate_hz, "mock_mode": True}
+        vendor = find_suf_vendor_device()
+        if vendor is None:
+            raise HTTPException(status_code=400, detail="SUF RAM firmware (0xFF53) is not connected.")
+        try:
+            import hid  # type: ignore
+            from configurator.protocol import decode_profile_rate_response, encode_profile_rate_set
+
+            dev = hid.device()
+            dev.open_path(vendor["path"])
+            try:
+                dev.write(encode_profile_rate_set(req.profile, req.poll_rate_hz))
+                resp = bytes(dev.read(64, 1500))
+                prof, rate = decode_profile_rate_response(resp)
+            finally:
+                dev.close()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        oplog.record("wizard_profile", "ok", profile=prof, poll_rate_hz=rate)
+        return {"status": "ok", "profile": prof, "poll_rate_hz": rate, "mock_mode": False}
 
     @app.get("/api/history")
     def history(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, Any]:

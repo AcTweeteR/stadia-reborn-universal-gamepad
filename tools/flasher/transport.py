@@ -228,7 +228,32 @@ class DeviceDetector:
             if query_oem and (vid, pid) == (VID_GOOGLE, PID_STADIA_OEM):
                 self._enrich_oem(dev)
             found.append(dev)
+        self._append_pyusb_bootloaders(found)
         return found
+
+    @staticmethod
+    def _append_pyusb_bootloaders(found: list[DetectedDevice]) -> None:
+        """Detect non-HID Google 2nd-stage Bootloader (18D1:946B) via PyUSB when available."""
+        if any(d.vid == VID_GOOGLE and d.pid == 0x946B for d in found):
+            return
+        try:
+            usb_core = _import_usb()
+            for dev in usb_core.find(find_all=True, idVendor=VID_GOOGLE, idProduct=0x946B):
+                spec = lookup_usb_device(VID_GOOGLE, 0x946B)
+                found.append(
+                    DetectedDevice(
+                        vid=VID_GOOGLE,
+                        pid=0x946B,
+                        mode=spec.mode if spec else "bootloader",
+                        product="Google Stadia Bootloader",
+                        manufacturer="Google Inc.",
+                        serial="",
+                        backend="pyusb",
+                        path=f"pyusb:{getattr(dev, 'bus', 0)}:{getattr(dev, 'address', 0)}",
+                    )
+                )
+        except Exception:
+            pass
 
     @staticmethod
     def _enrich_oem(dev: DetectedDevice) -> None:

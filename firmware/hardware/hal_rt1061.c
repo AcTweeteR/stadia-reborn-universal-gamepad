@@ -922,6 +922,74 @@ static void hal_reboot_normal_shim(void *ctx) {
     hal_reboot_normal();
 }
 
+#if defined(SUF_BUILD_RAM) && !defined(SUF_HOST_TEST)
+typedef struct {
+    uint32_t version;
+    int32_t (*init)(uint32_t instance, void *config);
+    int32_t (*program)(uint32_t instance, void *config, uint32_t dst_addr, const uint32_t *src);
+    int32_t (*erase_all)(uint32_t instance, void *config);
+    int32_t (*erase)(uint32_t instance, void *config, uint32_t start, uint32_t length);
+    int32_t (*read)(uint32_t instance, void *config, uint32_t *dst, uint32_t addr, uint32_t length);
+} suf_rom_flexspi_nor_t;
+
+typedef struct {
+    uint32_t version;
+    const char *copyright;
+    void (*run_bootloader)(void *arg);
+    const uint32_t *reserved0;
+    const suf_rom_flexspi_nor_t *flexspi_nor;
+} suf_rom_api_tree_t;
+
+/* get_config sits at index 9 (+0x24) in MIMXRT1060 flexspi_nor_driver_interface_t. */
+typedef struct {
+    uint32_t version;
+    int32_t (*init)(uint32_t instance, void *config);
+    int32_t (*program)(uint32_t instance, void *config, uint32_t dst_addr, const uint32_t *src);
+    int32_t (*erase_all)(uint32_t instance, void *config);
+    int32_t (*erase)(uint32_t instance, void *config, uint32_t start, uint32_t length);
+    int32_t (*read)(uint32_t instance, void *config, uint32_t *dst, uint32_t addr, uint32_t length);
+    void (*clear_cache)(uint32_t instance);
+    int32_t (*xfer)(uint32_t instance, void *xfer);
+    int32_t (*update_lut)(uint32_t instance, uint32_t seq_index, const uint32_t *lut_base, uint32_t seq_number);
+    int32_t (*get_config)(uint32_t instance, void *config, uint32_t *option);
+} suf_rom_flexspi_nor_full_t;
+
+static uint32_t g_nor_cfg_words[128] __attribute__((section(".ocram_dma"))); /* 512-byte flexspi_nor_config_t */
+static bool g_nor_cfg_ready = false;
+
+static int hal_nor_read_shim(void *ctx, uint32_t offset, uint8_t *dst, size_t len) {
+    (void)ctx;
+    if (dst == NULL || len == 0u || len > 56u || (offset & 3u) != 0u) {
+        return -1;
+    }
+    const suf_rom_api_tree_t *tree = *(const suf_rom_api_tree_t *const *)RT_ROM_API_TREE;
+    if (tree == NULL || tree->flexspi_nor == NULL) {
+        return -1;
+    }
+    const suf_rom_flexspi_nor_full_t *nor = (const suf_rom_flexspi_nor_full_t *)tree->flexspi_nor;
+    if (!g_nor_cfg_ready) {
+        uint32_t opt[2] = {0xC0000006u, 0u}; /* QuadSPI NOR 100 MHz */
+        if (nor->get_config(0u, g_nor_cfg_words, opt) != 0) {
+            opt[0] = 0xC0000000u; /* Fallback 30 MHz */
+            if (nor->get_config(0u, g_nor_cfg_words, opt) != 0) {
+                return -1;
+            }
+        }
+        if (nor->init(0u, g_nor_cfg_words) != 0) {
+            return -1;
+        }
+        g_nor_cfg_ready = true;
+    }
+    uint32_t tmp[16];
+    uint32_t aligned_len = (uint32_t)((len + 3u) & ~3u);
+    if (nor->read(0u, g_nor_cfg_words, tmp, offset, aligned_len) != 0) {
+        return -1;
+    }
+    memcpy(dst, tmp, len);
+    return 0;
+}
+#endif
+
 /* Only a board-validated build can touch the RNG. No implicit clock
  * changes in normal USB, BLE or integration images. */
 #if defined(SUF_BOARD_TRNG_VERIFIED) && SUF_BOARD_TRNG_VERIFIED
@@ -989,6 +1057,11 @@ static const suf_board_ops_t g_hal_board_ops = {
     .usb_reenum = hal_usb_reenum_shim,
     .enter_stop_sleep = hal_enter_stop_sleep_shim,
     .reboot_normal = hal_reboot_normal_shim,
+#if defined(SUF_BUILD_RAM) && !defined(SUF_HOST_TEST)
+    .nor_read = hal_nor_read_shim,
+#else
+    .nor_read = NULL,
+#endif
     .audio_hw_verified = false,
     .haptics_hw_verified = false,
 #if defined(SUF_BUILD_MINIMAL_USB)

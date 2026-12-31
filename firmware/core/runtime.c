@@ -253,6 +253,8 @@ bool suf_runtime_init(suf_runtime_t *rt, const suf_board_ops_t *board) {
                              : SUF_BTN_ALL_MASK;
     apply_boot_combo(rt, boot_gpio);
     suf_settings_refresh_crc(&rt->settings);
+    rt->vendor.nor_ctx = board->ctx;
+    rt->vendor.nor_read = board->nor_read;
 
     uint32_t now_ms = (board->millis != NULL) ? board->millis(board->ctx) : 0u;
     suf_input_init(&rt->input_ctx);

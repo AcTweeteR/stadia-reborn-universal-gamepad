@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "version": "0.6.0-alpha",
+  "created_at": "2026-12-19T23:31:56+01:00",
+  "hardware_constraints": {
+    "soc": "MIMXRT1061",
+    "digprog": "0x006C0000",
+    "blocked_serial_prefixes": [
+      "91",
+      "92",
+      "93",
+      "94"
+    ],
+    "jedec_ids": [
+      "0x17C8",
+      "0x17EF"
+    ]
+  },
+  "artifacts": [
+    {
+      "target_slot": "app_a",
+      "variant": "default",
+      "path": "suf-xip.bin",
+      "size": 57084,
+      "sha256": "da18f6f6c50e7a9b9236ada8bb876282ed227b8201b86e9686bb41f83265b870"
+    },
+    {
+      "target_slot": "dtcm_ram",
+      "variant": "default",
+      "path": "suf-ram.bin",
+      "size": 55600,
+      "sha256": "cb52842a1c947af9ad0e6dd946240694b3ccb80802a7a91129c2cd8b2f0ba554"
+    },
+    {
+      "target_slot": "app_a",
+      "variant": "integration",
+      "path": "suf-xip-integ.bin",
+      "size": 68508,
+      "sha256": "e286e15402dacb8d4ca4c29b6a37c269a347355f29ef6fd8b64a03a0391f2e68"
+    },
+    {
+      "target_slot": "dtcm_ram",
+      "variant": "integration",
+      "path": "suf-ram-integ.bin",
+      "size": 67024,
+      "sha256": "29405e5d57ae1616cbec02d448cfb80f30949cd99fb619120afca86ef6c6842c"
+    },
+    {
+      "target_slot": "app_a",
+      "variant": "minimal_usb",
+      "path": "suf-xip-minimal.bin",
+      "size": 31228,
+      "sha256": "46a69d905bf52243dd4f1a66cf4cead432a23ae6c3d1205aed3c1ce22a78259f"
+    },
+    {
+      "target_slot": "dtcm_ram",
+      "variant": "minimal_usb",
+      "path": "suf-ram-minimal.bin",
+      "size": 29744,
+      "sha256": "de6cca0307bc9bf2cae1a5bd9ae4e424ccde05184352f8407ddebab02b043f8a"
+    }
+  ],
+  "installation_allowed": false,
+  "release_channel": "alpha",
+  "hardware_certified": false,
+  "license": "MIT",
+  "proprietary_blobs_included": false
+}

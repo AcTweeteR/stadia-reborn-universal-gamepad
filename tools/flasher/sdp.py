@@ -28,9 +28,10 @@ class SdpError(RuntimeError):
 class SdpClient:
     """Minimal NXP SDP client supporting HAB check, register read, write file, and jump."""
 
-    def __init__(self, transport: HidLike, timeout_ms: int = 2000) -> None:
+    def __init__(self, transport: HidLike, timeout_ms: int = 2000, *, allow_ram_exec: bool = False) -> None:
         self.transport = transport
         self.timeout_ms = timeout_ms
+        self.allow_ram_exec = allow_ram_exec
 
     def _send_cmd(
         self,
@@ -41,7 +42,8 @@ class SdpClient:
         data: int = 0,
     ) -> None:
         if cmd in (SDP_CMD_WRITE_FILE, SDP_CMD_JUMP_ADDRESS) and not isinstance(self.transport, MockTransport):
-            raise SdpError("Hardware mutations disabled pending validation.")
+            if not (self.allow_ram_exec and 0x20000000 <= addr < 0x20020000):
+                raise SdpError("Hardware mutations disabled pending validation.")
         pkt = struct.pack(">BHIBIIB", SDP_REPORT_CMD, cmd, addr, fmt, count, data, 0)
         if self.transport.write(pkt) != len(pkt):
             raise TransportError("Incomplete SDP command.")

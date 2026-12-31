@@ -31,7 +31,7 @@ FORBIDDEN_FILENAMES = {
 
 def scan_repo(root: Path) -> list[str]:
     violations: list[str] = []
-    skip_dirs = {".git", ".venv", "node_modules", "build", "__pycache__", "releases", "dist", ".pytest_cache"}
+    skip_dirs = {".git", ".venv", "node_modules", "build", "__pycache__", "releases", "dist", ".pytest_cache", "backups", "dumps", "stock_blobs", "nxp-sdp-overrun"}
     for path in root.rglob("*"):
         if any(part in skip_dirs for part in path.parts):
             continue

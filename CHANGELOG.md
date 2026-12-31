@@ -1,3 +1,13 @@
+# 0.6.0-alpha
+
+- **Primera validación física en hardware real (`PASS_HARDWARE`, unidad `PVT` `9B13**********` en macOS Apple Silicon):**
+  - Lectura SDP (`1FC9:0135` `HAB CLOSED` → `OPEN` vía `ROMC` temporal, `DIGPROG = 0x006C0000`, `OCOTP_CFG0 = 0x40B28C03`).
+  - Arranque volátil en DTCM (`suf-ram-minimal.bin`): telemetría real `BQ2742X`/`BQ25601`, lectura ADC centrada, cambio de perfil en vivo (`045E:02F0` → `1209:945F`) y sondeo USB real a `992.31 Hz` (`1.000 ms` mediana).
+  - Lector NOR en solo lectura por ROM API (`0xF9`): respaldo privado de `low_256k.bin` (`FCB` + `Boot IVT` + `Factory KVS`), `bootloader_a_128k.bin` y `app_a_1m.bin`, más extracción local de `bcm43458f.hcd` (`53,450 B`, `228` comandos) y enlace limpio `private-hcd-check`.
+- **SUF Studio All-in-One (`macOS arm64` + `Windows x64`):**
+  - Asistente Guiado Todo-en-Uno (`00 · Asistente Todo-en-Uno`, `/api/wizard/{state,ram-boot,nor-backup,profile}`, detección `18D1:946B` por `pyusb`).
+  - Empaquetado automático en GitHub Releases (`SUF-Studio-macOS-arm64.zip` y `SUF-Studio-Windows-x64.zip`). La instalación persistente en Flash NOR y el eFuse `FIELD_RETURN` siguen deshabilitados (`installation_allowed: false`).
+
 # 0.5.0-alpha
 
 - Consulta de audio macOS y prueba del gamepad por USB en Studio sin cambiar el firmware.

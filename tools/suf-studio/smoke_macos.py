@@ -60,7 +60,7 @@ def check_engine(engine: Path, mock: bool) -> None:
                     exc.close()
 
             health = request("api/health")
-            if (health["version"] != "0.5.0-alpha" or health["mock_mode"] != mock
+            if (health["version"] != "0.6.0-alpha" or health["mock_mode"] != mock
                     or health["installation_allowed"] or not health["has_hidapi"]
                     or b"SUF Studio" not in request("")):
                 raise RuntimeError("Incorrect version, mode, UI or HIDAPI")
@@ -71,7 +71,7 @@ def check_engine(engine: Path, mock: bool) -> None:
                 usb = request("api/test/stadia-input?mock=true", {})
                 if not usb["mock"] or usb["ranges"]["LT"] != [0, 255] or usb["reports"] != 4:
                     raise RuntimeError("HID report simulation failed")
-                if (request("api/config?mock=true")["telemetry"]["fw_minor"] != 5
+                if (request("api/config?mock=true")["telemetry"]["fw_minor"] != 6
                         or not request("api/devices?mock=true")["devices"]):
                     raise RuntimeError("Simulator unavailable")
             else:
