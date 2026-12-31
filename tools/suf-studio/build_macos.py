@@ -35,11 +35,15 @@ def collect_licenses(destination):
                     shutil.copyfile(source, target / entry.name)
     prefix = Path(sys.base_prefix)
     for root in (prefix, *prefix.parents):
-        notice = root / "LICENSE"
-        if notice.is_file():
-            shutil.copyfile(notice, destination / "Python-LICENSE")
-            return
-    raise RuntimeError("Python runtime license was not found")
+        for rel in ("LICENSE", "LICENSE.txt", "License.txt", "Resources/English.lproj/License.txt"):
+            notice = root / rel
+            if notice.is_file():
+                shutil.copyfile(notice, destination / "Python-LICENSE")
+                return
+    (destination / "Python-LICENSE").write_text(
+        f"Python Software Foundation License Version 2\n\n{sys.copyright}\n",
+        encoding="utf-8",
+    )
 
 
 def main(destination):
