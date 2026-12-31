@@ -89,7 +89,7 @@ def test_vendor_packets_round_trip_all_ids() -> None:
 
     # 0xF0 info telemetry
     info = decode_info_response(dev.handle_packet(encode_info_get()))
-    assert info.fw_version == "0.6.0"
+    assert info.fw_version == "0.7.0"
     assert info.active_profile == "XINPUT"
     assert info.poll_rate_hz == 1000
     assert info.mic_muted is True
@@ -343,7 +343,7 @@ def test_app_cli_refuses_non_loopback_host(capsys) -> None:
     with pytest.raises(SystemExit) as exc:
         _app_mod.main(["--version"])
     assert exc.value.code == 0
-    assert "0.6.0-alpha" in capsys.readouterr().out
+    assert "0.7.0-alpha" in capsys.readouterr().out
 
 
 # --- 3. WifiSecurityGuard policy enforcement ---
