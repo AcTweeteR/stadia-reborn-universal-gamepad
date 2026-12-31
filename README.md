@@ -54,6 +54,21 @@ Hold the button combo while powering on / plugging USB (or switch live in **SUF 
 - **Boot recovery:** `Stadia + Options + Menu` = Factory Reset · `Stadia + Capture + L1 + R1` = boot back to Stock Google Slot B · `Options + Assistant + A + Y` (2s) = NXP SDP (`1FC9:0135`).
 - **Not supported natively:** Physical Xbox One/Series and PS5/PS4 consoles (proprietary auth chips).
 
+### ⚡ Real Measured USB Performance (`1000 Hz` / `1 ms`)
+
+Measured directly on real `PVT` hardware over USB (`rate_probe.py`): **`992.31 Hz`** (`1.000 ms` median interval, **`0.019 ms` MAD jitter**):
+
+| Controller (Stock USB) | USB Polling Rate | Interval | vs. Stadia Reborn (SUF) |
+|---|---|---|---|
+| **Stadia Reborn / SUF (measured)** | **`~1000 Hz`** (`992.3 Hz`, `0.019 ms` jitter) | **`1.0 ms`** | Reference |
+| **Xbox Series X\|S / Xbox One (official)** | `125 Hz` | `8.0 ms` | **8× faster USB polling** |
+| **Nintendo Switch Pro Controller** | `125–250 Hz` | `4.0–8.0 ms` | **4–8× faster USB polling** |
+| **Stock Google Stadia Firmware** | `125–250 Hz` | `4.0–8.0 ms` | **4–8× faster USB polling** |
+| **PlayStation DualSense / DS4 (stock PC)** | `250 Hz` *(PC-overclockable to `1000 Hz`)* | `4.0 ms` | **4× faster out of the box** |
+| **Pro / eSports USB Controllers** | `1000 Hz` | `1.0 ms` | **Same 1000 Hz class** |
+
+> **Technical note:** USB polling rate (`1000 Hz` / `1 ms`) measures transport cadence and jitter, not full end-to-end button-to-photon latency. Over **Bluetooth**, SUF runs at `~125 Hz` (`8 ms`) for wireless stability and battery life.
+
 ### ✨ Key Features
 
 #### 1. Modular Bare-Metal Firmware (`firmware/` — C11, `MIMXRT1061`, MIT)
@@ -314,6 +329,21 @@ Mantén pulsada la combinación al encender o enchufar por USB (o cámbialo en v
 - **Atajos en caliente:** `Stadia + A/B/X/Y` cambia de ranura Bluetooth (`0..3`); mantener `Capture` rota el perfil USB.
 - **Recuperación al arrancar:** `Stadia + Options + Menu` = Factory Reset · `Stadia + Capture + L1 + R1` = volver al firmware original Google Slot B · `Options + Assistant + A + Y` (2s) = NXP SDP (`1FC9:0135`).
 - **No soportado de forma nativa:** Consolas físicas Xbox One/Series y PS5/PS4 (autenticación propietaria).
+
+### ⚡ Rendimiento USB Medido en Hardware Real (`1000 Hz` / `1 ms`)
+
+Medido directamente en una unidad física `PVT` por USB (`rate_probe.py`): **`992.31 Hz`** (`1.000 ms` mediana, **`0.019 ms` jitter MAD**):
+
+| Mando (por USB de serie) | Tasa de sondeo USB | Intervalo | vs. Stadia Reborn (SUF) |
+|---|---|---|---|
+| **Stadia Reborn / SUF (medido real)** | **`~1000 Hz`** (`992.3 Hz`, `0.019 ms` jitter) | **`1.0 ms`** | Referencia |
+| **Xbox Series X\|S / Xbox One (oficial)** | `125 Hz` | `8.0 ms` | **8× más rápido en USB** |
+| **Nintendo Switch Pro Controller** | `125–250 Hz` | `4.0–8.0 ms` | **4–8× más rápido en USB** |
+| **Google Stadia original (stock)** | `125–250 Hz` | `4.0–8.0 ms` | **4–8× más rápido en USB** |
+| **PlayStation DualSense / DS4 (stock PC)** | `250 Hz` *(overclockeable a `1000 Hz` en PC)* | `4.0 ms` | **4× más rápido de serie** |
+| **Mandos Pro / eSports por cable** | `1000 Hz` | `1.0 ms` | **Misma liga `1000 Hz`** |
+
+> **Nota técnica:** La frecuencia de sondeo USB (`1000 Hz` / `1 ms`) mide la cadencia y estabilidad del transporte, no la latencia total botón-a-fotón. Por **Bluetooth**, SUF opera a `~125 Hz` (`8 ms`) para equilibrar estabilidad inalámbrica y autonomía.
 
 ### ✨ Características Principales
 
